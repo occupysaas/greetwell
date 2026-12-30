@@ -27,7 +27,7 @@ import { clockText, isLate, useNow } from './clocks'
 import { useKeys } from './keys'
 
 // One conversation, in the large dialog. The page makes a new one of these for each id.
-const props = defineProps<{ id: string; me: string; teammates: readonly Choice[]; teams: readonly Choice[] }>()
+const props = defineProps<{ id: string; me: string; part?: string; teammates: readonly Choice[]; teams: readonly Choice[] }>()
 const dirty = defineModel<boolean>('dirty', { default: false })
 const emit = defineEmits<{ name: [name: string]; gone: []; step: [step: 1 | -1]; help: [] }>()
 const { t } = useI18n()
@@ -67,7 +67,10 @@ void load()
 useLive((change) => change.kind === 'conversation' && change.id === props.id, load)
 async function showEnd(start = false) {
   await nextTick()
-  log.value?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+  // From a search, one begins at the message that was found.
+  const found = start && props.part ? [...(log.value?.children ?? [])].find((one) => (one as HTMLElement).dataset.id === props.part) : undefined
+  if (found) found.scrollIntoView({ block: 'center' })
+  else log.value?.lastElementChild?.scrollIntoView({ block: 'nearest' })
   // The keyboard would scroll nothing if the last conversation took the focus with it.
   if (start && !document.activeElement?.closest('dialog input, dialog textarea')) log.value?.focus({ preventScroll: true })
 }
@@ -202,9 +205,9 @@ useKeys(1, {
     <TabPanel tab="talk" class="grid gap-4">
       <p v-if="cut" class="text-muted">{{ t('inbox.cut') }}</p>
       <ol ref="log" tabindex="-1" class="grid gap-4 outline-none" :aria-label="t('inbox.messages')">
-        <li v-for="p in parts" :key="`${p.part_type}-${p.id}`" class="grid" :data-part="p.part_type">
+        <li v-for="p in parts" :key="`${p.part_type}-${p.id}`" class="grid" :data-part="p.part_type" :data-id="p.id" :data-shown="p.id === part || undefined">
           <p v-if="happened(p)" class="text-center text-sm text-muted wrap-anywhere">{{ happened(p) }} · {{ showTime(p.created_at!) }}</p>
-          <div v-if="written(p)" class="max-w-[min(100%,44rem)] rounded border p-3" :class="isPrivate(p) ? 'justify-self-end border-selected-rule bg-selected' : p.author?.type === 'admin' ? 'justify-self-end border-hair bg-tag' : 'justify-self-start border-rule'">
+          <div v-if="written(p)" class="max-w-[min(100%,44rem)] rounded border p-3" :class="[isPrivate(p) ? 'justify-self-end border-selected-rule bg-selected' : p.author?.type === 'admin' ? 'justify-self-end border-hair bg-tag' : 'justify-self-start border-rule', p.id === part && 'outline-3 outline-offset-2 outline-selected-rule']">
             <p class="mb-1 flex flex-wrap items-baseline gap-x-2 text-sm">
               <bdi class="font-bold wrap-anywhere">{{ who(p) }}</bdi>
               <span v-if="isPrivate(p)" class="font-bold text-selected-ink">{{ t('inbox.note') }}</span>

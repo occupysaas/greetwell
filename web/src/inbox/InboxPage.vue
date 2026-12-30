@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { useTeammates } from '../contacts/choices'
 import { useLive } from '../live/useLive'
+import { useDelayed } from '../contacts/delayed'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
@@ -14,15 +15,18 @@ import FormField from '../ui/FormField.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import PageHeader from '../ui/PageHeader.vue'
 import SelectInput from '../ui/SelectInput.vue'
+import TextInput from '../ui/TextInput.vue'
 import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
 import ConversationView from './ConversationView.vue'
 import InboxList from './InboxList.vue'
 import KeysDialog from './KeysDialog.vue'
+import SearchFilters from './SearchFilters.vue'
 import ViewForm from './ViewForm.vue'
 import { readFilter, sameFilter, sorts, standard, states, writeFilter, type Filter } from './filter'
 import { useKeys } from './keys'
+import { everything, isNarrowed, readSearch, writeSearch, type Search } from './search'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -52,6 +56,41 @@ useLive((change) => change.kind === 'conversation', count)
 
 const filter = computed(() => readFilter(route.query))
 const show = (to: Filter) => router.push({ path: '/inbox', query: writeFilter(to) })
+
+const search = computed(() => readSearch(route.query))
+/** The address of the list that is shown. */
+const place = computed(() => (search.value ? writeSearch(search.value) : writeFilter(filter.value)))
+const text = ref(search.value?.q ?? '')
+const settled = useDelayed(text)
+// Without words, the view from before comes back.
+let before = search.value ? standard : filter.value
+const narrowing = ref(!!search.value && isNarrowed(search.value))
+// What this page searched for itself. The field may have more by the time the address changes.
+let asked = text.value
+function look(to: Search) {
+  asked = to.q
+  const query = to.q ? writeSearch(to) : writeFilter(before)
+  // One step back leaves the search, not each letter of it.
+  return search.value ? router.replace({ path: '/inbox', query }) : router.push({ path: '/inbox', query })
+}
+watch(settled, (q) => {
+  if (q !== (search.value?.q ?? '')) void look({ ...(search.value ?? everything), q })
+})
+watch(search, (now) => {
+  if (!now) before = filter.value
+  const q = now?.q ?? ''
+  if (q !== asked) text.value = asked = q
+  if (now && isNarrowed(now)) narrowing.value = true
+})
+const results = useTemplateRef('results')
+/** Enter goes from the words to what was found. */
+async function enter() {
+  const q = text.value.trim()
+  if (!q) return
+  if (q !== search.value?.q) await look({ ...(search.value ?? everything), q })
+  await results.value?.enter()
+}
+const goToSearch = () => document.querySelector<HTMLInputElement>('main input[type=search]')?.focus()
 type View = { key: string; label: string; open?: number; filter: Filter; saved?: Schemas['InboxView'] }
 const all = computed<View[]>(() => {
   const v = views.value
@@ -67,7 +106,7 @@ const all = computed<View[]>(() => {
   ]
 })
 /** The saved view that is shown, or else the standard one with this person and team. */
-const current = computed(() => all.value.find((v) => v.saved && sameFilter(v.filter, filter.value))
+const current = computed(() => search.value ? undefined : all.value.find((v) => v.saved && sameFilter(v.filter, filter.value))
   ?? all.value.find((v) => !v.saved && v.filter.assignee === filter.value.assignee && v.filter.team === filter.value.team && !v.filter.mentioned === !filter.value.mentioned))
 const chosen = computed({
   get: () => current.value?.key ?? '',
@@ -90,7 +129,7 @@ const edited = shallowRef<Schemas['InboxView']>()
 const deleting = ref(false)
 const helping = ref(false)
 const actions = computed(() => [
-  ...(filter.value.mentioned ? [] : [{ value: 'save', label: t('inbox.saveView') }]),
+  ...(filter.value.mentioned || search.value ? [] : [{ value: 'save', label: t('inbox.saveView') }]),
   ...(current.value?.saved ? [{ value: 'edit', label: t('inbox.editView') }, { value: 'delete', label: t('inbox.deleteView') }] : []),
   { value: 'keys', label: t('keys.title') },
 ])
@@ -109,9 +148,10 @@ async function saved(to: Filter) {
 }
 
 const list = useTemplateRef('list')
-const shownList = () => list.value?.[0]
+const shownList = () => results.value ?? list.value?.[0]
+const part = computed(() => (typeof route.query.part === 'string' ? route.query.part : undefined))
 const id = computed(() => (typeof route.query.conversation === 'string' && /^[1-9]\d{0,17}$/.test(route.query.conversation) ? route.query.conversation : ''))
-const close = () => router.push({ path: '/inbox', query: writeFilter(filter.value) })
+const close = () => router.push({ path: '/inbox', query: place.value })
 const open = computed({ get: () => !!id.value, set: (yes) => void (yes || close()) })
 const title = ref('')
 const dirty = ref(false)
@@ -121,13 +161,13 @@ watch(id, () => {
 })
 function step(by: 1 | -1) {
   const to = dirty.value ? undefined : shownList()?.beside(id.value, by)
-  if (to) void router.replace({ path: '/inbox', query: { ...writeFilter(filter.value), conversation: to } })
+  if (to) void router.replace({ path: '/inbox', query: { ...place.value, ...to } })
 }
 function gone() {
   void shownList()?.refresh()
   void close()
 }
-useKeys(0, { j: () => shownList()?.move(1), k: () => shownList()?.move(-1), '?': () => (helping.value = true) })
+useKeys(0, { '/': goToSearch, j: () => shownList()?.move(1), k: () => shownList()?.move(-1), '?': () => (helping.value = true) })
 </script>
 
 <template>
@@ -144,17 +184,27 @@ useKeys(0, { j: () => shownList()?.move(1), k: () => shownList()?.move(-1), '?':
       </ul>
     </nav>
     <div class="min-w-0">
-      <div class="grid gap-x-4 sm:grid-cols-2">
-        <div class="lg:hidden"><FormField :label="t('inbox.view')"><SelectInput v-model="chosen" :options="[...(current ? [] : [{ value: '', label: t('inbox.otherView') }]), ...all.map((v) => ({ value: v.key, label: label(v) }))]" /></FormField></div>
-        <FormField :label="t('inbox.order')"><SelectInput v-model="sort" :options="sorts.map((value) => ({ value, label: t(`inbox.sort.${value}`) }))" /></FormField>
+      <div role="search">
+        <FormField :label="t('search.label')" :hint="t('search.hint')"><TextInput v-model="text" type="search" maxlength="200" autocomplete="off" dir="auto" enterkeyhint="search" @keydown.enter.prevent="!$event.isComposing && enter()" /></FormField>
+        <template v-if="search">
+          <AppButton class="mb-4" :aria-expanded="narrowing" @click="narrowing = !narrowing">{{ t('search.narrow') }}</AppButton>
+          <SearchFilters v-if="narrowing" :search="search" :teammates="teammates" :teams="allTeams" @change="look" />
+        </template>
       </div>
-      <TabList :label="t('inbox.state')" />
-      <TabPanel v-for="state in states" :key="state" :tab="state" class="pt-4"><InboxList v-if="filter.state === state" ref="list" :filter="filter" /></TabPanel>
+      <InboxList v-if="search" ref="results" :filter="filter" :search="search" />
+      <template v-else>
+        <div class="grid gap-x-4 sm:grid-cols-2">
+          <div class="lg:hidden"><FormField :label="t('inbox.view')"><SelectInput v-model="chosen" :options="[...(current ? [] : [{ value: '', label: t('inbox.otherView') }]), ...all.map((v) => ({ value: v.key, label: label(v) }))]" /></FormField></div>
+          <FormField :label="t('inbox.order')"><SelectInput v-model="sort" :options="sorts.map((value) => ({ value, label: t(`inbox.sort.${value}`) }))" /></FormField>
+        </div>
+        <TabList :label="t('inbox.state')" />
+        <TabPanel v-for="state in states" :key="state" :tab="state" class="pt-4"><InboxList v-if="filter.state === state" ref="list" :filter="filter" /></TabPanel>
+      </template>
     </div>
   </div>
   <AppDialog v-model:open="open" large :title="title || t('inbox.conversation')" :dirty="dirty">
     <template #title><bdi>{{ title || t('inbox.conversation') }}</bdi></template>
-    <ConversationView v-if="id && me" :id="id" :key="id" v-model:dirty="dirty" :me="me" :teammates="teammates" :teams="allTeams" @name="title = $event" @gone="gone" @step="step" @help="helping = true" />
+    <ConversationView v-if="id && me" :id="id" :key="id" v-model:dirty="dirty" :me="me" :part="part" :teammates="teammates" :teams="allTeams" @name="title = $event" @gone="gone" @step="step" @help="helping = true" />
     <EmptyState v-else-if="failed" :title="t('error.title')" :text="t('error.text')"><AppButton @click="identify">{{ t('error.retry') }}</AppButton></EmptyState>
     <LoadingSpinner v-else />
   </AppDialog>

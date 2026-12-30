@@ -69,6 +69,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /messages", s.may(edit, s.message))
 	mux.HandleFunc("GET "+auth.Path+"/files/{id}", s.may(see, s.file))
 	mux.HandleFunc("GET "+auth.Path+"/inbox", s.may(see, s.inbox))
+	mux.HandleFunc("GET "+auth.Path+"/conversation-search", s.may(see, s.find))
 	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}", s.may(see, s.inboxOne))
 	mux.HandleFunc("GET "+auth.Path+"/inbox-views", s.may(see, s.views))
 	mux.HandleFunc("POST "+auth.Path+"/inbox-views", s.may(see, s.saveView))
