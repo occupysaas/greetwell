@@ -70,6 +70,66 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for InboxMessageFrom.
+const (
+	InboxMessageFromCustomer  InboxMessageFrom = "customer"
+	InboxMessageFromGreetwell InboxMessageFrom = "greetwell"
+	InboxMessageFromTeammate  InboxMessageFrom = "teammate"
+)
+
+// Valid indicates whether the value is a known member of the InboxMessageFrom enum.
+func (e InboxMessageFrom) Valid() bool {
+	switch e {
+	case InboxMessageFromCustomer:
+		return true
+	case InboxMessageFromGreetwell:
+		return true
+	case InboxMessageFromTeammate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxSort.
+const (
+	Newest  InboxSort = "newest"
+	Waiting InboxSort = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the InboxSort enum.
+func (e InboxSort) Valid() bool {
+	switch e {
+	case Newest:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxState.
+const (
+	InboxStateClosed  InboxState = "closed"
+	InboxStateOpen    InboxState = "open"
+	InboxStateSnoozed InboxState = "snoozed"
+)
+
+// Valid indicates whether the value is a known member of the InboxState enum.
+func (e InboxState) Valid() bool {
+	switch e {
+	case InboxStateClosed:
+		return true
+	case InboxStateOpen:
+		return true
+	case InboxStateSnoozed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LiveChangeKind.
 const (
 	LiveChangeKindCompany      LiveChangeKind = "company"
@@ -2556,6 +2616,99 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// InboxItem defines model for InboxItem.
+type InboxItem struct {
+	// ActiveAt When the last message or note was written, in seconds.
+	ActiveAt int        `json:"activeAt"`
+	Assignee *InboxName `json:"assignee"`
+	Contacts []struct {
+		Email *string `json:"email"`
+		Id    string  `json:"id"`
+		Name  *string `json:"name"`
+	} `json:"contacts"`
+	Id           string        `json:"id"`
+	Last         *InboxMessage `json:"last"`
+	Read         bool          `json:"read"`
+	SnoozedUntil *int          `json:"snoozedUntil"`
+	State        InboxState    `json:"state"`
+	Team         *InboxName    `json:"team"`
+	Title        string        `json:"title"`
+	WaitingSince *int          `json:"waitingSince"`
+}
+
+// InboxMessage What was written last, also if it is a note.
+type InboxMessage struct {
+	Files bool             `json:"files"`
+	From  InboxMessageFrom `json:"from"`
+
+	// Note Only teammates may see it.
+	Note bool `json:"note"`
+
+	// Text The first 200 characters.
+	Text string `json:"text"`
+}
+
+// InboxMessageFrom defines model for InboxMessage.From.
+type InboxMessageFrom string
+
+// InboxName defines model for InboxName.
+type InboxName struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// InboxSort `newest` has the last message first, and `waiting` who has waited longest.
+type InboxSort string
+
+// InboxState defines model for InboxState.
+type InboxState string
+
+// InboxView defines model for InboxView.
+type InboxView struct {
+	// Assignee `any`, `me`, `none` or the id of a teammate.
+	Assignee string `json:"assignee"`
+	Id       string `json:"id"`
+	Name     string `json:"name"`
+
+	// Open How many conversations it has now.
+	Open int `json:"open"`
+
+	// Sort `newest` has the last message first, and `waiting` who has waited longest.
+	Sort  InboxSort  `json:"sort"`
+	State InboxState `json:"state"`
+
+	// Team `any`, `mine` for the teams that one is in, `none` or the id of a team.
+	Team string `json:"team"`
+}
+
+// InboxViewChange defines model for InboxViewChange.
+type InboxViewChange struct {
+	// Assignee `any`, `me`, `none` or the id of a teammate.
+	Assignee string `json:"assignee"`
+	Name     string `json:"name"`
+
+	// Sort `newest` has the last message first, and `waiting` who has waited longest.
+	Sort  InboxSort  `json:"sort"`
+	State InboxState `json:"state"`
+
+	// Team `any`, `mine` for the teams that one is in, `none` or the id of a team.
+	Team string `json:"team"`
+}
+
+// InboxViews defines model for InboxViews.
+type InboxViews struct {
+	All     int         `json:"all"`
+	Mine    int         `json:"mine"`
+	MyTeams int         `json:"myTeams"`
+	Saved   []InboxView `json:"saved"`
+	Teams   []struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+		Open int    `json:"open"`
+	} `json:"teams"`
+	Unassigned int `json:"unassigned"`
+}
 
 // LiveChange defines model for LiveChange.
 type LiveChange struct {
@@ -5188,6 +5341,15 @@ type FindContactsParams struct {
 // FindContactsParamsView defines parameters for FindContacts.
 type FindContactsParamsView string
 
+// ListInboxParams defines parameters for ListInbox.
+type ListInboxParams struct {
+	State    *InboxState `form:"state,omitempty" json:"state,omitempty"`
+	Assignee *string     `form:"assignee,omitempty" json:"assignee,omitempty"`
+	Team     *string     `form:"team,omitempty" json:"team,omitempty"`
+	Sort     *InboxSort  `form:"sort,omitempty" json:"sort,omitempty"`
+	Cursor   *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {
 	// State As sent to the provider.
@@ -5445,6 +5607,12 @@ type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
 // AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
 type AddCompanyJSONRequestBody = NewCompany
+
+// AddInboxViewJSONRequestBody defines body for AddInboxView for application/json ContentType.
+type AddInboxViewJSONRequestBody = InboxViewChange
+
+// ChangeInboxViewJSONRequestBody defines body for ChangeInboxView for application/json ContentType.
+type ChangeInboxViewJSONRequestBody = InboxViewChange
 
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson

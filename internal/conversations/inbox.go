@@ -1,0 +1,362 @@
+package conversations
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/compat"
+	"github.com/occupysaas/greetwell/internal/httpapi"
+)
+
+const (
+	inboxPage       = 50
+	mostViews       = 20
+	longestViewName = 100
+)
+
+// filter chooses the conversations of a view.
+type filter struct {
+	State    string `json:"state"`
+	Assignee string `json:"assignee"` // any, me, none or an id
+	Team     string `json:"team"`     // any, mine, none or an id
+	Sort     string `json:"sort"`
+}
+
+var (
+	states = []string{"open", "snoozed", "closed"}
+	sorts  = []string{"newest", "waiting"}
+)
+
+func idOr(text string, words ...string) bool {
+	_, ok := httpapi.ParseID(text)
+	return ok || slices.Contains(words, text)
+}
+
+// check fills wrong with what isn't allowed.
+func (f filter) check(wrong map[string]string) {
+	if !slices.Contains(states, f.State) {
+		wrong["state"] = "It must be one of: open, snoozed, closed."
+	}
+	if !slices.Contains(sorts, f.Sort) {
+		wrong["sort"] = "It must be one of: newest, waiting."
+	}
+	if !idOr(f.Assignee, "any", "me", "none") {
+		wrong["assignee"] = "It must be any, me, none or the id of a teammate."
+	}
+	if !idOr(f.Team, "any", "mine", "none") {
+		wrong["team"] = "It must be any, mine, none or the id of a team."
+	}
+}
+
+// sql is the condition for a checked filter, without what u may see.
+func (f filter) sql(u auth.User, q *compat.Query) string {
+	condition := "c.state = " + q.Arg(f.State)
+	switch f.Assignee {
+	case "any":
+	case "me":
+		condition += " AND c.assignee = " + q.Arg(u.Number)
+	case "none":
+		condition += " AND c.assignee IS NULL"
+	default:
+		id, _ := httpapi.ParseID(f.Assignee)
+		condition += " AND c.assignee = " + q.Arg(id)
+	}
+	switch f.Team {
+	case "any":
+	case "mine":
+		condition += " AND c.team IN (SELECT team FROM team_members WHERE person = " + q.Arg(u.Number) + ")"
+	case "none":
+		condition += " AND c.team IS NULL"
+	default:
+		id, _ := httpapi.ParseID(f.Team)
+		condition += " AND c.team = " + q.Arg(id)
+	}
+	return condition
+}
+
+type inboxPerson struct {
+	ID    string  `json:"id"`
+	Name  *string `json:"name"`
+	Email *string `json:"email"`
+}
+
+type named struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// lastMessage is what was written last, also if it is a note.
+type lastMessage struct {
+	Text  string `json:"text"`
+	Note  bool   `json:"note"`
+	From  string `json:"from"` // customer, teammate or greetwell
+	Files bool   `json:"files"`
+}
+
+// row is a conversation in the inbox.
+type row struct {
+	ID           string        `json:"id"`
+	Title        string        `json:"title"`
+	State        string        `json:"state"`
+	Read         bool          `json:"read"`
+	ActiveAt     int64         `json:"activeAt"`
+	WaitingSince *int64        `json:"waitingSince"`
+	SnoozedUntil *int64        `json:"snoozedUntil"`
+	Assignee     *named        `json:"assignee"`
+	Team         *named        `json:"team"`
+	Contacts     []inboxPerson `json:"contacts"`
+	Last         *lastMessage  `json:"last"`
+
+	number int64
+	key    string
+}
+
+// rows returns the first of the conversations for which condition is true. key is what
+// they are sorted by. Only those that are shown are looked at closely.
+func (s *Service) rows(ctx context.Context, condition, key, direction string, most int, args []any) ([]row, error) {
+	found, err := s.DB.Query(ctx, fmt.Sprintf(`WITH picked AS (SELECT c.*, %[2]s AS key FROM conversations c WHERE %[1]s ORDER BY %[2]s %[3]s, c.id %[3]s LIMIT %[4]d)
+		SELECT c.id, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
+			CASE WHEN u.number IS NOT NULL THEN jsonb_build_object('id', u.number::text, 'name', u.name) END,
+			CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id', t.id::text, 'name', t.name) END,
+			coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'email', p.email) ORDER BY l.added_at, p.seq)
+				FROM conversation_contacts l JOIN contacts p ON p.id = l.contact_id WHERE l.conversation_id = c.id), '[]'),
+			(SELECT jsonb_build_object('text', left(coalesce(p.body_text, ''), 200), 'note', NOT p.public, 'files', EXISTS (SELECT FROM conversation_files f WHERE f.part_id = p.id),
+					'from', CASE p.author_type WHEN 'admin' THEN 'teammate' WHEN 'bot' THEN 'greetwell' ELSE 'customer' END)
+				FROM conversation_parts p WHERE p.conversation_id = c.id AND NOT p.redacted
+					AND (p.body IS NOT NULL OR p.kind IN ('source', 'comment', 'note', 'quick_reply')) ORDER BY p.created_at DESC, p.id DESC LIMIT 1)
+		FROM picked c LEFT JOIN users u ON u.number = c.assignee LEFT JOIN teams t ON t.id = c.team
+		ORDER BY c.key %[3]s, c.id %[3]s`, condition, key, direction, most), args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(found, func(r pgx.CollectableRow) (row, error) {
+		var c row
+		var active time.Time
+		var waiting, snoozed *time.Time
+		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last)
+		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
+		return c, err
+	})
+}
+
+// keyTime is how PostgreSQL writes the time that a list is sorted by.
+const keyTime = "2006-01-02 15:04:05.999999"
+
+func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	q := httpapi.ReadQuery(r)
+	f := filter{State: cmp.Or(q.OneOf("state", states...), "open"), Assignee: cmp.Or(q.Text("assignee"), "any"),
+		Team: cmp.Or(q.Text("team"), "any"), Sort: cmp.Or(q.OneOf("sort", sorts...), "newest")}
+	wrong := map[string]string{}
+	f.check(wrong)
+	for _, name := range []string{"assignee", "team"} {
+		if wrong[name] != "" {
+			q.Wrong(name, wrong[name])
+		}
+	}
+	after := q.Cursor(f.Sort)
+	if after != nil && after.Value != "infinity" {
+		if _, err := time.Parse(keyTime, after.Value); err != nil {
+			q.Wrong("cursor", "Use the one from the answer before, with the same sort.")
+		}
+	}
+	if err := q.Err(); err != nil {
+		return err
+	}
+	key, direction, sign := "c.active_at", "DESC", "<"
+	if f.Sort == "waiting" {
+		key, direction, sign = "coalesce(c.waiting_since, 'infinity')", "ASC", ">"
+	}
+	args := &compat.Query{}
+	condition := u.Access.ConversationsSQL("c", u.Number) + " AND " + f.sql(u, args)
+	if after != nil {
+		condition += fmt.Sprintf(" AND (%s, c.id) %s (%s::text::timestamp AT TIME ZONE 'UTC', %s)", key, sign, args.Arg(after.Value), args.Arg(after.ID))
+	}
+	found, err := s.rows(r.Context(), condition, key, direction, inboxPage+1, args.Args)
+	if err != nil {
+		return err
+	}
+	var next *string
+	if len(found) > inboxPage {
+		found = found[:inboxPage]
+		last := found[inboxPage-1]
+		address := q.Next(w, r, httpapi.Cursor{Sort: f.Sort, Value: last.key, ID: last.number})
+		next = &address
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"conversations": append([]row{}, found...), "next": next})
+	return nil
+}
+
+func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id, _ := httpapi.ParseID(r.PathValue("id"))
+	found, err := s.rows(r.Context(), "c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), "c.active_at", "DESC", 1, []any{id})
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 {
+		return errConversation
+	}
+	httpapi.JSON(w, http.StatusOK, found[0])
+	return nil
+}
+
+type view struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	filter
+	Open int `json:"open"`
+}
+
+const viewColumns = "id::text, name, state, assignee, team, sort"
+
+func scanView(r pgx.CollectableRow) (view, error) {
+	var v view
+	return v, r.Scan(&v.ID, &v.Name, &v.State, &v.Assignee, &v.Team, &v.Sort)
+}
+
+type teamView struct {
+	named
+	Open int `json:"open"`
+}
+
+// views answers with how many conversations each view has. For a saved one it counts
+// those in its state.
+func (s *Service) views(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	ctx := r.Context()
+	found, err := s.DB.Query(ctx, "SELECT "+viewColumns+" FROM inbox_views WHERE owner = $1 ORDER BY lower(name)", u.Number)
+	if err != nil {
+		return err
+	}
+	saved, err := pgx.CollectRows(found, scanView)
+	if err != nil {
+		return err
+	}
+	if found, err = s.DB.Query(ctx, "SELECT t.id::text, t.name FROM teams t JOIN team_members m ON m.team = t.id WHERE m.person = $1 ORDER BY lower(t.name)", u.Number); err != nil {
+		return err
+	}
+	theirs, err := pgx.CollectRows(found, func(r pgx.CollectableRow) (teamView, error) {
+		var t teamView
+		return t, r.Scan(&t.ID, &t.Name)
+	})
+	if err != nil {
+		return err
+	}
+	var mine, team, unassigned, all int
+	args := &compat.Query{}
+	var columns []string
+	var into []any
+	count := func(f filter, n *int) {
+		columns, into = append(columns, "count(*) FILTER (WHERE "+f.sql(u, args)+")"), append(into, n)
+	}
+	count(filter{State: "open", Assignee: "me", Team: "any"}, &mine)
+	count(filter{State: "open", Assignee: "any", Team: "mine"}, &team)
+	count(filter{State: "open", Assignee: "none", Team: "any"}, &unassigned)
+	count(filter{State: "open", Assignee: "any", Team: "any"}, &all)
+	wanted := []string{"open"}
+	for i := range theirs {
+		count(filter{State: "open", Assignee: "any", Team: theirs[i].ID}, &theirs[i].Open)
+	}
+	for i := range saved {
+		count(saved[i].filter, &saved[i].Open)
+		wanted = append(wanted, saved[i].State)
+	}
+	if err := s.DB.QueryRow(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM conversations c WHERE c.state = ANY ("+args.Arg(wanted)+") AND "+u.Access.ConversationsSQL("c", u.Number), args.Args...).Scan(into...); err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"mine": mine, "myTeams": team, "unassigned": unassigned, "all": all,
+		"teams": append([]teamView{}, theirs...), "saved": append([]view{}, saved...)})
+	return nil
+}
+
+var errView = httpapi.Fail(http.StatusNotFound, "There is no such view.")
+
+// saveView keeps a new view, or changes the one in the path. Everyone has their own.
+func (s *Service) saveView(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	body, err := httpapi.ReadKnown[struct {
+		Name string `json:"name"`
+		filter
+	}](w, r)
+	if err != nil {
+		return err
+	}
+	wrong := map[string]string{}
+	name := strings.TrimSpace(body.Name)
+	if name == "" {
+		wrong["name"] = "It is missing."
+	} else if utf8.RuneCountInString(name) > longestViewName {
+		wrong["name"] = fmt.Sprintf("It can have at most %d characters.", longestViewName)
+	}
+	body.check(wrong)
+	if len(wrong) > 0 {
+		return httpapi.Invalid(wrong)
+	}
+	ctx, status := r.Context(), http.StatusOK
+	var saved view
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		var found pgx.Rows
+		var err error
+		if r.PathValue("id") == "" {
+			status = http.StatusCreated
+			// One at a time for each person, so that the limit holds.
+			var n int
+			if _, err := tx.Exec(ctx, "SELECT FROM users WHERE number = $1 FOR NO KEY UPDATE", u.Number); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, "SELECT count(*) FROM inbox_views WHERE owner = $1", u.Number).Scan(&n); err != nil {
+				return err
+			}
+			if n >= mostViews {
+				return httpapi.Fail(http.StatusUnprocessableEntity, fmt.Sprintf("There can be at most %d saved views.", mostViews))
+			}
+			found, err = tx.Query(ctx, "INSERT INTO inbox_views (owner, name, state, assignee, team, sort) VALUES ($1, $2, $3, $4, $5, $6) RETURNING "+viewColumns,
+				u.Number, name, body.State, body.Assignee, body.Team, body.Sort)
+		} else {
+			id, _ := httpapi.ParseID(r.PathValue("id"))
+			found, err = tx.Query(ctx, "UPDATE inbox_views SET name = $3, state = $4, assignee = $5, team = $6, sort = $7 WHERE owner = $1 AND id = $2 RETURNING "+viewColumns,
+				u.Number, id, name, body.State, body.Assignee, body.Team, body.Sort)
+		}
+		if err != nil {
+			return err
+		}
+		if saved, err = pgx.CollectExactlyOneRow(found, scanView); errors.Is(err, pgx.ErrNoRows) {
+			return errView
+		} else if err != nil {
+			return err
+		}
+		args := &compat.Query{}
+		condition := saved.sql(u, args)
+		return tx.QueryRow(ctx, "SELECT count(*) FROM conversations c WHERE "+condition+" AND "+u.Access.ConversationsSQL("c", u.Number), args.Args...).Scan(&saved.Open)
+	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "inbox_views_name" {
+		return httpapi.Fail(http.StatusConflict, "Another view of yours has this name.")
+	}
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, status, saved)
+	return nil
+}
+
+func (s *Service) deleteView(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id, _ := httpapi.ParseID(r.PathValue("id"))
+	tag, err := s.DB.Exec(r.Context(), "DELETE FROM inbox_views WHERE owner = $1 AND id = $2", u.Number, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errView
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

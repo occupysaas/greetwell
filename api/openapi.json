@@ -1644,6 +1644,422 @@
         }
       }
     },
+    "/api/greetwell/1/inbox": {
+      "get": {
+        "operationId": "listInbox",
+        "summary": "Conversations for the inbox, 50 at a time",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "conversations",
+                    "next"
+                  ],
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InboxItem"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The address of the next part."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InboxState"
+            }
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `me`, `none` or the id of a teammate."
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `mine` for the teams that one is in, `none` or the id of a team."
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InboxSort"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Where the part starts, from `next`."
+            }
+          }
+        ]
+      }
+    },
+    "/api/greetwell/1/inbox/{id}": {
+      "get": {
+        "operationId": "getInboxItem",
+        "summary": "One conversation as the inbox shows it",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/greetwell/1/inbox-views": {
+      "get": {
+        "operationId": "listInboxViews",
+        "summary": "The views of the inbox, and how many conversations each has",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxViews"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addInboxView",
+        "summary": "Save a view for oneself",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxViewChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another view of this person has this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "There are too many.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox-views/{id}": {
+      "put": {
+        "operationId": "changeInboxView",
+        "summary": "Change a saved view",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxViewChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another view of this person has this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteInboxView",
+        "summary": "Delete a saved view",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -7084,6 +7500,292 @@
               "type": "string"
             },
             "description": "Ids of teammates."
+          }
+        }
+      },
+      "InboxState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "snoozed",
+          "closed"
+        ]
+      },
+      "InboxSort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "waiting"
+        ],
+        "description": "`newest` has the last message first, and `waiting` who has waited longest."
+      },
+      "InboxName": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "InboxItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "state",
+          "read",
+          "activeAt",
+          "waitingSince",
+          "snoozedUntil",
+          "assignee",
+          "team",
+          "contacts",
+          "last"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/InboxState"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "activeAt": {
+            "type": "integer",
+            "description": "When the last message or note was written, in seconds."
+          },
+          "waitingSince": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "snoozedUntil": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InboxName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InboxName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InboxMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "InboxMessage": {
+        "type": "object",
+        "required": [
+          "text",
+          "note",
+          "from",
+          "files"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The first 200 characters."
+          },
+          "note": {
+            "type": "boolean",
+            "description": "Only teammates may see it."
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "teammate",
+              "greetwell"
+            ]
+          },
+          "files": {
+            "type": "boolean"
+          }
+        },
+        "description": "What was written last, also if it is a note."
+      },
+      "InboxViewChange": {
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "assignee",
+          "team",
+          "sort"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/InboxState"
+          },
+          "assignee": {
+            "type": "string",
+            "description": "`any`, `me`, `none` or the id of a teammate."
+          },
+          "team": {
+            "type": "string",
+            "description": "`any`, `mine` for the teams that one is in, `none` or the id of a team."
+          },
+          "sort": {
+            "$ref": "#/components/schemas/InboxSort"
+          }
+        }
+      },
+      "InboxView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "state",
+          "assignee",
+          "team",
+          "sort",
+          "open"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/InboxState"
+          },
+          "assignee": {
+            "type": "string",
+            "description": "`any`, `me`, `none` or the id of a teammate."
+          },
+          "team": {
+            "type": "string",
+            "description": "`any`, `mine` for the teams that one is in, `none` or the id of a team."
+          },
+          "sort": {
+            "$ref": "#/components/schemas/InboxSort"
+          },
+          "open": {
+            "type": "integer",
+            "description": "How many conversations it has now."
+          }
+        }
+      },
+      "InboxViews": {
+        "type": "object",
+        "required": [
+          "mine",
+          "myTeams",
+          "unassigned",
+          "all",
+          "teams",
+          "saved"
+        ],
+        "properties": {
+          "mine": {
+            "type": "integer"
+          },
+          "myTeams": {
+            "type": "integer"
+          },
+          "unassigned": {
+            "type": "integer"
+          },
+          "all": {
+            "type": "integer"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "open"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "saved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxView"
+            }
           }
         }
       },

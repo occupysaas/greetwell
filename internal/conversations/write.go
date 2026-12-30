@@ -147,7 +147,7 @@ func start(ctx context.Context, tx pgx.Tx, with writer, p part, state, subject s
 	if p.contact != nil {
 		waiting = &at
 	}
-	if err = tx.QueryRow(ctx, "INSERT INTO conversations (subject, delivered_as, state, waiting_since, read, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+	if err = tx.QueryRow(ctx, "INSERT INTO conversations (subject, delivered_as, state, waiting_since, read, created_at, active_at) VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id",
 		subject, delivered, state, waiting, p.contact == nil, at).Scan(&id); err != nil {
 		return
 	}
