@@ -2584,6 +2584,30 @@ func (e FindContactsParamsView) Valid() bool {
 	}
 }
 
+// Defines values for FindConversationsParamsState.
+const (
+	FindConversationsParamsStateAny     FindConversationsParamsState = "any"
+	FindConversationsParamsStateClosed  FindConversationsParamsState = "closed"
+	FindConversationsParamsStateOpen    FindConversationsParamsState = "open"
+	FindConversationsParamsStateSnoozed FindConversationsParamsState = "snoozed"
+)
+
+// Valid indicates whether the value is a known member of the FindConversationsParamsState enum.
+func (e FindConversationsParamsState) Valid() bool {
+	switch e {
+	case FindConversationsParamsStateAny:
+		return true
+	case FindConversationsParamsStateClosed:
+		return true
+	case FindConversationsParamsStateOpen:
+		return true
+	case FindConversationsParamsStateSnoozed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListNotificationsParamsUnread.
 const (
 	False ListNotificationsParamsUnread = "false"
@@ -2759,6 +2783,56 @@ type FoundContacts struct {
 
 	// Next The address of the next part.
 	Next *string `json:"next"`
+}
+
+// FoundConversation defines model for FoundConversation.
+type FoundConversation struct {
+	// ActiveAt When the last message or note was written, in seconds.
+	ActiveAt int        `json:"activeAt"`
+	Assignee *InboxName `json:"assignee"`
+
+	// Clocks Its response targets, the newest of each kind.
+	Clocks   []ResponseClock `json:"clocks"`
+	Contacts []struct {
+		Email *string `json:"email"`
+		Id    string  `json:"id"`
+		Name  *string `json:"name"`
+	} `json:"contacts"`
+
+	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
+	Found *FoundMessage `json:"found"`
+	Id    string        `json:"id"`
+	Last  *InboxMessage `json:"last"`
+
+	// Mentioned A note mentions who asks, and they haven't looked at it yet.
+	Mentioned bool `json:"mentioned"`
+
+	// Mentions The names in notes, by the id of the part.
+	Mentions []struct {
+		Name string `json:"name"`
+		Part string `json:"part"`
+	} `json:"mentions"`
+
+	// Notified There are unread notifications about it for the person who asks.
+	Notified     bool       `json:"notified"`
+	Read         bool       `json:"read"`
+	SnoozedUntil *int       `json:"snoozedUntil"`
+	State        InboxState `json:"state"`
+	Team         *InboxName `json:"team"`
+	Title        string     `json:"title"`
+	WaitingSince *int       `json:"waitingSince"`
+}
+
+// FoundMessage defines model for FoundMessage.
+type FoundMessage struct {
+	Note bool   `json:"note"`
+	Part string `json:"part"`
+
+	// Pieces The text around the first word that was found. It is plain text.
+	Pieces []struct {
+		Marked bool   `json:"marked"`
+		Text   string `json:"text"`
+	} `json:"pieces"`
 }
 
 // Health defines model for Health.
@@ -5699,6 +5773,20 @@ type FindContactsParams struct {
 
 // FindContactsParamsView defines parameters for FindContacts.
 type FindContactsParamsView string
+
+// FindConversationsParams defines parameters for FindConversations.
+type FindConversationsParams struct {
+	Q        string                        `form:"q" json:"q"`
+	State    *FindConversationsParamsState `form:"state,omitempty" json:"state,omitempty"`
+	Assignee *string                       `form:"assignee,omitempty" json:"assignee,omitempty"`
+	Team     *string                       `form:"team,omitempty" json:"team,omitempty"`
+	From     *int                          `form:"from,omitempty" json:"from,omitempty"`
+	To       *int                          `form:"to,omitempty" json:"to,omitempty"`
+	Cursor   *string                       `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// FindConversationsParamsState defines parameters for FindConversations.
+type FindConversationsParamsState string
 
 // ListInboxParams defines parameters for ListInbox.
 type ListInboxParams struct {

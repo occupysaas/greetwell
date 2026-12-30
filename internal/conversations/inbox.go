@@ -64,7 +64,10 @@ func (f filter) check(wrong map[string]string) {
 
 // sql is the condition for a checked filter, without what u may see.
 func (f filter) sql(u auth.User, q *compat.Query) string {
-	condition := "c.state = " + q.Arg(f.State)
+	condition := "true"
+	if f.State != "any" { // only for a search
+		condition = "c.state = " + q.Arg(f.State)
+	}
 	if f.mentioned {
 		condition += " AND c.id IN (SELECT m.conversation_id FROM mentions m WHERE m.person = " + q.Arg(u.Number) + ")"
 	}
@@ -143,8 +146,8 @@ type row struct {
 
 // rows returns the first of the conversations, as u sees them, for which condition is true. key is what
 // they are sorted by. Only those that are shown are looked at closely.
-func (s *Service) rows(ctx context.Context, u auth.User, condition, key, direction string, most int, args []any) ([]row, error) {
-	found, err := s.DB.Query(ctx, fmt.Sprintf(`WITH picked AS (SELECT c.*, %[2]s AS key FROM conversations c WHERE %[1]s ORDER BY %[2]s %[3]s, c.id %[3]s LIMIT %[4]d)
+func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, key, direction string, most int, args []any) ([]row, error) {
+	found, err := db.Query(ctx, fmt.Sprintf(`WITH picked AS (SELECT c.*, %[2]s AS key FROM conversations c WHERE %[1]s ORDER BY %[2]s %[3]s, c.id %[3]s LIMIT %[4]d)
 		SELECT c.id, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
 			CASE WHEN u.number IS NOT NULL THEN jsonb_build_object('id', u.number::text, 'name', u.name) END,
 			CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id', t.id::text, 'name', t.name) END,
@@ -177,7 +180,7 @@ func (s *Service) rows(ctx context.Context, u auth.User, condition, key, directi
 	for i := range all {
 		ids[i] = all[i].number
 	}
-	clocks, err := sla.Show(ctx, s.DB, ids, time.Now())
+	clocks, err := sla.Show(ctx, db, ids, time.Now())
 	for i := range all {
 		all[i].Clocks = append([]sla.Shown{}, clocks[all[i].number]...)
 	}
@@ -219,7 +222,7 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 	if after != nil {
 		condition += fmt.Sprintf(" AND (%s, c.id) %s (%s::text::timestamp AT TIME ZONE 'UTC', %s)", key, sign, args.Arg(after.Value), args.Arg(after.ID))
 	}
-	found, err := s.rows(r.Context(), u, condition, key, direction, inboxPage+1, args.Args)
+	found, err := s.rows(r.Context(), s.DB, u, condition, key, direction, inboxPage+1, args.Args)
 	if err != nil {
 		return err
 	}
@@ -236,7 +239,7 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 
 func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, _ := httpapi.ParseID(r.PathValue("id"))
-	found, err := s.rows(r.Context(), u, "c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), "c.active_at", "DESC", 1, []any{id})
+	found, err := s.rows(r.Context(), s.DB, u, "c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), "c.active_at", "DESC", 1, []any{id})
 	if err != nil {
 		return err
 	}

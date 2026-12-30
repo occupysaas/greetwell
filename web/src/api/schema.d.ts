@@ -685,6 +685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/conversation-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversations that have all the words, the newest message first, 50 at a time */
+        get: operations["findConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -2196,6 +2213,19 @@ export interface components {
              * @enum {string|null}
              */
             result: "met" | "missed" | "cancelled" | null;
+        };
+        FoundConversation: components["schemas"]["InboxItem"] & {
+            /** @description The newest message with one of the words. Null if they are only in the title or in names, or in old messages. */
+            found: components["schemas"]["FoundMessage"] | null;
+        };
+        FoundMessage: {
+            part: string;
+            note: boolean;
+            /** @description The text around the first word that was found. It is plain text. */
+            pieces: {
+                text: string;
+                marked: boolean;
+            }[];
         };
         addressable_list: {
             type?: string;
@@ -6445,6 +6475,74 @@ export interface operations {
             };
             /** @description Only administrators can do this, in the web app. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    findConversations: {
+        parameters: {
+            query: {
+                q: string;
+                state?: "any" | "open" | "snoozed" | "closed";
+                assignee?: string;
+                team?: string;
+                from?: number;
+                to?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        conversations: components["schemas"]["FoundConversation"][];
+                        /** @description The address of the next part. */
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description A part of the query needs another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The words are so common that it takes too long. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

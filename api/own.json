@@ -3338,6 +3338,148 @@
           }
         }
       }
+    },
+    "/api/greetwell/1/conversation-search": {
+      "get": {
+        "operationId": "findConversations",
+        "summary": "Conversations that have all the words, the newest message first, 50 at a time",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "conversations",
+                    "next"
+                  ],
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FoundConversation"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The address of the next part."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The words are so common that it takes too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Up to 10 words. Each finds the words that begin with it. Capitals and accents don't matter."
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "open",
+                "snoozed",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `me`, `none` or the id of a teammate."
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `mine` for the teams that one is in, `none` or the id of a team."
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "description": "Only those whose last message isn't older than this, in seconds."
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "description": "Only those whose last message is older than this, in seconds."
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Where the part starts, from `next`."
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4861,6 +5003,67 @@
               null
             ],
             "description": "How it ended. Null while it runs or is paused."
+          }
+        }
+      },
+      "FoundConversation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InboxItem"
+          },
+          {
+            "type": "object",
+            "required": [
+              "found"
+            ],
+            "properties": {
+              "found": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FoundMessage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The newest message with one of the words. Null if they are only in the title or in names, or in old messages."
+              }
+            }
+          }
+        ]
+      },
+      "FoundMessage": {
+        "type": "object",
+        "required": [
+          "part",
+          "note",
+          "pieces"
+        ],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "note": {
+            "type": "boolean"
+          },
+          "pieces": {
+            "type": "array",
+            "description": "The text around the first word that was found. It is plain text.",
+            "items": {
+              "type": "object",
+              "required": [
+                "text",
+                "marked"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "marked": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         }
       }

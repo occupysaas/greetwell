@@ -1,7 +1,7 @@
 # V5: Conversation search, design
 
 - **Issue:** [#14](https://github.com/occupysaas/greetwell/issues/14)
-- **Status:** For the maintainer to review. Nothing is built yet.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below.
 - **Source:** Our own page and our own API. The compatible `POST /conversations/search` exists since V1 and stays as it is.
 
 ## Goal
@@ -25,7 +25,7 @@ common, and going through the conversations from the newest finds 50 at once.
 The computer was busy with other work, and all data fitted in memory. A small server will be slower. Someone who sees very
 few conversations wasn't measured with a common word. The build measures both.
 
-## For the maintainer to decide
+## Decided by the maintainer
 
 1. **What does a word match?** Proposed: beginnings of words. "refu" finds "refund", but "fund" doesn't. Capitals and
    accents don't matter. All words must be in the conversation, not necessarily in one message. The cost: no word forms
