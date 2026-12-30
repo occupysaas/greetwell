@@ -593,6 +593,11 @@ func TestDeletedContactsGoAgain(t *testing.T) {
 	for from, into := range map[string]string{lead: rosa, otherLead: kim} {
 		ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, from, into))
 	}
+	// Someone else was merged into a user who became a lead, and went into Rosa too.
+	early, middle := ada.contact(`{"role":"lead"}`), ada.contact(`{"email":"r.diaz@example.com"}`)
+	ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, early, middle))
+	ada.want(200, "PUT", "/contacts/"+middle, `{"role":"lead"}`)
+	ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, middle, rosa))
 	ada.want(200, "DELETE", "/contacts/"+rosa, "")
 	rows, err := s.db.Query(t.Context(), "SELECT id FROM deleted_contacts")
 	if err != nil {
@@ -603,7 +608,7 @@ func TestDeletedContactsGoAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(ids)
-	want := []string{lead, rosa}
+	want := []string{lead, rosa, early, middle}
 	slices.Sort(want)
 	same(t, "list", ids, want...)
 
