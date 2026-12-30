@@ -1741,6 +1741,14 @@
             }
           },
           {
+            "name": "mentioned",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "description": "Only those with a note that mentions oneself."
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -2049,6 +2057,607 @@
           },
           "404": {
             "description": "There is no such view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/saved-replies": {
+      "get": {
+        "operationId": "listSavedReplies",
+        "summary": "Saved replies that one can use, by name, 50 at a time",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shared",
+                "private"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Words that are in the name or the text."
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Where the part starts, from `next`."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "replies",
+                    "next"
+                  ],
+                  "properties": {
+                    "replies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedReply"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The address of the next part."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addSavedReply",
+        "summary": "Save a reply",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedReplyChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations, or not change shared replies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another saved reply has this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "There are too many.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/saved-replies/{id}": {
+      "put": {
+        "operationId": "changeSavedReply",
+        "summary": "Change a saved reply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedReplyChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations, or not change shared replies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such saved reply, or it is private to someone else.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another saved reply has this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "There are too many.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSavedReply",
+        "summary": "Delete a saved reply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations, or not change shared replies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such saved reply, or it is private to someone else.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox/{id}/saved-replies/{reply}": {
+      "get": {
+        "operationId": "fillSavedReply",
+        "summary": "A saved reply, filled in for a conversation. Nothing is sent.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reply",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilledReply"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation or saved reply for this person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox/{id}/colleagues": {
+      "get": {
+        "operationId": "listColleagues",
+        "summary": "The others who see a conversation, and so can be mentioned in it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "colleagues"
+                  ],
+                  "properties": {
+                    "colleagues": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Colleague"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox/{id}/notes": {
+      "post": {
+        "operationId": "addInboxNote",
+        "summary": "Write a note that can mention colleagues",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "It is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox/{id}/mentions-seen": {
+      "put": {
+        "operationId": "seeMentions",
+        "summary": "Clear one's own mentions in a conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7282,7 +7891,8 @@
           "delete_conversations",
           "see_contacts",
           "write_contacts",
-          "delete_contacts"
+          "delete_contacts",
+          "write_shared_replies"
         ]
       },
       "Rights": {
@@ -7547,7 +8157,9 @@
           "assignee",
           "team",
           "contacts",
-          "last"
+          "last",
+          "mentioned",
+          "mentions"
         ],
         "properties": {
           "id": {
@@ -7635,6 +8247,29 @@
                 "type": "null"
               }
             ]
+          },
+          "mentioned": {
+            "type": "boolean",
+            "description": "A note mentions who asks, and they haven't looked at it yet."
+          },
+          "mentions": {
+            "type": "array",
+            "description": "The names in notes, by the id of the part.",
+            "items": {
+              "type": "object",
+              "required": [
+                "part",
+                "name"
+              ],
+              "properties": {
+                "part": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -7744,7 +8379,8 @@
           "unassigned",
           "all",
           "teams",
-          "saved"
+          "saved",
+          "mentions"
         ],
         "properties": {
           "mine": {
@@ -7786,6 +8422,157 @@
             "items": {
               "$ref": "#/components/schemas/InboxView"
             }
+          },
+          "mentions": {
+            "type": "object",
+            "required": [
+              "open",
+              "snoozed",
+              "closed"
+            ],
+            "properties": {
+              "open": {
+                "type": "integer"
+              },
+              "snoozed": {
+                "type": "integer"
+              },
+              "closed": {
+                "type": "integer"
+              }
+            },
+            "description": "Conversations with mentions of oneself that one hasn't looked at."
+          }
+        }
+      },
+      "SavedReplyChange": {
+        "type": "object",
+        "required": [
+          "name",
+          "text",
+          "shared"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text. Fields such as `{{user.first_name|fallback:\"there\"}}` are filled in when it is used. There are `user.name`, `user.first_name`, `user.email`, `user.phone`, `company.name`, `teammate.name` and `teammate.first_name`."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Everyone who answers has it. A shared reply can't become private again."
+          }
+        }
+      },
+      "SavedReply": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "text",
+          "shared",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text. Fields such as `{{user.first_name|fallback:\"there\"}}` are filled in when it is used. There are `user.name`, `user.first_name`, `user.email`, `user.phone`, `company.name`, `teammate.name` and `teammate.first_name`."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Everyone who answers has it. A shared reply can't become private again."
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "In seconds."
+          }
+        }
+      },
+      "FilledReply": {
+        "type": "object",
+        "required": [
+          "text",
+          "missing"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fields that have neither a value nor a fallback. They are still in the text."
+          }
+        }
+      },
+      "NewNote": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "content_type",
+                "data"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "string",
+                  "description": "In base64."
+                }
+              }
+            }
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of teammates who see this conversation, at most 20."
+          }
+        }
+      },
+      "Colleague": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
           }
         }
       },

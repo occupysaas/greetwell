@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
+	"github.com/occupysaas/greetwell/internal/replies"
 	"github.com/occupysaas/greetwell/internal/teams"
 )
 
@@ -80,6 +81,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
 	talks.Routes(mux)
+	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
 		"contact":      people.CanSee,
 		"conversation": talks.CanSee,

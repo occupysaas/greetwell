@@ -60,6 +60,7 @@ async function load() {
   emit('name', item.value.title || people.value)
   if (first) void showEnd(true)
   if (!full.data.read && mayWrite.value) void api.PUT('/conversations/{conversation_id}', { params: { path: { conversation_id: Number(props.id) } }, body: { read: true } }).catch(() => {})
+  if (row.data.mentioned) void api.PUT('/api/greetwell/1/inbox/{id}/mentions-seen', { params: { path: { id: props.id } } }).catch(() => {})
 }
 void load()
 useLive((change) => change.kind === 'conversation' && change.id === props.id, load)
@@ -100,6 +101,7 @@ function happened(p: Part) {
   }
   return ''
 }
+const named = (p: Part) => item.value?.mentions.filter((m) => m.part === p.id).map((m) => m.name) ?? []
 const picture = (a: Schemas['part_attachment']) => /^image\/(png|jpeg|gif|webp)$/.test(a.content_type ?? '')
 /** Files come from the site that the page is from, whatever address it has. */
 const fileAddress = (a: Schemas['part_attachment']) => (URL.canParse(a.url ?? '') ? new URL(a.url!).pathname : undefined)
@@ -149,11 +151,17 @@ const write = (kind: 'reply' | 'note') => ready(async () => {
   await nextTick()
   return form.value?.write(kind)
 })
+const pick = ready(async () => {
+  tab.value = 'talk'
+  await nextTick()
+  form.value?.pick()
+})
 useKeys(1, {
   j: () => emit('step', 1),
   k: () => emit('step', -1),
   r: write('reply'),
   n: write('note'),
+  q: pick,
   a: ready(() => (assigning.value = true)),
   s: ready(() => (snoozing.value = true)),
   e: ready(toggle),
@@ -196,7 +204,7 @@ useKeys(1, {
             </p>
             <p v-if="p.part_type === 'source' && conversation.source?.subject" dir="auto" class="mb-2 font-bold wrap-anywhere">{{ conversation.source.subject }}</p>
             <p v-if="p.redacted" class="italic">{{ t('inbox.redacted') }}</p>
-            <MessageText v-if="p.body" :html="p.body" />
+            <MessageText v-if="p.body" :html="p.body" :names="p.part_type === 'note' ? named(p) : []" />
             <ul v-if="p.metadata?.quick_reply_options?.length" class="mt-2 flex flex-wrap gap-2" :aria-label="t('inbox.choices')">
               <li v-for="o in p.metadata.quick_reply_options" :key="o.uuid" class="rounded border border-hair px-2 py-1 text-sm wrap-anywhere"><bdi>{{ o.text }}</bdi></li>
             </ul>

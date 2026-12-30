@@ -8,10 +8,18 @@ const kept: Record<string, string> = {
 }
 const empty = new Set(['BR', 'HR'])
 
-function build(node: Node): VNodeChild {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent
+/** Text with the names of mentioned people in bold. */
+function withNames(text: string, names: string[]): VNodeChild {
+  const name = names.map((n) => `@${n}`).filter((n) => text.includes(n)).sort((a, b) => text.indexOf(a) - text.indexOf(b) || b.length - a.length)[0]
+  if (!name) return text
+  const at = text.indexOf(name)
+  return [text.slice(0, at), h('b', { 'data-mention': '' }, name), withNames(text.slice(at + name.length), names)]
+}
+
+function build(node: Node, names: string[]): VNodeChild {
+  if (node.nodeType === Node.TEXT_NODE) return withNames(node.textContent ?? '', names)
   if (!(node instanceof Element)) return
-  const inside = () => [...node.childNodes].map(build)
+  const inside = () => [...node.childNodes].map((child) => build(child, names))
   const name = node.tagName
   if (name === 'A') {
     const href = node.getAttribute('href') ?? ''
@@ -23,7 +31,7 @@ function build(node: Node): VNodeChild {
   return h(name.toLowerCase(), { class: kept[name] || undefined }, empty.has(name) ? undefined : inside())
 }
 
-const MessageText: FunctionalComponent<{ html: string }> = ({ html }) =>
-  h('div', { dir: 'auto', class: 'grid gap-2 wrap-anywhere' }, [...new DOMParser().parseFromString(html, 'text/html').body.childNodes].map(build))
-MessageText.props = ['html']
+const MessageText: FunctionalComponent<{ html: string; names?: string[] }> = ({ html, names = [] }) =>
+  h('div', { dir: 'auto', class: 'grid gap-2 wrap-anywhere' }, [...new DOMParser().parseFromString(html, 'text/html').body.childNodes].map((node) => build(node, names)))
+MessageText.props = ['html', 'names']
 export default MessageText

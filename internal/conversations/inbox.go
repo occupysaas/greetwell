@@ -31,6 +31,8 @@ type filter struct {
 	Assignee string `json:"assignee"` // any, me, none or an id
 	Team     string `json:"team"`     // any, mine, none or an id
 	Sort     string `json:"sort"`
+
+	mentioned bool // only those with a note that mentions u
 }
 
 var (
@@ -62,6 +64,9 @@ func (f filter) check(wrong map[string]string) {
 // sql is the condition for a checked filter, without what u may see.
 func (f filter) sql(u auth.User, q *compat.Query) string {
 	condition := "c.state = " + q.Arg(f.State)
+	if f.mentioned {
+		condition += " AND c.id IN (SELECT m.conversation_id FROM mentions m WHERE m.person = " + q.Arg(u.Number) + ")"
+	}
 	switch f.Assignee {
 	case "any":
 	case "me":
@@ -104,6 +109,12 @@ type lastMessage struct {
 	Files bool   `json:"files"`
 }
 
+// mention is a name in a note.
+type mention struct {
+	Part string `json:"part"`
+	Name string `json:"name"`
+}
+
 // row is a conversation in the inbox.
 type row struct {
 	ID           string        `json:"id"`
@@ -117,14 +128,17 @@ type row struct {
 	Team         *named        `json:"team"`
 	Contacts     []inboxPerson `json:"contacts"`
 	Last         *lastMessage  `json:"last"`
+	// Mentioned says that a note mentions who asks, and they haven't looked yet.
+	Mentioned bool      `json:"mentioned"`
+	Mentions  []mention `json:"mentions"`
 
 	number int64
 	key    string
 }
 
-// rows returns the first of the conversations for which condition is true. key is what
+// rows returns the first of the conversations, as u sees them, for which condition is true. key is what
 // they are sorted by. Only those that are shown are looked at closely.
-func (s *Service) rows(ctx context.Context, condition, key, direction string, most int, args []any) ([]row, error) {
+func (s *Service) rows(ctx context.Context, u auth.User, condition, key, direction string, most int, args []any) ([]row, error) {
 	found, err := s.DB.Query(ctx, fmt.Sprintf(`WITH picked AS (SELECT c.*, %[2]s AS key FROM conversations c WHERE %[1]s ORDER BY %[2]s %[3]s, c.id %[3]s LIMIT %[4]d)
 		SELECT c.id, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
 			CASE WHEN u.number IS NOT NULL THEN jsonb_build_object('id', u.number::text, 'name', u.name) END,
@@ -134,9 +148,11 @@ func (s *Service) rows(ctx context.Context, condition, key, direction string, mo
 			(SELECT jsonb_build_object('text', left(coalesce(p.body_text, ''), 200), 'note', NOT p.public, 'files', EXISTS (SELECT FROM conversation_files f WHERE f.part_id = p.id),
 					'from', CASE p.author_type WHEN 'admin' THEN 'teammate' WHEN 'bot' THEN 'greetwell' ELSE 'customer' END)
 				FROM conversation_parts p WHERE p.conversation_id = c.id AND NOT p.redacted
-					AND (p.body IS NOT NULL OR p.kind IN ('source', 'comment', 'note', 'quick_reply')) ORDER BY p.created_at DESC, p.id DESC LIMIT 1)
+					AND (p.body IS NOT NULL OR p.kind IN ('source', 'comment', 'note', 'quick_reply')) ORDER BY p.created_at DESC, p.id DESC LIMIT 1),
+			EXISTS (SELECT FROM mentions m WHERE m.conversation_id = c.id AND m.person = %[5]d AND m.seen_at IS NULL),
+			coalesce((SELECT jsonb_agg(jsonb_build_object('part', m.part_id::text, 'name', m.name) ORDER BY m.part_id, m.name) FROM mentions m WHERE m.conversation_id = c.id), '[]')
 		FROM picked c LEFT JOIN users u ON u.number = c.assignee LEFT JOIN teams t ON t.id = c.team
-		ORDER BY c.key %[3]s, c.id %[3]s`, condition, key, direction, most), args...)
+		ORDER BY c.key %[3]s, c.id %[3]s`, condition, key, direction, most, u.Number), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +160,7 @@ func (s *Service) rows(ctx context.Context, condition, key, direction string, mo
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
-		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last)
+		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Mentions)
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
 	})
@@ -156,7 +172,7 @@ const keyTime = "2006-01-02 15:04:05.999999"
 func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
 	f := filter{State: cmp.Or(q.OneOf("state", states...), "open"), Assignee: cmp.Or(q.Text("assignee"), "any"),
-		Team: cmp.Or(q.Text("team"), "any"), Sort: cmp.Or(q.OneOf("sort", sorts...), "newest")}
+		Team: cmp.Or(q.Text("team"), "any"), Sort: cmp.Or(q.OneOf("sort", sorts...), "newest"), mentioned: q.Bool("mentioned")}
 	wrong := map[string]string{}
 	f.check(wrong)
 	for _, name := range []string{"assignee", "team"} {
@@ -182,7 +198,7 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 	if after != nil {
 		condition += fmt.Sprintf(" AND (%s, c.id) %s (%s::text::timestamp AT TIME ZONE 'UTC', %s)", key, sign, args.Arg(after.Value), args.Arg(after.ID))
 	}
-	found, err := s.rows(r.Context(), condition, key, direction, inboxPage+1, args.Args)
+	found, err := s.rows(r.Context(), u, condition, key, direction, inboxPage+1, args.Args)
 	if err != nil {
 		return err
 	}
@@ -199,7 +215,7 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 
 func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, _ := httpapi.ParseID(r.PathValue("id"))
-	found, err := s.rows(r.Context(), "c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), "c.active_at", "DESC", 1, []any{id})
+	found, err := s.rows(r.Context(), u, "c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), "c.active_at", "DESC", 1, []any{id})
 	if err != nil {
 		return err
 	}
@@ -273,7 +289,11 @@ func (s *Service) views(w http.ResponseWriter, r *http.Request, u auth.User) err
 	if err := s.DB.QueryRow(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM conversations c WHERE c.state = ANY ("+args.Arg(wanted)+") AND "+u.Access.ConversationsSQL("c", u.Number), args.Args...).Scan(into...); err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"mine": mine, "myTeams": team, "unassigned": unassigned, "all": all,
+	mentions, err := s.unseen(ctx, u)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"mentions": mentions, "mine": mine, "myTeams": team, "unassigned": unassigned, "all": all,
 		"teams": append([]teamView{}, theirs...), "saved": append([]view{}, saved...)})
 	return nil
 }

@@ -19,13 +19,14 @@ const (
 	SeeContacts         Permission = "see_contacts"
 	WriteContacts       Permission = "write_contacts"
 	DeleteContacts      Permission = "delete_contacts"
+	WriteSharedReplies  Permission = "write_shared_replies"
 )
 
 // Permissions are all there are.
-var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts}
+var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies}
 
 // needs are permissions that make no sense without another.
-var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts: SeeContacts}
+var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts: SeeContacts, WriteSharedReplies: WriteConversations}
 
 // Which conversations someone sees.
 const (
@@ -70,6 +71,7 @@ var refusals = map[Permission]string{
 	SeeContacts:         "Your role doesn't let you see contacts.",
 	WriteContacts:       "Your role doesn't let you change contacts.",
 	DeleteContacts:      "Your role doesn't let you delete contacts.",
+	WriteSharedReplies:  "Your role doesn't let you change shared replies.",
 }
 
 // Need returns an error without the permission.

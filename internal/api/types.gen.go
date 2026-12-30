@@ -164,6 +164,7 @@ const (
 	SeeContacts         Permission = "see_contacts"
 	WriteContacts       Permission = "write_contacts"
 	WriteConversations  Permission = "write_conversations"
+	WriteSharedReplies  Permission = "write_shared_replies"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -178,6 +179,8 @@ func (e Permission) Valid() bool {
 	case WriteContacts:
 		return true
 	case WriteConversations:
+		return true
+	case WriteSharedReplies:
 		return true
 	default:
 		return false
@@ -2482,6 +2485,24 @@ func (e FindContactsParamsView) Valid() bool {
 	}
 }
 
+// Defines values for ListSavedRepliesParamsKind.
+const (
+	Private ListSavedRepliesParamsKind = "private"
+	Shared  ListSavedRepliesParamsKind = "shared"
+)
+
+// Valid indicates whether the value is a known member of the ListSavedRepliesParamsKind enum.
+func (e ListSavedRepliesParamsKind) Valid() bool {
+	switch e {
+	case Private:
+		return true
+	case Shared:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateConversation200JSONResponseBodyMessageType.
 const (
 	CreateConversation200JSONResponseBodyMessageTypeEmail    CreateConversation200JSONResponseBodyMessageType = "email"
@@ -2542,6 +2563,13 @@ func (e CreateTicketJSONBodyChannel) Valid() bool {
 	}
 }
 
+// Colleague defines model for Colleague.
+type Colleague struct {
+	Email string `json:"email"`
+	Id    string `json:"id"`
+	Name  string `json:"name"`
+}
+
 // CompanySummary defines model for CompanySummary.
 type CompanySummary struct {
 	CompanyId string  `json:"companyId"`
@@ -2593,6 +2621,13 @@ type Error struct {
 	} `json:"error"`
 }
 
+// FilledReply defines model for FilledReply.
+type FilledReply struct {
+	// Missing Fields that have neither a value nor a fallback. They are still in the text.
+	Missing []string `json:"missing"`
+	Text    string   `json:"text"`
+}
+
 // FoundCompanies defines model for FoundCompanies.
 type FoundCompanies struct {
 	Companies []CompanySummary `json:"companies"`
@@ -2627,14 +2662,23 @@ type InboxItem struct {
 		Id    string  `json:"id"`
 		Name  *string `json:"name"`
 	} `json:"contacts"`
-	Id           string        `json:"id"`
-	Last         *InboxMessage `json:"last"`
-	Read         bool          `json:"read"`
-	SnoozedUntil *int          `json:"snoozedUntil"`
-	State        InboxState    `json:"state"`
-	Team         *InboxName    `json:"team"`
-	Title        string        `json:"title"`
-	WaitingSince *int          `json:"waitingSince"`
+	Id   string        `json:"id"`
+	Last *InboxMessage `json:"last"`
+
+	// Mentioned A note mentions who asks, and they haven't looked at it yet.
+	Mentioned bool `json:"mentioned"`
+
+	// Mentions The names in notes, by the id of the part.
+	Mentions []struct {
+		Name string `json:"name"`
+		Part string `json:"part"`
+	} `json:"mentions"`
+	Read         bool       `json:"read"`
+	SnoozedUntil *int       `json:"snoozedUntil"`
+	State        InboxState `json:"state"`
+	Team         *InboxName `json:"team"`
+	Title        string     `json:"title"`
+	WaitingSince *int       `json:"waitingSince"`
 }
 
 // InboxMessage What was written last, also if it is a note.
@@ -2698,7 +2742,14 @@ type InboxViewChange struct {
 
 // InboxViews defines model for InboxViews.
 type InboxViews struct {
-	All     int         `json:"all"`
+	All int `json:"all"`
+
+	// Mentions Conversations with mentions of oneself that one hasn't looked at.
+	Mentions struct {
+		Closed  int `json:"closed"`
+		Open    int `json:"open"`
+		Snoozed int `json:"snoozed"`
+	} `json:"mentions"`
 	Mine    int         `json:"mine"`
 	MyTeams int         `json:"myTeams"`
 	Saved   []InboxView `json:"saved"`
@@ -2729,6 +2780,23 @@ type NewCompany struct {
 	Plan      *string `json:"plan,omitempty"`
 	Size      *int    `json:"size"`
 	Website   *string `json:"website,omitempty"`
+}
+
+// NewNote defines model for NewNote.
+type NewNote struct {
+	Files *[]struct {
+		ContentType string `json:"content_type"`
+
+		// Data In base64.
+		Data string `json:"data"`
+		Name string `json:"name"`
+	} `json:"files,omitempty"`
+
+	// Mentions Ids of teammates who see this conversation, at most 20.
+	Mentions *[]string `json:"mentions,omitempty"`
+
+	// Text Plain text.
+	Text string `json:"text"`
 }
 
 // NewPerson defines model for NewPerson.
@@ -2842,6 +2910,32 @@ type RoleChange struct {
 	Conversations Conversations `json:"conversations"`
 	Name          string        `json:"name"`
 	Permissions   []Permission  `json:"permissions"`
+}
+
+// SavedReply defines model for SavedReply.
+type SavedReply struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Shared Everyone who answers has it. A shared reply can't become private again.
+	Shared bool `json:"shared"`
+
+	// Text Plain text. Fields such as `{{user.first_name|fallback:"there"}}` are filled in when it is used. There are `user.name`, `user.first_name`, `user.email`, `user.phone`, `company.name`, `teammate.name` and `teammate.first_name`.
+	Text string `json:"text"`
+
+	// UpdatedAt In seconds.
+	UpdatedAt int `json:"updatedAt"`
+}
+
+// SavedReplyChange defines model for SavedReplyChange.
+type SavedReplyChange struct {
+	Name string `json:"name"`
+
+	// Shared Everyone who answers has it. A shared reply can't become private again.
+	Shared bool `json:"shared"`
+
+	// Text Plain text. Fields such as `{{user.first_name|fallback:"there"}}` are filled in when it is used. There are `user.name`, `user.first_name`, `user.email`, `user.phone`, `company.name`, `teammate.name` and `teammate.first_name`.
+	Text string `json:"text"`
 }
 
 // Session defines model for Session.
@@ -5343,11 +5437,12 @@ type FindContactsParamsView string
 
 // ListInboxParams defines parameters for ListInbox.
 type ListInboxParams struct {
-	State    *InboxState `form:"state,omitempty" json:"state,omitempty"`
-	Assignee *string     `form:"assignee,omitempty" json:"assignee,omitempty"`
-	Team     *string     `form:"team,omitempty" json:"team,omitempty"`
-	Sort     *InboxSort  `form:"sort,omitempty" json:"sort,omitempty"`
-	Cursor   *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State     *InboxState `form:"state,omitempty" json:"state,omitempty"`
+	Assignee  *string     `form:"assignee,omitempty" json:"assignee,omitempty"`
+	Team      *string     `form:"team,omitempty" json:"team,omitempty"`
+	Sort      *InboxSort  `form:"sort,omitempty" json:"sort,omitempty"`
+	Mentioned *bool       `form:"mentioned,omitempty" json:"mentioned,omitempty"`
+	Cursor    *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
@@ -5385,6 +5480,16 @@ type ListPeopleParams struct {
 	// Cursor From `next` of the part before.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// ListSavedRepliesParams defines parameters for ListSavedReplies.
+type ListSavedRepliesParams struct {
+	Kind   *ListSavedRepliesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Q      *string                     `form:"q,omitempty" json:"q,omitempty"`
+	Cursor *string                     `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSavedRepliesParamsKind defines parameters for ListSavedReplies.
+type ListSavedRepliesParamsKind string
 
 // SearchArticlesParams defines parameters for SearchArticles.
 type SearchArticlesParams struct {
@@ -5614,6 +5719,9 @@ type AddInboxViewJSONRequestBody = InboxViewChange
 // ChangeInboxViewJSONRequestBody defines body for ChangeInboxView for application/json ContentType.
 type ChangeInboxViewJSONRequestBody = InboxViewChange
 
+// AddInboxNoteJSONRequestBody defines body for AddInboxNote for application/json ContentType.
+type AddInboxNoteJSONRequestBody = NewNote
+
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson
 
@@ -5628,6 +5736,12 @@ type AddRoleJSONRequestBody = RoleChange
 
 // ChangeRoleJSONRequestBody defines body for ChangeRole for application/json ContentType.
 type ChangeRoleJSONRequestBody = RoleChange
+
+// AddSavedReplyJSONRequestBody defines body for AddSavedReply for application/json ContentType.
+type AddSavedReplyJSONRequestBody = SavedReplyChange
+
+// ChangeSavedReplyJSONRequestBody defines body for ChangeSavedReply for application/json ContentType.
+type ChangeSavedReplyJSONRequestBody = SavedReplyChange
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

@@ -70,11 +70,11 @@ const showPerson = (state: State, p: State['people'][number]) => ({ ...p, roleNa
 const showRole = (state: State, r: State['roles'][number]) => ({ ...r, people: state.people.filter((p) => p.role === r.id).length })
 
 /** The conversations of a view. */
-function inView(state: State, f: { state: string; assignee: string; team: string; sort: string }) {
+function inView(state: State, f: { state: string; assignee: string; team: string; sort: string; mentioned?: boolean }) {
   const mine = state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => team.id)
   const fits = (wanted: string, id: string | undefined, own: boolean) => wanted === 'any' || (wanted === 'none' ? !id : ['me', 'mine'].includes(wanted) ? own : wanted === id)
-  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams)).filter((c) =>
-    c.state === f.state && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
+  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions)).filter((c) =>
+    (!f.mentioned || state.mentions.some((m) => m.conversation === c.id && m.person === '1')) && c.state === f.state && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
   return shown.sort((a, b) => (f.sort === 'waiting' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
 }
 const showView = (state: State, v: State['views'][number]) => ({ ...v, open: inView(state, v).length })
@@ -304,12 +304,14 @@ export const handlers: Handlers = {
 
   listInbox: ({ state, query }) => {
     const get = (name: string, other: string) => query.get(name) ?? other
-    return { conversations: inView(state, { state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest') }), next: null }
+    return { conversations: inView(state, { state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest'), mentioned: get('mentioned', '') === 'true' }), next: null }
   },
-  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams),
+  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions),
   listInboxViews: ({ state }) => {
     const open = (assignee: string, team: string) => inView(state, { state: 'open', assignee, team, sort: 'newest' }).length
+    const unseen = (wanted: string) => state.conversations.filter((c) => c.state === wanted && state.mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen)).length
     return {
+      mentions: { open: unseen('open'), snoozed: unseen('snoozed'), closed: unseen('closed') },
       mine: open('me', 'any'), myTeams: open('any', 'mine'), unassigned: open('none', 'any'), all: open('any', 'any'),
       teams: state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => ({ id: team.id, name: team.name!, open: open('any', team.id) })),
       saved: state.views.map((v) => showView(state, v)),
@@ -326,6 +328,49 @@ export const handlers: Handlers = {
     const view = find(state.views, params.id)
     state.views = state.views.filter((one) => one !== view)
     return undefined
+  },
+
+  listColleagues: () => ({ colleagues: admins.slice(1).map(({ id, name, email }) => ({ id, name, email })) }),
+  addInboxNote: ({ state, params, body }) => {
+    const conversation = find(state.conversations, params.id)
+    const text = body.text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`).replaceAll('\n\n', '</p><p>').replaceAll('\n', '<br>')
+    const { id } = happened(state, conversation, 'note', `<p>${text}</p>`, fromAdmin('1')).conversation_parts.conversation_parts.at(-1)!
+    for (const person of new Set(body.mentions)) state.mentions.push({ conversation: conversation.id, part: id!, person, name: find(admins, person).name, seen: false })
+    return { id: id! }
+  },
+  seeMentions: ({ state, params }) => {
+    for (const m of state.mentions) if (m.conversation === find(state.conversations, params.id).id && m.person === '1') m.seen = true
+    return undefined
+  },
+  listSavedReplies: ({ state, query }) => ({
+    replies: state.replies.filter((r) => (query.get('kind') ?? (r.shared ? 'shared' : 'private')) === (r.shared ? 'shared' : 'private') && matches(query, r.name, r.text)).toSorted((a, b) => a.name.localeCompare(b.name)),
+    next: null,
+  }),
+  addSavedReply: ({ state, body }) => {
+    if (state.replies.some((r) => r.shared === body.shared && r.name.toLowerCase() === body.name.toLowerCase())) throw taken()
+    const reply = { ...body, id: String(state.nextId++), updatedAt: now() }
+    state.replies.push(reply)
+    return reply
+  },
+  changeSavedReply: ({ state, params, body }) => Object.assign(find(state.replies, params.id), body, { updatedAt: now() }),
+  deleteSavedReply: ({ state, params }) => {
+    const reply = find(state.replies, params.id)
+    state.replies = state.replies.filter((r) => r !== reply)
+    return undefined
+  },
+  fillSavedReply: ({ state, params }) => {
+    const contact = state.contacts.find((c) => c.id === find(state.conversations, params.id).contacts?.contacts?.[0]?.id)
+    const values: Record<string, string | null | undefined> = {
+      'user.name': contact?.name, 'user.first_name': contact?.name?.split(' ')[0], 'user.email': contact?.email, 'user.phone': contact?.phone,
+      'company.name': contact && companiesOf(state, contact.id)[0]?.name, 'teammate.name': ada.name, 'teammate.first_name': ada.name.split(' ')[0],
+    }
+    const missing = new Set<string>()
+    const text = find(state.replies, params.reply).text.replace(/\{\{([\w.]+)(?:\|fallback:"([^"]*)")?\}\}/g, (found, name: string, fallback?: string) => {
+      const value = values[name] || fallback
+      if (value === undefined || value === null) missing.add(found)
+      return value ?? found
+    })
+    return { text, missing: [...missing] }
   },
 
   listConversations: ({ state, query }) => {

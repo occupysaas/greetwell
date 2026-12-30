@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { mount } from '../pages/mountForTest'
 import MessageText from './MessageText'
+import { asked, stillNamed, suggested } from './mentions'
+import { placeholder } from '../replies/fields'
 import { readFilter, sameFilter, standard, writeFilter } from './filter'
 
 const shown = (html: string) => mount(MessageText, { html }).firstElementChild!.innerHTML
@@ -23,5 +25,35 @@ it('keeps a view in the address, and ignores what is wrong there', () => {
   expect(writeFilter(standard)).toEqual({})
   const other = { state: 'closed', assignee: '12', team: 'mine', sort: 'waiting' } as const
   expect(sameFilter(readFilter(writeFilter(other)), other)).toBe(true)
+  expect(readFilter(writeFilter({ ...other, mentioned: true }))).toEqual({ ...other, mentioned: true })
+  expect(sameFilter({ ...other, mentioned: true }, other)).toBe(false)
   expect(readFilter({ state: 'lost', assignee: '-1', team: ['1', '2'], sort: null })).toEqual(standard)
+})
+
+const [mei, tanaka, twin, jonas] = [{ id: '1', name: 'Mei' }, { id: '2', name: 'Mei Tanaka' }, { id: '3', name: 'Mei Tanaka' }, { id: '4', name: 'Jonas Weber' }].map((c) => ({ ...c, email: '' })) as [never, never, never, never]
+it('suggests colleagues after an @ that begins a word', () => {
+  expect(asked('Hi @Mei Ta', 10)).toEqual({ start: 3, query: 'Mei Ta' })
+  expect(asked('@', 1)).toEqual({ start: 0, query: '' })
+  expect(asked('Hi @Mei and', 5)).toEqual({ start: 3, query: 'M' })
+  for (const text of ['mei@example', 'Hi', '@Mei\nx']) expect(asked(text, text.length), text).toBeUndefined()
+  expect(suggested([mei, tanaka, jonas], 'we')).toEqual([jonas])
+  expect(suggested([mei, tanaka, jonas], 'mei t')).toEqual([tanaka])
+})
+
+it('mentions only those whose name still stands in the text', () => {
+  expect(stillNamed('@Mei Tanaka look', [mei, tanaka])).toEqual([tanaka])
+  expect(stillNamed('@Mei and @Mei Tanaka', [mei, tanaka])).toEqual([tanaka, mei])
+  expect(stillNamed('@Mei Tanaka look', [tanaka, twin])).toEqual([twin])
+  expect(stillNamed('Jonas Weber', [jonas])).toEqual([])
+})
+
+it('shows mentioned names in bold, and nothing else', () => {
+  const html = mount(MessageText, { html: '<p>@Mei Tanaka and @Mei, not @Jonas &lt;b&gt;</p>', names: ['Mei', 'Mei Tanaka'] }).querySelector('p')!.innerHTML
+  expect(html.replace(/ data-mention=""/g, '')).toBe('<b>@Mei Tanaka</b> and <b>@Mei</b>, not @Jonas &lt;b&gt;')
+})
+
+it('writes fields that the server can read', () => {
+  expect(placeholder('user.name', ' "you" }} ')).toBe('{{user.name|fallback:"\'you\'"}}')
+  expect(placeholder('user.name', '')).toBe('{{user.name}}')
+  expect(placeholder('teammate.name', 'x')).toBe('{{teammate.name}}')
 })
