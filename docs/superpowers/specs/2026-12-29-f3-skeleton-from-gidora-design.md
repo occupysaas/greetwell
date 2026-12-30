@@ -1,6 +1,6 @@
 # F3: Server and app skeleton
 
-Status: approved by the maintainer (2026-12-29). Issue: [#3](https://github.com/occupysaas/greetwell/issues/3).
+Status: built (2026-12-29). Issue: [#3](https://github.com/occupysaas/greetwell/issues/3).
 
 ## Goal
 

@@ -46,6 +46,15 @@ test.describe('someone who is signed out', () => {
   })
 })
 
+test.describe('single sign-on', () => {
+  test.use({ storageState: signedOut })
+  test('comes back to the page that was asked for', async ({ page }) => {
+    await page.route('**/api/greetwell/1/sign-in', (route) => route.fulfill({ json: { singleSignOn: true, name: 'Example ID' } }))
+    await open(page, '/app/account?x=1')
+    await expect(page.getByRole('link', { name: 'Example ID' })).toHaveAttribute('href', '/api/greetwell/1/oidc/start?return=%2Fapp%2Faccount%3Fx%3D1')
+  })
+})
+
 test('the language and theme stay chosen', async ({ page }) => {
   await page.goto('/app/')
   await page.getByRole('button', { name: 'Theme' }).click()
