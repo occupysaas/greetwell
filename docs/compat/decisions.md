@@ -18,3 +18,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 12 | 2026-12-30 | C1 | Notes are kept as plain text and answered as HTML with only `<p>` and `<br>`. | No HTML from outside reaches a page. |
 | 13 | 2026-12-30 | C1 | Scrolling through companies has no time limit, and several programs can do it at once. | The limits in the description only protect Intercom's servers. |
 | 14 | 2026-12-30 | C1 | Only administrators delete contacts and companies. Everyone who is signed in sees and edits them, until A1. | Deleting can't be undone. |
+| 15 | 2026-12-30 | F5 | Open pages follow changes with server-sent events, not WebSocket. | We send little, and plain HTTP works with every proxy without a new dependency. [Design](../superpowers/specs/2026-12-30-f5-live-updates-design.md) |
+| 16 | 2026-12-30 | F5 | An event only names what changed, and a page loads again after a lost connection. | Access is checked in one place, a private note can't leak here, and there is no log of events to keep. |
+| 17 | 2026-12-30 | F5 | Triggers in the database announce changes. | No code can forget it, and what is rolled back is never announced. |

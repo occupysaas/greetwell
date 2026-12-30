@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import NavLinks from './app/NavLinks.vue'
 import { hasUnsaved } from './app/unsaved'
+import { end, start } from './live/connection'
 import { collator, languages, type Locale } from './i18n'
 import { useLocaleStore } from './stores/locale'
 import { useSessionStore } from './stores/session'
@@ -33,6 +34,9 @@ const skip = () => document.getElementById('main')?.focus()
 watch([() => route.meta.title, language], ([title]) => {
   document.title = title ? `${t(title)} · Greetwell` : 'Greetwell'
 }, { immediate: true, flush: 'post' })
+
+// Follow what others change, for as long as someone is signed in.
+watch(signedIn, (yes) => (yes ? start(session.check) : end()), { immediate: true })
 
 // When the session ends, ask to sign in and then come back here.
 watch(() => session.status, (status) => {

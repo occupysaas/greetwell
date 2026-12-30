@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"net/netip"
@@ -13,6 +14,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/live"
 )
 
 // Config is what the server needs.
@@ -20,6 +22,8 @@ type Config struct {
 	// App holds the built web app, with index.html at its root.
 	App fs.FS
 	DB  *pgxpool.Pool
+	// Live must run for as long as the server does.
+	Live *live.Hub
 	// URL is the site's public address without a final slash. If it's empty,
 	// links use the address of each request.
 	URL  string
@@ -68,7 +72,11 @@ func routes(c Config) (*http.ServeMux, error) {
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
-	(&contacts.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	people := &contacts.Service{DB: c.DB, Auth: accounts}
+	people.Routes(mux)
+	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
+		"contact": people.CanSee,
+	}}).Routes(mux)
 	mux.Handle("/{$}", http.RedirectHandler(auth.AppPath+"/", http.StatusFound))
 	mux.Handle(auth.AppPath+"/", http.StripPrefix(auth.AppPath, webApp(c.App)))
 	// Everything else never falls back to the web app: a program that asks for a missing

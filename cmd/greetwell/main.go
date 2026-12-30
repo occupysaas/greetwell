@@ -22,6 +22,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/mail"
 	"github.com/occupysaas/greetwell/internal/server"
 	"github.com/occupysaas/greetwell/internal/store"
@@ -48,7 +49,8 @@ const usage = `Usage:
   greetwell help                                 print this text
 
 Settings, from the environment:
-  GREETWELL_DATABASE_URL        the PostgreSQL database, version 18 or later
+  GREETWELL_DATABASE_URL        the PostgreSQL database, version 18 or later. Live updates need a direct
+                                connection, or a pooler in session mode
   GREETWELL_ADDR                the address to listen on, 127.0.0.1:8080 by default
   GREETWELL_URL                 the site's public address, needed behind a proxy, for HTTPS, email or
                                 OpenID Connect
@@ -215,7 +217,13 @@ func run(ctx context.Context, ready func(address string)) error {
 		return err
 	}
 	defer db.Close()
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks})
+	ctx, stop := context.WithCancel(ctx)
+	hub := live.New(db)
+	listening := make(chan struct{})
+	// It ends with ctx, and so do the open streams. Shutdown would wait for them.
+	go func() { hub.Run(ctx); close(listening) }()
+	defer func() { stop(); <-listening }()
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Live: hub, URL: site, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}

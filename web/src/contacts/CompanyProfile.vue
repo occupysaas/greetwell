@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { useLive } from '../live/useLive'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -40,6 +41,7 @@ watch(() => props.id, () => {
   void load()
   void people.restart()
 }, { immediate: true })
+useLive((change) => change.kind === 'company' && change.id === props.id, () => Promise.all([load(), people.refresh()]))
 async function again() {
   await Promise.all([load(), people.reload()])
   emit('changed')

@@ -79,6 +79,12 @@ func (s *Service) RequireSession(h func(http.ResponseWriter, *http.Request, User
 	})
 }
 
+// SignedIn says whether the session or token of r still works.
+func (s *Service) SignedIn(r *http.Request) (bool, error) {
+	_, ok, err := s.user(r)
+	return ok, err
+}
+
 // user finds who sent r. A request with an Authorization header never falls
 // back to the session, so a program with a bad token finds out.
 func (s *Service) user(r *http.Request) (User, bool, error) {

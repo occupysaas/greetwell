@@ -4,6 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import { useUnsaved } from '../app/unsaved'
+import PresentPeople from '../live/PresentPeople.vue'
+import { useLive } from '../live/useLive'
+import { usePresence } from '../live/usePresence'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
@@ -48,14 +51,19 @@ async function load() {
   ]).catch(() => undefined)
   if (mine !== latest) return
   if (!replies?.every((r) => r.data)) {
-    state.value = replies?.[0].response.status === 404 ? 'missing' : 'failed'
+    if (replies?.[0].response.status === 404) state.value = 'missing'
+    // What is shown stays, if this was only a look for changes.
+    else if (state.value !== 'done') state.value = 'failed'
     return
   }
   contact.value = replies[0].data
   details.value = replies[1].data
   companies.value = replies[2].data!.companies ?? []
-  notes.value = replies[3].data!.data ?? []
-  older.value = replies[3].data!.pages?.next?.starting_after ?? undefined
+  const newest = replies[3].data!.data ?? []
+  // Older notes that were asked for stay. Notes never change.
+  const more = state.value === 'done' && notes.value.length > newest.length
+  notes.value = more ? [...newest, ...notes.value.filter((n) => !newest.some((m) => m.id === n.id))] : newest
+  if (!more) older.value = replies[3].data!.pages?.next?.starting_after ?? undefined
   state.value = 'done'
   emit('name', nameOf(contact.value!))
 }
@@ -65,6 +73,7 @@ watch(() => props.id, () => {
   void load()
 })
 void load()
+useLive((change) => change.kind === 'contact' && change.id === props.id, load)
 async function again() {
   await load()
   emit('changed')
@@ -141,6 +150,7 @@ watch(text, (typed) => {
   dirty.value = !!typed.trim()
   problem.value = ''
 })
+const others = usePresence(() => ({ kind: 'contact', id: props.id }), () => !!text.value.trim())
 useUnsaved(() => !!text.value.trim())
 async function addNote(event: Event) {
   if (saving.value) return
@@ -170,6 +180,7 @@ async function addNote(event: Event) {
         <AppButton @click="editing = true">{{ t('action.edit') }}</AppButton>
         <ChoiceMenu icon="more" :label="t('contacts.more')" :options="actions" @choose="act" />
       </div>
+      <PresentPeople :people="others" />
       <div role="alert" class="w-full"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     </div>
 

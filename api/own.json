@@ -738,6 +738,166 @@
           }
         }
       }
+    },
+    "/api/greetwell/1/live": {
+      "get": {
+        "operationId": "live",
+        "summary": "What changes from now on, as server-sent events, for the web app",
+        "description": "Each event has a LiveChange as data. It only names what changed: ask for the rest. After `resync`, load again what is shown.",
+        "responses": {
+          "200": {
+            "description": "A stream without an end.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not with an API token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/presence/{id}": {
+      "put": {
+        "operationId": "enter",
+        "summary": "Say that you have something open, every 20 seconds, and see who else has",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Made up by the page, to say later that it is still there.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Presence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The others.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentPeople"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not with an API token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "leave",
+        "summary": "Say that you closed it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Made up by the page, to say later that it is still there.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not with an API token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1126,6 +1286,95 @@
               "integer",
               "null"
             ]
+          }
+        }
+      },
+      "LiveChange": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "resync",
+              "contact",
+              "company",
+              "presence"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "With `presence`: the kind and the id, such as contact:123."
+          }
+        }
+      },
+      "Presence": {
+        "type": "object",
+        "required": [
+          "subject",
+          "doing"
+        ],
+        "properties": {
+          "subject": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "contact"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "doing": {
+            "type": "string",
+            "enum": [
+              "reading",
+              "writing"
+            ]
+          }
+        }
+      },
+      "PresentPeople": {
+        "type": "object",
+        "required": [
+          "people"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "doing"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "doing": {
+                  "type": "string",
+                  "enum": [
+                    "reading",
+                    "writing"
+                  ]
+                }
+              }
+            }
           }
         }
       }

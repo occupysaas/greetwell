@@ -169,6 +169,12 @@ export const handlers: Handlers = {
     return { archived, blocked, duplicates: state.contacts.filter((c) => c !== contact && contact.email && c.email === contact.email).map((c) => summary(state, c)) }
   },
 
+  // plugin.ts keeps the stream open.
+  live: () => new Response('data: {"kind":"resync"}\n\n', { headers: { 'Content-Type': 'text/event-stream' } }),
+  // One person uses the mock server, so nobody else is ever there.
+  enter: () => ({ people: [] }),
+  leave: () => undefined,
+
   listNotes: ({ state, params, query }) => {
     const contact = find(state.contacts, params.contact_id)
     const { shown, ...rest } = page(state.notes.filter((n) => n.contact.id === contact.id).reverse(), query)

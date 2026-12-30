@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/store/storetest"
 )
 
@@ -29,7 +31,7 @@ type site struct {
 func newSite(t *testing.T) *site {
 	t.Helper()
 	db := storetest.New(t)
-	handler, err := New(Config{App: fstest.MapFS{}, DB: db})
+	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Live: running(t, db)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,6 +41,16 @@ func newSite(t *testing.T) *site {
 	s.ada = s.addUser("ada@example.com", "Ada Bello", true)
 	s.mei = s.addUser("mei@example.com", "Mei Tanaka", false)
 	return s
+}
+
+// running is a hub that stops before the server closes, as in cmd/greetwell.
+func running(t *testing.T, db *pgxpool.Pool) *live.Hub {
+	hub := live.New(db)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { hub.Run(ctx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	return hub
 }
 
 func (s *site) addUser(email, name string, admin bool) string {
