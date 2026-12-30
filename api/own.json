@@ -3036,6 +3036,308 @@
           }
         }
       }
+    },
+    "/api/greetwell/1/response-times": {
+      "get": {
+        "operationId": "listResponseTimes",
+        "summary": "Office hours and response targets: the standard, and those of teams",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "standard",
+                    "teams"
+                  ],
+                  "properties": {
+                    "standard": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ResponseTimes"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "times"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "times": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/ResponseTimes"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null if the team uses the standard."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/response-times/{team}": {
+      "put": {
+        "operationId": "saveResponseTimes",
+        "summary": "Set the office hours and targets of a team or the standard. Clocks that run keep theirs",
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The id of a team, or `standard`."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseTimes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseTimes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can do this, in the web app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteResponseTimes",
+        "summary": "Remove them. A team then uses the standard",
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The id of a team, or `standard`."
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can do this, in the web app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There are none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/response-times/example": {
+      "post": {
+        "operationId": "tryResponseTimes",
+        "summary": "When a message would be due, with office hours and targets that aren't saved",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResponseTimes"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "at"
+                    ],
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "description": "When the customer writes, as a time in the zone of the office hours, such as 2026-12-30T16:00."
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The times are in seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "firstReply",
+                    "nextReply",
+                    "closing"
+                  ],
+                  "properties": {
+                    "firstReply": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "nextReply": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closing": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can do this, in the web app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3774,9 +4076,10 @@
         "type": "string",
         "enum": [
           "newest",
-          "waiting"
+          "waiting",
+          "due"
         ],
-        "description": "`newest` has the last message first, and `waiting` who has waited longest."
+        "description": "`newest` has the last message first, `waiting` who has waited longest, and `due` the response target that is due first."
       },
       "InboxName": {
         "type": "object",
@@ -3809,7 +4112,8 @@
           "last",
           "mentioned",
           "notified",
-          "mentions"
+          "mentions",
+          "clocks"
         ],
         "properties": {
           "id": {
@@ -3923,6 +4227,13 @@
                   "type": "string"
                 }
               }
+            }
+          },
+          "clocks": {
+            "type": "array",
+            "description": "Its response targets, the newest of each kind.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseClock"
             }
           }
         }
@@ -4236,9 +4547,10 @@
           "assignment",
           "mention",
           "message",
-          "unassigned"
+          "unassigned",
+          "due"
         ],
-        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has."
+        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon."
       },
       "Notification": {
         "type": "object",
@@ -4319,7 +4631,8 @@
               "assignment",
               "mention",
               "message",
-              "unassigned"
+              "unassigned",
+              "due"
             ],
             "properties": {
               "assignment": {
@@ -4332,6 +4645,9 @@
                 "$ref": "#/components/schemas/NotificationChoice"
               },
               "unassigned": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "due": {
                 "$ref": "#/components/schemas/NotificationChoice"
               }
             }
@@ -4371,6 +4687,9 @@
               },
               "unassigned": {
                 "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "due": {
+                "$ref": "#/components/schemas/NotificationChoice"
               }
             }
           },
@@ -4379,6 +4698,169 @@
           },
           "language": {
             "type": "string"
+          }
+        }
+      },
+      "ResponseTimes": {
+        "type": "object",
+        "required": [
+          "zone",
+          "hours",
+          "holidays",
+          "firstReply",
+          "nextReply",
+          "closing"
+        ],
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "An IANA time zone such as Europe/Berlin."
+          },
+          "hours": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "The office hours of each week. Empty if every hour counts.",
+            "items": {
+              "$ref": "#/components/schemas/OfficeHours"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            }
+          },
+          "firstReply": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 60000,
+            "description": "For the first answer in a conversation. In minutes of office time. Null for no target."
+          },
+          "nextReply": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 60000,
+            "description": "For each later answer. In minutes of office time. Null for no target."
+          },
+          "closing": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 60000,
+            "description": "For closing it. In minutes of office time. Null for no target."
+          }
+        }
+      },
+      "OfficeHours": {
+        "type": "object",
+        "required": [
+          "day",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "0 is Sunday."
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "In minutes after midnight."
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
+      },
+      "Holiday": {
+        "type": "object",
+        "required": [
+          "date",
+          "name",
+          "annual"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Such as 2026-12-25."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "annual": {
+            "type": "boolean",
+            "description": "On this day every year."
+          }
+        }
+      },
+      "ResponseClock": {
+        "type": "object",
+        "required": [
+          "kind",
+          "dueAt",
+          "missed",
+          "paused",
+          "opensAt",
+          "result"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "first_reply",
+              "next_reply",
+              "closing"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "In seconds. Null while it is paused, and after its end."
+          },
+          "missed": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "It stands still because the conversation is snoozed or waits for the customer."
+          },
+          "opensAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When office hours begin again, if it stands still because of them."
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "met",
+              "missed",
+              "cancelled",
+              null
+            ],
+            "description": "How it ended. Null while it runs or is paused."
           }
         }
       }

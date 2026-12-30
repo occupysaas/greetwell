@@ -74,6 +74,8 @@ export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: str
     mentioned: mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen),
     notified: notices.some((n) => n.conversation === c.id && !n.read),
     mentions: mentions.filter((m) => m.conversation === c.id).map(({ part, name }) => ({ part, name })),
+    // Around the clock, four hours for each reply.
+    clocks: c.waiting_since ? [{ kind: 'next_reply', dueAt: c.waiting_since + 4 * 3600, missed: c.waiting_since + 4 * 3600 < Date.now() / 1000, paused: false, opensAt: null, result: null }] : [],
   }
 }
 export const seed = () => {
@@ -121,7 +123,8 @@ export const seed = () => {
       { id: '42', kind: 'mention', conversation: '101', customer: 'Rosa Almeida', by: 'Mei Tanaka', count: 1, at: start + 900, read: false, alert: true },
       { id: '41', kind: 'assignment', conversation: '101', customer: 'Rosa Almeida', by: null, count: 1, at: start, read: true, alert: true },
     ] as Schemas['Notification'][],
-    noticeSettings: { choices: { assignment: 'all', mention: 'all', message: 'all', unassigned: 'off' }, emails: true, language: null, canEmail: true } as Schemas['NotificationSettings'],
+    noticeSettings: { choices: { assignment: 'all', mention: 'all', message: 'all', unassigned: 'off', due: 'all' }, emails: true, language: null, canEmail: true } as Schemas['NotificationSettings'],
+    times: { '12': { zone: 'Europe/Berlin', hours: [1, 2, 3, 4, 5].map((day) => ({ day, from: 540, to: 1020 })), holidays: [{ date: '2026-12-25', name: 'Christmas', annual: true }], firstReply: 240, nextReply: 240, closing: null } } as Record<string, Schemas['ResponseTimes']>,
     nextId: 1000,
   }
 }

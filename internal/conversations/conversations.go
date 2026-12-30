@@ -112,6 +112,10 @@ type talk struct {
 	team         *int64
 	// queued waits until someone in the team is free.
 	queued bool
+	// from is the team before the change.
+	from *int64
+	// due is when the first response target is due.
+	due *time.Time
 	// wrote is when something was written last, if that is new.
 	wrote *time.Time
 	// changed is set by everything that has to be stored.
@@ -121,6 +125,10 @@ type talk struct {
 	heard *int64
 	given *assigned
 	by    []int64
+	// heardAt and answered are for the clocks: when the contact wrote, and that a teammate
+	// wrote to them.
+	heardAt  *time.Time
+	answered bool
 }
 
 // assigned is a part that gave the conversation to someone.
@@ -129,8 +137,8 @@ type assigned struct{ part, person int64 }
 // open reads and locks a conversation, if the condition sees allows it.
 func open(ctx context.Context, tx pgx.Tx, id int64, sees string) (*talk, error) {
 	t := &talk{id: id}
-	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee, team, queued FROM conversations c WHERE id = $1 AND "+sees+" FOR UPDATE", id).
-		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.queued)
+	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee, team, team, queued, due_at FROM conversations c WHERE id = $1 AND "+sees+" FOR UPDATE", id).
+		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.from, &t.queued, &t.due)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errConversation
 	}
@@ -141,8 +149,11 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	if !t.changed {
 		return nil
 	}
-	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, active_at = greatest(active_at, $10), updated_at = now() WHERE id = $1",
-		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote)
+	if err := t.follow(ctx, tx); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, active_at = greatest(active_at, $10), due_at = $11, updated_at = now() WHERE id = $1",
+		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote, t.due)
 	if err != nil {
 		return err
 	}
@@ -234,7 +245,10 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	}
 	// Old messages, which a program adds, are no news.
 	if written && p.contact != nil && time.Since(at) < 24*time.Hour {
-		t.heard = &id
+		t.heard, t.heardAt = &id, &at
+	}
+	if written && p.public && p.author.kind == "admin" {
+		t.answered = true
 	}
 	for i, f := range p.files {
 		if _, err := tx.Exec(ctx, `INSERT INTO conversation_files (id, part_id, position, name, content_type, width, height, data) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -245,7 +259,7 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	return id, nil
 }
 
-// Wake opens snoozed conversations when their time comes, and gives those that wait in a
+// Wake opens snoozed conversations when their time comes, warns of response targets, and gives those that wait in a
 // team to whoever is free, until ctx ends. Every server does this: each happens once.
 func Wake(ctx context.Context, db *pgxpool.Pool) {
 	ticker := time.NewTicker(10 * time.Second)
@@ -253,6 +267,9 @@ func Wake(ctx context.Context, db *pgxpool.Pool) {
 	for {
 		if err := WakeDue(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Warn("snoozed conversations can't be opened", "error", err)
+		}
+		if err := Warn(ctx, db, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Warn("response targets can't be checked", "error", err)
 		}
 		if err := ShareOut(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Warn("waiting conversations can't be shared out", "error", err)

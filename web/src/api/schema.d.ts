@@ -633,6 +633,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/response-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Office hours and response targets: the standard, and those of teams */
+        get: operations["listResponseTimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/response-times/{team}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the office hours and targets of a team or the standard. Clocks that run keep theirs */
+        put: operations["saveResponseTimes"];
+        post?: never;
+        /** Remove them. A team then uses the standard */
+        delete: operations["deleteResponseTimes"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/response-times/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** When a message would be due, with office hours and targets that aren't saved */
+        post: operations["tryResponseTimes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -1924,10 +1976,10 @@ export interface components {
         /** @enum {string} */
         InboxState: "open" | "snoozed" | "closed";
         /**
-         * @description `newest` has the last message first, and `waiting` who has waited longest.
+         * @description `newest` has the last message first, `waiting` who has waited longest, and `due` the response target that is due first.
          * @enum {string}
          */
-        InboxSort: "newest" | "waiting";
+        InboxSort: "newest" | "waiting" | "due";
         InboxName: {
             id: string;
             name: string;
@@ -1958,6 +2010,8 @@ export interface components {
                 part: string;
                 name: string;
             }[];
+            /** @description Its response targets, the newest of each kind. */
+            clocks: components["schemas"]["ResponseClock"][];
         };
         /** @description What was written last, also if it is a note. */
         InboxMessage: {
@@ -2048,10 +2102,10 @@ export interface components {
             email: string;
         };
         /**
-         * @description `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has.
+         * @description `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon.
          * @enum {string}
          */
-        NotificationKind: "assignment" | "mention" | "message" | "unassigned";
+        NotificationKind: "assignment" | "mention" | "message" | "unassigned" | "due";
         Notification: {
             id: string;
             kind: components["schemas"]["NotificationKind"];
@@ -2080,6 +2134,7 @@ export interface components {
                 mention: components["schemas"]["NotificationChoice"];
                 message: components["schemas"]["NotificationChoice"];
                 unassigned: components["schemas"]["NotificationChoice"];
+                due: components["schemas"]["NotificationChoice"];
             };
             emails: boolean;
             /** @description Of the emails. English without one. */
@@ -2094,9 +2149,53 @@ export interface components {
                 mention?: components["schemas"]["NotificationChoice"];
                 message?: components["schemas"]["NotificationChoice"];
                 unassigned?: components["schemas"]["NotificationChoice"];
+                due?: components["schemas"]["NotificationChoice"];
             };
             emails?: boolean;
             language?: string;
+        };
+        ResponseTimes: {
+            /** @description An IANA time zone such as Europe/Berlin. */
+            zone: string;
+            /** @description The office hours of each week. Empty if every hour counts. */
+            hours: components["schemas"]["OfficeHours"][];
+            holidays: components["schemas"]["Holiday"][];
+            /** @description For the first answer in a conversation. In minutes of office time. Null for no target. */
+            firstReply: number | null;
+            /** @description For each later answer. In minutes of office time. Null for no target. */
+            nextReply: number | null;
+            /** @description For closing it. In minutes of office time. Null for no target. */
+            closing: number | null;
+        };
+        OfficeHours: {
+            /** @description 0 is Sunday. */
+            day: number;
+            /** @description In minutes after midnight. */
+            from: number;
+            to: number;
+        };
+        Holiday: {
+            /** @description Such as 2026-12-25. */
+            date: string;
+            name: string;
+            /** @description On this day every year. */
+            annual: boolean;
+        };
+        ResponseClock: {
+            /** @enum {string} */
+            kind: "first_reply" | "next_reply" | "closing";
+            /** @description In seconds. Null while it is paused, and after its end. */
+            dueAt: number | null;
+            missed: boolean;
+            /** @description It stands still because the conversation is snoozed or waits for the customer. */
+            paused: boolean;
+            /** @description When office hours begin again, if it stands still because of them. */
+            opensAt: number | null;
+            /**
+             * @description How it ended. Null while it runs or is paused.
+             * @enum {string|null}
+             */
+            result: "met" | "missed" | "cancelled" | null;
         };
         addressable_list: {
             type?: string;
@@ -6141,6 +6240,210 @@ export interface operations {
                 };
             };
             /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listResponseTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        standard: components["schemas"]["ResponseTimes"] | null;
+                        teams: {
+                            id: string;
+                            name: string;
+                            /** @description Null if the team uses the standard. */
+                            times: components["schemas"]["ResponseTimes"] | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveResponseTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseTimes"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseTimes"];
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can do this, in the web app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such team. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteResponseTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can do this, in the web app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There are none. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    tryResponseTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseTimes"] & {
+                    /** @description When the customer writes, as a time in the zone of the office hours, such as 2026-12-30T16:00. */
+                    at: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The times are in seconds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        firstReply: number | null;
+                        nextReply: number | null;
+                        closing: number | null;
+                    };
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can do this, in the web app. */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -4,7 +4,7 @@ import type { Schemas } from '../api/client'
 /** What a view shows. It is in the address, so a view is only a link. */
 export type Filter = Omit<Schemas['InboxViewChange'], 'name'> & { mentioned?: boolean }
 export const states = ['open', 'snoozed', 'closed'] as const
-export const sorts = ['newest', 'waiting'] as const
+export const sorts = ['newest', 'waiting', 'due'] as const
 export const standard: Filter = { state: 'open', assignee: 'me', team: 'any', sort: 'newest' }
 
 const oneOf = <T extends string>(all: readonly T[], value: unknown, other: T) => (all.includes(value as T) ? (value as T) : other)

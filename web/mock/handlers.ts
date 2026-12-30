@@ -75,7 +75,7 @@ function inView(state: State, f: { state: string; assignee: string; team: string
   const fits = (wanted: string, id: string | undefined, own: boolean) => wanted === 'any' || (wanted === 'none' ? !id : ['me', 'mine'].includes(wanted) ? own : wanted === id)
   const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions, state.notices)).filter((c) =>
     (!f.mentioned || state.mentions.some((m) => m.conversation === c.id && m.person === '1')) && c.state === f.state && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
-  return shown.sort((a, b) => (f.sort === 'waiting' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
+  return shown.sort((a, b) => (f.sort !== 'newest' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
 }
 const showView = (state: State, v: State['views'][number]) => ({ ...v, open: inView(state, v).length })
 
@@ -128,6 +128,20 @@ export const handlers: Handlers = {
     return team
   },
   changeTeam: ({ state, params, body }) => Object.assign(find(state.teams, params.id), teamOf(body)),
+  listResponseTimes: ({ state }) => ({ standard: state.times.standard ?? null, teams: state.teams.map((team) => ({ id: team.id, name: team.name!, times: state.times[team.id] ?? null })) }),
+  saveResponseTimes: ({ state, params, body }) => {
+    if (params.team !== 'standard') find(state.teams, params.team)
+    return (state.times[params.team!] = body)
+  },
+  deleteResponseTimes: ({ state, params }) => {
+    if (!state.times[params.team!]) throw new ApiError(404, 'There are no such response times.')
+    delete state.times[params.team!]
+  },
+  // The mock server counts every hour, and takes the time as UTC.
+  tryResponseTimes: ({ body }) => {
+    const due = (minutes: number | null) => (minutes === null ? null : Date.parse(`${body.at}Z`) / 1000 + minutes * 60)
+    return { firstReply: due(body.firstReply), nextReply: due(body.nextReply), closing: due(body.closing) }
+  },
   deleteTeam: ({ state, params }) => {
     const team = find(state.teams, params.id)
     state.teams = state.teams.filter((one) => one !== team)

@@ -19,12 +19,13 @@ import { useTabs } from '../ui/tabs'
 import PersonForm from './PersonForm.vue'
 import RoleForm from './RoleForm.vue'
 import TeamForm from './TeamForm.vue'
+import TimesList from './TimesList.vue'
 
 // Who works here, in which teams, and what each role may do. Only for administrators.
 const { t } = useI18n()
 const session = useSessionStore()
 const tab = ref<string>('people')
-useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }], tab)
+useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }, { key: 'times', label: t('times.title') }], tab)
 
 const typed = ref('')
 const search = useDelayed(typed)
@@ -86,7 +87,7 @@ const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path:
   <PageHeader :title="t('team.title')">
     <AppButton v-if="tab === 'people'" variant="primary" :disabled="state !== 'done'" @click="editPerson()">{{ t('team.addPerson') }}</AppButton>
     <AppButton v-else-if="tab === 'teams'" variant="primary" @click="editTeam()">{{ t('team.addTeam') }}</AppButton>
-    <AppButton v-else variant="primary" @click="editRole()">{{ t('team.addRole') }}</AppButton>
+    <AppButton v-else-if="tab === 'roles'" variant="primary" @click="editRole()">{{ t('team.addRole') }}</AppButton>
   </PageHeader>
   <TabList :label="t('team.title')" />
   <TabPanel tab="people" class="pt-4">
@@ -140,6 +141,7 @@ const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path:
       </li>
     </ul>
   </TabPanel>
+  <TabPanel tab="times" class="pt-4"><TimesList v-if="tab === 'times'" /></TabPanel>
   <PersonForm v-model:open="editingPerson" :person="person" :roles="roles" @saved="changed" />
   <TeamForm v-model:open="editingTeam" :team="team" @saved="changed" />
   <ConfirmDialog v-model:open="deletingTeam" :title="t('team.deleteTeamTitle')" :text="t('team.deleteTeamText', { name: team?.name ?? '' })" :action="t('action.delete')" :act="removeTeam" @done="changed" />

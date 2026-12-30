@@ -12,7 +12,7 @@ import { popups, turnOff, turnOn } from './popups'
 // What one hears about, and how. It is saved at once.
 type Settings = Schemas['NotificationSettings']
 const { t } = useI18n()
-const kinds = ['assignment', 'mention', 'message', 'unassigned'] as const
+const kinds = ['assignment', 'mention', 'message', 'unassigned', 'due'] as const
 const options = computed(() => (['all', 'list', 'off'] as const).map((value) => ({ value, label: t(`noticeChoice.${value}`) })))
 const settings = ref<Settings>()
 const state = ref<'loading' | 'failed' | 'done'>('loading')
@@ -42,7 +42,7 @@ async function save(body: Schemas['NotificationSettingsChange']) {
     <h2 class="mb-2 text-xl">{{ t('notices.title') }}</h2>
     <LoadingSpinner v-if="state === 'loading'" />
     <div v-else-if="settings" class="grid gap-4">
-      <FormField v-for="kind in kinds" :key="kind" :label="t(`noticeKind.${kind}`)" :hint="kind === 'unassigned' ? t('notices.unassignedHint') : undefined">
+      <FormField v-for="kind in kinds" :key="kind" :label="t(`noticeKind.${kind}`)" :hint="kind === 'unassigned' ? t('notices.unassignedHint') : kind === 'due' ? t('notices.dueHint') : undefined">
         <SelectInput :model-value="settings.choices[kind]" :options="options" @update:model-value="save({ choices: { [kind]: $event as Schemas['NotificationChoice'] } })" />
       </FormField>
       <CheckBox v-if="settings.canEmail" :model-value="settings.emails" :label="t('notices.emails')" :hint="t('notices.emailsHint')" @update:model-value="save({ emails: $event })" />

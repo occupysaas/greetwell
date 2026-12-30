@@ -23,6 +23,7 @@ import AssignForm from './AssignForm.vue'
 import MessageText from './MessageText'
 import ReplyForm from './ReplyForm.vue'
 import SnoozeForm from './SnoozeForm.vue'
+import { clockText, isLate, useNow } from './clocks'
 import { useKeys } from './keys'
 
 // One conversation, in the large dialog. The page makes a new one of these for each id.
@@ -71,6 +72,7 @@ async function showEnd(start = false) {
   if (start && !document.activeElement?.closest('dialog input, dialog textarea')) log.value?.focus({ preventScroll: true })
 }
 
+const now = useNow()
 const people = computed(() => item.value?.contacts.map(nameOf).join(', ') || t('contacts.unnamed'))
 type Part = Schemas['conversation_part']
 /** The first message is apart from the others in the API. */
@@ -188,6 +190,12 @@ useKeys(1, {
       </template>
       <ChoiceMenu v-if="session.may('delete_conversations')" icon="more" :label="t('contacts.more')" :options="[{ value: 'delete', label: t('action.delete') }]" @choose="deleting = true" />
     </div>
+    <dl v-if="item.clocks.length" :aria-label="t('clocks.title')" class="flex flex-wrap gap-x-6 gap-y-1 text-sm" data-clocks>
+      <div v-for="c in item.clocks" :key="c.kind" class="flex flex-wrap gap-x-2">
+        <dt class="text-muted">{{ t(`clock.${c.kind}`) }}:</dt>
+        <dd class="font-bold wrap-anywhere" :class="{ 'text-accent': isLate(c, now) || c.result === 'missed' }">{{ clockText(c, item.state, now) }}</dd>
+      </div>
+    </dl>
     <PresentPeople :people="others" />
     <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     <TabList :label="t('inbox.conversation')" />

@@ -163,7 +163,8 @@ func (e Emails) message(ctx context.Context, b *batch) (m mail.Message, send boo
 			FROM notifications n JOIN conversations c ON c.id = n.conversation_id CROSS JOIN LATERAL `+people+` v (person, sees)
 			JOIN users u ON u.number = v.person JOIN conversation_parts p ON p.id = n.part_id LEFT JOIN users a ON a.number = p.admin
 			WHERE n.id = ANY($1) AND n.read_at IS NULL AND n.person = v.person AND v.sees AND u.emails AND NOT u.away AND n.created_at > $2
-				AND CASE WHEN n.kind IN ('assignment', 'message') THEN c.assignee = n.person WHEN n.kind = 'unassigned' THEN c.assignee IS NULL ELSE true END
+				AND CASE WHEN n.kind IN ('assignment', 'message') THEN c.assignee = n.person WHEN n.kind = 'unassigned' THEN c.assignee IS NULL
+					WHEN n.kind = 'due' THEN c.assignee = n.person OR (c.assignee IS NULL AND EXISTS (SELECT FROM team_members m WHERE m.team = c.team AND m.person = n.person)) ELSE true END
 				AND `+choiceSQL("n.person", "n.kind")+` = 'all'
 			ORDER BY n.created_at DESC, n.id DESC`, b.ids, b.now.Add(-life))
 		if err != nil {

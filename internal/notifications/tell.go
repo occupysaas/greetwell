@@ -17,9 +17,10 @@ const (
 	Mention    = "mention"    // a colleague named me in a note
 	Message    = "message"    // a customer wrote in a conversation that I have
 	Unassigned = "unassigned" // a customer wrote in a conversation that nobody has
+	Due        = "due"        // a response target is due soon
 )
 
-var kinds = []string{Assignment, Mention, Message, Unassigned}
+var kinds = []string{Assignment, Mention, Message, Unassigned, Due}
 
 // What someone wants for a kind.
 const (
@@ -120,5 +121,12 @@ func Tell(ctx context.Context, tx pgx.Tx, n News) error {
 // wrote in it.
 func Looked(ctx context.Context, tx pgx.Tx, person, conversation int64) error {
 	_, err := tx.Exec(ctx, "UPDATE notifications SET read_at = now(), email_at = NULL WHERE person = $1 AND conversation_id = $2 AND read_at IS NULL", person, conversation)
+	return err
+}
+
+// Settled marks warnings about a conversation as read, because no target is due soon any
+// more. This also stops their emails.
+func Settled(ctx context.Context, tx pgx.Tx, conversation int64) error {
+	_, err := tx.Exec(ctx, "UPDATE notifications SET read_at = now(), email_at = NULL WHERE conversation_id = $1 AND kind = 'due' AND read_at IS NULL", conversation)
 	return err
 }

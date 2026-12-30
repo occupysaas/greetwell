@@ -226,11 +226,11 @@ func TestReadingNotifications(t *testing.T) {
 	mei.want(400, "GET", noticesPath+"?unread=maybe", "")
 
 	set := as[api.NotificationSettings](mei.want(200, "GET", settingsPath, ""))
-	equal(t, "usual", fmt.Sprint(set.at("choices"), set.at("emails"), set.at("language"), set.at("canEmail")), "map[assignment:all mention:all message:all unassigned:off] true <nil> false")
+	equal(t, "usual", fmt.Sprint(set.at("choices"), set.at("emails"), set.at("language"), set.at("canEmail")), "map[assignment:all due:all mention:all message:all unassigned:off] true <nil> false")
 	set = as[api.NotificationSettings](mei.want(200, "PUT", settingsPath, `{"choices":{"mention":"list"},"language":"he"}`))
 	mei.want(200, "PUT", settingsPath, `{"emails":false}`)
 	set = as[api.NotificationSettings](mei.want(200, "GET", settingsPath, ""))
-	equal(t, "changed", fmt.Sprint(set.at("choices"), set.at("emails"), set.at("language")), "map[assignment:all mention:list message:all unassigned:off] falsehe")
+	equal(t, "changed", fmt.Sprint(set.at("choices"), set.at("emails"), set.at("language")), "map[assignment:all due:all mention:list message:all unassigned:off] falsehe")
 	equal(t, "of Ada", ada.want(200, "GET", settingsPath, "").at("emails"), true)
 	for _, body := range []string{`{"language":"xx"}`, `{"choices":{"mention":"x"}}`, `{"choices":{"x":"all"}}`, `{"x":1}`} {
 		mei.want(400, "PUT", settingsPath, body)

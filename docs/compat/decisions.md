@@ -52,3 +52,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 46 | 2026-12-30 | N1 | Pop-ups and emails say who and what, never what was written. | Emails pass through other companies' servers, and pop-ups show on shared screens. |
 | 47 | 2026-12-30 | N1 | Messages in conversations that nobody has notify only those who switched it on. | Otherwise each new customer alerts the whole team. |
 | 48 | 2026-12-30 | N1 | Pop-ups come from an open tab. There is no Web Push. | Web Push sends every message through the browser maker's servers. |
+| 49 | 2026-12-30 | V7 | Snoozing pauses the target for closing, but not the one for a reply. | The customer still waits. Otherwise one could snooze to meet every target. [Design](../superpowers/specs/2026-12-30-v7-response-times-design.md) |
+| 50 | 2026-12-30 | V7 | A target warns once, after three quarters of its time: whoever has the conversation, or else its team. A missed one only shows in the inbox. | There is still time to act, and nobody gets message after message. |
+| 51 | 2026-12-30 | V7 | Clocks that run keep the hours and targets that they began with. Only moving to a team with others changes them. | A stricter target must not turn many conversations to "missed" at once. |
+| 52 | 2026-12-30 | V7 | `sla_applied` follows the description: one that is overdue is `missed` only after the answer, and one that was met gives `hit` while others run. The app shows an overdue one at once. | Programs expect the description's meaning. People need to know now. |
