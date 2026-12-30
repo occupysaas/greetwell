@@ -15,7 +15,7 @@ const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
 
 type Permission = Schemas['Permission']
-const all: Permission[] = ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts']
+const all: Permission[] = ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts', 'write_shared_replies']
 const empty = () => Object.fromEntries(all.map((p) => [p, false])) as Record<Permission, boolean>
 const values = reactive({ name: '', conversations: 'all', chosen: empty() })
 let before = ''
@@ -32,7 +32,10 @@ watch(open, (shown) => {
 const dirty = computed(() => JSON.stringify(values) !== before)
 const sees = computed(() => (['all', 'team', 'own', 'none'] as const).map((value) => ({ value, label: t(`sees.${value}`) })))
 /** Without seeing something, nobody can change it. */
-const possible = (p: Permission) => (p.endsWith('_conversations') ? values.conversations !== 'none' : p === 'see_contacts' || values.chosen.see_contacts)
+const possible = (p: Permission): boolean => {
+  if (p === 'write_shared_replies') return possible('write_conversations') && values.chosen.write_conversations
+  return p.endsWith('_conversations') ? values.conversations !== 'none' : p === 'see_contacts' || values.chosen.see_contacts
+}
 
 function save() {
   problem.value = values.name.trim() ? '' : t('companies.nameMissing')

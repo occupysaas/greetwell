@@ -73,6 +73,9 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+auth.Path+"/inbox-views", s.may(see, s.saveView))
 	mux.HandleFunc("PUT "+auth.Path+"/inbox-views/{id}", s.may(see, s.saveView))
 	mux.HandleFunc("DELETE "+auth.Path+"/inbox-views/{id}", s.may(see, s.deleteView))
+	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}/colleagues", s.may(edit, s.listColleagues))
+	mux.HandleFunc("POST "+auth.Path+"/inbox/{id}/notes", s.may(edit, s.note))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/mentions-seen", s.may(see, s.sawMentions))
 }
 
 var (

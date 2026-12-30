@@ -6,7 +6,7 @@ import { keysOn } from './keys'
 
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
-const keys = [['J', 'next'], ['K', 'previous'], ['Enter', 'open'], ['R', 'reply'], ['N', 'note'], ['A', 'assign'], ['S', 'snooze'], ['E', 'close'], ['?', 'help'], ['Ctrl+Enter', 'send'], ['Esc', 'leave']] as const
+const keys = [['J', 'next'], ['K', 'previous'], ['Enter', 'open'], ['R', 'reply'], ['N', 'note'], ['Q', 'saved'], ['A', 'assign'], ['S', 'snooze'], ['E', 'close'], ['?', 'help'], ['Ctrl+Enter', 'send'], ['Esc', 'leave']] as const
 </script>
 
 <template>

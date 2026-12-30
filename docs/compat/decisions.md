@@ -44,3 +44,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 38 | 2026-12-30 | V3 | The inbox marks a conversation as read, for everyone, when someone who may answer opens it. | The API has one `read` for a conversation, not one for each person. |
 | 39 | 2026-12-30 | V3 | The inbox has operations of its own for lists. | The compatible lists have neither names of contacts nor the last message. |
 | 40 | 2026-12-30 | V3 | The app builds messages again from the list of tags that the server lets through. | Visitors are untrusted. One mistake in the cleaner must not be enough to run something. |
+| 41 | 2026-12-30 | V4 | Administrators and roles with a permission of its own change shared replies. No role has it at first. Private ones are only for their owner. | A mistake in a shared reply goes to many customers under other people's names. [Design](../superpowers/specs/2026-12-30-v4-saved-replies-design.md) |
+| 42 | 2026-12-30 | V4 | Fields in saved replies are written as in version 2.19 of the description, and filled in on the server before anything is sent. A field without a value or fallback stops sending. | An import and P3 can use the same texts, and nobody gets "Hi ,". |
+| 43 | 2026-12-30 | V4 | Only colleagues who see a conversation can be mentioned in it. | A mention must not give anyone access. |
+| 44 | 2026-12-30 | V4 | Mentions have an operation of our own and a view in the inbox. Programs see only the text of the note. | The description has no mentions, and notifications come with N1. |

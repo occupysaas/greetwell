@@ -1,7 +1,7 @@
 # V4: Saved replies and mentions, design
 
 - **Issue:** [#13](https://github.com/occupysaas/greetwell/issues/13)
-- **Status:** Draft. Waits for the maintainer's approval.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below.
 - **Source:** Our own pages and our own API. Version 2.14 of Intercom's description, which we follow, has
   neither saved replies nor mentions. Version 2.19 lets programs read saved replies ("macros"). We use its
   way to write fields, so that P3 and an import can build on this.
@@ -11,7 +11,7 @@
 A teammate answers a common question in a few seconds, with the customer's name in the right place and
 without sending "Hi ," by mistake. In a note, they can ask a colleague for help, and the colleague finds it.
 
-## Questions for the maintainer
+## Decided by the maintainer
 
 1. **Who may edit shared replies?** Proposed: administrators, and roles with a new permission, "Change shared
    replies". No role has it at first. Everyone who answers customers can use shared replies and keep private ones.
@@ -87,7 +87,7 @@ The first word isn't the given name in every language. The full name is the firs
 16. Whoever was chosen, and whose `@Name` still stands in the text, is mentioned: at most 20 in a note. The name is
     shown in bold, as it was written, also if the person changes their name later.
 17. The "Mentions" view lists conversations where someone was mentioned, with the tabs open, snoozed and closed. Its
-    number is how many of them they haven't opened since. Opening a conversation clears it for that person only.
+    number is how many of them they haven't opened since, and each tab has its own. Opening a conversation clears it for that person only.
 18. Someone who can no longer see a conversation no longer finds it in this view, nor in its number.
 19. Redacting a note removes its mentions. Deleting a conversation removes them too.
 20. Mentions are kept apart from the note and aren't in `customer_parts`. Programs that use the compatible API see
@@ -102,7 +102,7 @@ All under `/api/greetwell/1`.
 | `GET /saved-replies` | Those that one may use, by name, 50 at a time, with `kind`, `query` and `cursor` |
 | `POST /saved-replies`, `PUT` and `DELETE /saved-replies/{id}` | Add, change, delete |
 | `GET /inbox/{id}/saved-replies/{reply}` | The text filled in for this conversation, and which fields are empty |
-| `GET /inbox/{id}/colleagues` | Who can be mentioned here |
+| `GET /inbox/{id}/colleagues` | Who can be mentioned here, with the address that tells two of one name apart |
 | `POST /inbox/{id}/notes` | A note with files and mentions |
 | `PUT /inbox/{id}/mentions-seen` | Clears one's own mentions here |
 

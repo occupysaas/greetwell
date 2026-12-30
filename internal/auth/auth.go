@@ -127,18 +127,34 @@ func (s *Service) userByToken(ctx context.Context, email, token string) (User, b
 const columns = "replace(u.id::text, '-', ''), u.email, u.name, u.administrator, u.number, (SELECT r.conversations FROM roles r WHERE r.id = u.role), (SELECT r.permissions FROM roles r WHERE r.id = u.role)"
 
 func (s *Service) one(ctx context.Context, sql string, args ...any) (User, bool, error) {
-	var u User
-	var conversations *string
-	err := s.DB.QueryRow(ctx, sql, args...).Scan(&u.ID, &u.Email, &u.Name, &u.Administrator, &u.Number, &conversations, &u.Access.Permissions)
+	u, err := scanUser(s.DB.QueryRow(ctx, sql, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, false, nil
 	}
+	return u, err == nil, err
+}
+
+// Active returns everyone who can sign in, with what they may do.
+func Active(ctx context.Context, db interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}) ([]User, error) {
+	rows, err := db.Query(ctx, "SELECT "+columns+" FROM users u WHERE u.active")
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (User, error) { return scanUser(row) })
+}
+
+func scanUser(row pgx.Row) (User, error) {
+	var u User
+	var conversations *string
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Administrator, &u.Number, &conversations, &u.Access.Permissions)
 	if u.Administrator {
 		u.Access = access.Everything
 	} else if conversations != nil {
 		u.Access.Conversations = *conversations
 	}
-	return u, err == nil, err
+	return u, err
 }
 
 func validEmail(email string) bool {

@@ -6,7 +6,7 @@ export type Contact = Schemas['contact'] & { id: string }
 export type Company = Schemas['company'] & { id: string }
 export type Conversation = Schemas['conversation'] & { id: string; conversation_parts: { conversation_parts: Schemas['conversation_part'][] } }
 
-export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts'] } }
+export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts', 'write_shared_replies'] } }
 
 const start = Date.UTC(2026, 11, 28, 9) / 1000
 const minutes = (n: number) => start + n * 60
@@ -60,8 +60,9 @@ function conversation(id: number, from: Contact, title: string, body: string, as
     conversation_parts: { type: 'conversation_part.list', conversation_parts: parts, total_count: parts.length },
   }
 }
+export type Mention = { conversation: string; part: string; person: string; name: string; seen: boolean }
 /** What the inbox shows of a conversation. */
-export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[]): Schemas['InboxItem'] {
+export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[], mentions: Mention[]): Schemas['InboxItem'] {
   const written = [{ ...c.source, part_type: 'source', created_at: c.created_at } as Schemas['conversation_part'], ...c.conversation_parts.conversation_parts].filter((p) => p.body)
   const last = written.at(-1)
   const [admin, team] = [admins.find((a) => a.id === String(c.admin_assignee_id)), teams.find((t) => t.id === String(c.team_assignee_id))]
@@ -70,6 +71,8 @@ export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: str
     assignee: admin ? { id: admin.id, name: admin.name } : null, team: team ? { id: team.id, name: team.name ?? '' } : null,
     contacts: contacts.filter((one) => c.contacts?.contacts?.some((l) => l.id === one.id)).map((one) => ({ id: one.id, name: one.name ?? null, email: one.email || null })),
     last: last ? { text: last.body!.replace(/<[^>]+>/g, ''), note: last.part_type === 'note', from: last.author?.type === 'admin' ? 'teammate' : 'customer', files: false } : null,
+    mentioned: mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen),
+    mentions: mentions.filter((m) => m.conversation === c.id).map(({ part, name }) => ({ part, name })),
   }
 }
 export const seed = () => {
@@ -88,7 +91,7 @@ export const seed = () => {
       conversation(101, people[0]!, 'Squeaking brakes', 'My brakes squeak since the last service.', 3, 0, [
         newPart(1011, 'comment', '<p>Does it also happen when they are dry?</p>', fromAdmin('3'), minutes(12)),
         // Only teammates may see this one.
-        newPart(1012, 'note', '<p>We used the old pads here. Offer a free exchange.</p>', fromAdmin('2'), minutes(15)),
+        newPart(1012, 'note', '<p>We used the old pads here. Offer a free exchange. @Ada Bello, is that right?</p>', fromAdmin('2'), minutes(15)),
         newPart(1013, 'comment', '<p>Yes, all the time.</p>', fromContact(people[0]!), minutes(40)),
       ]),
       conversation(102, people[3]!, 'Opening hours', 'Are you open on Sunday?', null, 60, []),
@@ -108,6 +111,11 @@ export const seed = () => {
       { type: 'team', id: '12', name: 'Workshop', admin_ids: [2, 3], distribution_method: 'load_balanced', assignment_limit: 10 },
     ] as (Schemas['team'] & { id: string })[],
     views: [{ id: '21', name: 'Waiting for the workshop', state: 'open', assignee: 'any', team: '12', sort: 'waiting' }] as Omit<Schemas['InboxView'], 'open'>[],
+    mentions: [{ conversation: '101', part: '1012', person: '1', name: 'Ada Bello', seen: false }] as Mention[],
+    replies: [
+      { id: '31', name: 'Opening hours', text: 'Hi {{user.first_name|fallback:"there"}},\n\nwe are open from Monday to Friday, 9 to 5.\n\n{{teammate.first_name}}', shared: true, updatedAt: start },
+      { id: '32', name: 'Call back', text: 'Hi {{user.first_name}}, can we call you at {{user.phone}}?', shared: false, updatedAt: start },
+    ] as Schemas['SavedReply'][],
     nextId: 1000,
   }
 }

@@ -58,6 +58,7 @@ const all = computed<View[]>(() => {
   const one = (key: string, label: string, open: number | undefined, part: Partial<Filter>): View => ({ key, label, open, filter: { ...standard, assignee: 'any', ...part } })
   return [
     one('mine', t('inbox.mine'), v?.mine, { assignee: 'me' }),
+    one('mentions', t('mentions.title'), v && v.mentions.open + v.mentions.snoozed + v.mentions.closed, { mentioned: true }),
     one('teams', t('inbox.myTeams'), v?.myTeams, { team: 'mine' }),
     ...(v?.teams ?? []).map((team) => one(`team-${team.id}`, team.name, team.open, { team: team.id })),
     one('unassigned', t('inbox.unassigned'), v?.unassigned, { assignee: 'none' }),
@@ -67,7 +68,7 @@ const all = computed<View[]>(() => {
 })
 /** The saved view that is shown, or else the standard one with this person and team. */
 const current = computed(() => all.value.find((v) => v.saved && sameFilter(v.filter, filter.value))
-  ?? all.value.find((v) => !v.saved && v.filter.assignee === filter.value.assignee && v.filter.team === filter.value.team))
+  ?? all.value.find((v) => !v.saved && v.filter.assignee === filter.value.assignee && v.filter.team === filter.value.team && !v.filter.mentioned === !filter.value.mentioned))
 const chosen = computed({
   get: () => current.value?.key ?? '',
   set: (key) => {
@@ -77,7 +78,11 @@ const chosen = computed({
 })
 const label = (v: View) => (v.open === undefined ? v.label : `${v.label} (${v.open})`)
 const tab = computed({ get: () => filter.value.state as string, set: (state) => void show({ ...filter.value, state: state as Filter['state'] }) })
-useTabs(() => states.map((key) => ({ key, label: t(`inbox.${key}`) })), tab)
+useTabs(() => states.map((key) => {
+  // In the other views the number is always about the open ones.
+  const unseen = filter.value.mentioned && views.value?.mentions[key]
+  return { key, label: unseen ? `${t(`inbox.${key}`)} (${unseen})` : t(`inbox.${key}`) }
+}), tab)
 const sort = computed({ get: () => filter.value.sort as string, set: (to) => void show({ ...filter.value, sort: to as Filter['sort'] }) })
 
 const editing = ref(false)
@@ -85,7 +90,7 @@ const edited = shallowRef<Schemas['InboxView']>()
 const deleting = ref(false)
 const helping = ref(false)
 const actions = computed(() => [
-  { value: 'save', label: t('inbox.saveView') },
+  ...(filter.value.mentioned ? [] : [{ value: 'save', label: t('inbox.saveView') }]),
   ...(current.value?.saved ? [{ value: 'edit', label: t('inbox.editView') }, { value: 'delete', label: t('inbox.deleteView') }] : []),
   { value: 'keys', label: t('keys.title') },
 ])

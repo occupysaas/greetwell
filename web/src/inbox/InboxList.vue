@@ -55,6 +55,7 @@ defineExpose({ move, beside, refresh: list.refresh })
           <!-- The link covers the whole row. -->
           <RouterLink data-conversation :to="link(c)" class="inline-block min-h-6 min-w-0 grow wrap-anywhere after:absolute after:inset-0" :class="{ 'font-bold': !c.read }"><bdi>{{ people(c) }}</bdi></RouterLink>
           <span v-if="!c.read" class="rounded bg-selected px-2 text-sm font-bold text-selected-ink">{{ t('inbox.new') }}</span>
+          <span v-if="c.mentioned" class="rounded bg-selected px-2 text-sm font-bold text-selected-ink">{{ t('mentions.you') }}</span>
           <time :datetime="new Date(c.activeAt * 1000).toISOString()" class="text-sm text-muted">{{ when(c.activeAt) }}</time>
         </div>
         <p v-if="c.title" class="truncate font-bold"><bdi>{{ c.title }}</bdi></p>

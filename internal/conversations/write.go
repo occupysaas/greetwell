@@ -33,11 +33,13 @@ type content struct {
 	Body            compat.Field[string] `json:"body"`
 	CreatedAt       compat.Field[int64]  `json:"created_at"`
 	AttachmentURLs  []string             `json:"attachment_urls"`
-	AttachmentFiles []struct {
-		ContentType string `json:"content_type"`
-		Data        string `json:"data"`
-		Name        string `json:"name"`
-	} `json:"attachment_files"`
+	AttachmentFiles []attachedFile       `json:"attachment_files"`
+}
+
+type attachedFile struct {
+	ContentType string `json:"content_type"`
+	Data        string `json:"data"` // in base64
+	Name        string `json:"name"`
 }
 
 // read checks and cleans what was written, and fetches pictures.
@@ -773,6 +775,9 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 			return &httpapi.Error{Status: http.StatusBadRequest, Code: "conversation_part_not_redactable", Message: "Only parts with a text, and first messages from a contact, can be redacted."}
 		}
 		if _, err := tx.Exec(ctx, "DELETE FROM conversation_files WHERE part_id = $1", partID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM mentions WHERE part_id = $1", partID); err != nil {
 			return err
 		}
 		if body.Type == "source" {
