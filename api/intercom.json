@@ -1,0 +1,10374 @@
+{
+ "paths": {
+  "/admins": {
+   "get": {
+    "operationId": "listAdmins",
+    "summary": "List all admins",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "display_avatar",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/admin_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admins/{admin_id}": {
+   "get": {
+    "operationId": "retrieveAdmin",
+    "summary": "Retrieve an admin",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "admin_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/admin"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admins/{admin_id}/away": {
+   "put": {
+    "operationId": "setAwayAdmin",
+    "summary": "Set an admin to away",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "admin_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "away_mode_enabled",
+         "away_mode_reassign"
+        ],
+        "properties": {
+         "away_mode_enabled": {
+          "type": "boolean",
+          "default": true
+         },
+         "away_mode_reassign": {
+          "type": "boolean",
+          "default": false
+         },
+         "away_status_reason_id": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/admin"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/articles": {
+   "post": {
+    "operationId": "createArticle",
+    "summary": "Create an article",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_article_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/article"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listArticles",
+    "summary": "List all articles",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/article_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/articles/search": {
+   "get": {
+    "operationId": "searchArticles",
+    "summary": "Search for articles",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "phrase",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "help_center_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "highlight",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/article_search_response"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/articles/{article_id}": {
+   "delete": {
+    "operationId": "deleteArticle",
+    "summary": "Delete an article",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "article_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/deleted_article_object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "retrieveArticle",
+    "summary": "Retrieve an article",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "article_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/article"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateArticle",
+    "summary": "Update an article",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "article_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_article_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/article"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/companies": {
+   "post": {
+    "operationId": "createOrUpdateCompany",
+    "summary": "Create or Update a company",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_or_update_company_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "retrieveCompany",
+    "summary": "Retrieve companies",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "company_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "segment_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/companies/list": {
+   "post": {
+    "operationId": "listAllCompanies",
+    "summary": "List all companies",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "order",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/companies/scroll": {
+   "get": {
+    "operationId": "scrollOverAllCompanies",
+    "summary": "Scroll over all companies",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "scroll_param",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company_scroll"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/companies/{company_id}": {
+   "get": {
+    "operationId": "RetrieveACompanyById",
+    "summary": "Retrieve a company by ID",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "company_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "UpdateCompany",
+    "summary": "Update a company",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "company_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_company_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteCompany",
+    "summary": "Delete a company",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "company_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/deleted_company_object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/companies/{company_id}/contacts": {
+   "get": {
+    "operationId": "ListAttachedContacts",
+    "summary": "List attached contacts",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "company_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company_attached_contacts"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/companies/{company_id}/segments": {
+   "get": {
+    "operationId": "ListAttachedSegmentsForCompanies",
+    "summary": "List attached segments for companies",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "company_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company_attached_segments"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts": {
+   "post": {
+    "operationId": "CreateContact",
+    "summary": "Create contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_contact_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/contact"
+          }
+         ],
+         "properties": {
+          "enabled_push_messaging": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "ListContacts",
+    "summary": "List all contacts",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/find_by_external_id/{external_id}": {
+   "get": {
+    "operationId": "ShowContactByExternalId",
+    "summary": "Get a contact by External ID",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "external_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/contact"
+          }
+         ],
+         "properties": {
+          "enabled_push_messaging": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/merge": {
+   "post": {
+    "operationId": "MergeContact",
+    "summary": "Merge a lead and a user",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/merge_contacts_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/contact"
+          }
+         ],
+         "properties": {
+          "enabled_push_messaging": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/search": {
+   "post": {
+    "operationId": "SearchContacts",
+    "summary": "Search contacts",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/search_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}": {
+   "delete": {
+    "operationId": "DeleteContact",
+    "summary": "Delete a contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_deleted"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "ShowContact",
+    "summary": "Get a contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/contact"
+          }
+         ],
+         "properties": {
+          "enabled_push_messaging": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "UpdateContact",
+    "summary": "Update a contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/update_contact_request"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/contact"
+          }
+         ],
+         "properties": {
+          "enabled_push_messaging": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/archive": {
+   "post": {
+    "operationId": "ArchiveContact",
+    "summary": "Archive contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_archived"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/block": {
+   "post": {
+    "operationId": "BlockContact",
+    "summary": "Block contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_blocked"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/companies": {
+   "post": {
+    "operationId": "attachContactToACompany",
+    "summary": "Attach a Contact to a Company",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listCompaniesForAContact",
+    "summary": "List attached companies for contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_attached_companies"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/companies/{company_id}": {
+   "delete": {
+    "operationId": "detachContactFromACompany",
+    "summary": "Detach a contact from a company",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "company_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/company"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/notes": {
+   "post": {
+    "operationId": "createNote",
+    "summary": "Create a note",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "body"
+        ],
+        "properties": {
+         "body": {
+          "type": "string"
+         },
+         "admin_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/note"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listNotes",
+    "summary": "List all notes",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/note_list"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/segments": {
+   "get": {
+    "operationId": "listSegmentsForAContact",
+    "summary": "List attached segments for contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_segments"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/tags": {
+   "post": {
+    "operationId": "attachTagToContact",
+    "summary": "Add tag to a contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listTagsForAContact",
+    "summary": "List tags attached to a contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/tags/{tag_id}": {
+   "delete": {
+    "operationId": "detachTagFromContact",
+    "summary": "Remove tag from a contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contacts/{contact_id}/unarchive": {
+   "post": {
+    "operationId": "UnarchiveContact",
+    "summary": "Unarchive contact",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/contact_unarchived"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations": {
+   "post": {
+    "operationId": "createConversation",
+    "summary": "Creates a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_conversation_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/message"
+          }
+         ],
+         "required": [
+          "conversation_id"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listConversations",
+    "summary": "List all conversations",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "default": 20,
+       "maximum": 150
+      },
+      "required": false
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/redact": {
+   "post": {
+    "operationId": "redactConversation",
+    "summary": "Redact a conversation part",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/redact_conversation_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/search": {
+   "post": {
+    "operationId": "searchConversations",
+    "summary": "Search conversations",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/search_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation_list"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}": {
+   "delete": {
+    "operationId": "deleteConversation",
+    "summary": "Delete a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation_deleted"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "retrieveConversation",
+    "summary": "Retrieve a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "display_as",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include_translations",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateConversation",
+    "summary": "Update a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "display_as",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_conversation_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/convert": {
+   "post": {
+    "operationId": "convertConversationToTicket",
+    "summary": "Convert a conversation to a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/convert_conversation_to_ticket_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/customers": {
+   "post": {
+    "operationId": "attachContactToConversation",
+    "summary": "Attach a contact to a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/attach_contact_to_conversation_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation_participants_response"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/customers/{contact_id}": {
+   "delete": {
+    "operationId": "detachContactFromConversation",
+    "summary": "Detach a contact from a group conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "contact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/detach_contact_from_conversation_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation_participants_response"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/parts": {
+   "post": {
+    "operationId": "manageConversation",
+    "summary": "Manage a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/close_conversation_request"
+         },
+         {
+          "$ref": "#/components/schemas/snooze_conversation_request"
+         },
+         {
+          "$ref": "#/components/schemas/open_conversation_request"
+         },
+         {
+          "$ref": "#/components/schemas/assign_conversation_request"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/reply": {
+   "post": {
+    "operationId": "replyConversation",
+    "summary": "Reply to a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/reply_conversation_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/conversation"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/tags": {
+   "post": {
+    "operationId": "attachTagToConversation",
+    "summary": "Add tag to a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "admin_id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "admin_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/conversations/{conversation_id}/tags/{tag_id}": {
+   "delete": {
+    "operationId": "detachTagFromConversation",
+    "summary": "Remove tag from a conversation",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "conversation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "admin_id"
+        ],
+        "properties": {
+         "admin_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/data_attributes": {
+   "post": {
+    "operationId": "createDataAttribute",
+    "summary": "Create a data attribute",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_data_attribute_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/data_attribute"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "lisDataAttributes",
+    "summary": "List all data attributes",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "model",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "contact",
+        "company",
+        "conversation"
+       ]
+      }
+     },
+     {
+      "name": "include_archived",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/data_attribute_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/data_attributes/{data_attribute_id}": {
+   "put": {
+    "operationId": "updateDataAttribute",
+    "summary": "Update a data attribute",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "data_attribute_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_data_attribute_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/data_attribute"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/help_center/collections": {
+   "post": {
+    "operationId": "createCollection",
+    "summary": "Create a collection",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_collection_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/collection"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listAllCollections",
+    "summary": "List all collections",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/collection_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/help_center/collections/{collection_id}": {
+   "delete": {
+    "operationId": "deleteCollection",
+    "summary": "Delete a collection",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "collection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/deleted_collection_object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "retrieveCollection",
+    "summary": "Retrieve a collection",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "collection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/collection"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateCollection",
+    "summary": "Update a collection",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "collection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_collection_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/collection"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/help_center/help_centers": {
+   "get": {
+    "operationId": "listHelpCenters",
+    "summary": "List all Help Centers",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/help_center_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/help_center/help_centers/{help_center_id}": {
+   "get": {
+    "operationId": "retrieveHelpCenter",
+    "summary": "Retrieve a Help Center",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "help_center_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/help_center"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/me": {
+   "get": {
+    "operationId": "identifyAdmin",
+    "summary": "Identify an admin",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/admin_with_app"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/messages": {
+   "post": {
+    "operationId": "createMessage",
+    "summary": "Create a message",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_message_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/message"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notes/{note_id}": {
+   "get": {
+    "operationId": "retrieveNote",
+    "summary": "Retrieve a note",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "note_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/note"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/segments": {
+   "get": {
+    "operationId": "listSegments",
+    "summary": "List all segments",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "include_count",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/segment_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/segments/{segment_id}": {
+   "get": {
+    "operationId": "retrieveSegment",
+    "summary": "Retrieve a segment",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "segment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/segment"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tags": {
+   "post": {
+    "operationId": "createTag",
+    "summary": "Create or update a tag, Tag or untag companies, Tag contacts",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/create_or_update_tag_request"
+         },
+         {
+          "$ref": "#/components/schemas/tag_company_request"
+         },
+         {
+          "$ref": "#/components/schemas/untag_company_request"
+         },
+         {
+          "$ref": "#/components/schemas/tag_multiple_users_request"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag_basic"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listTags",
+    "summary": "List all tags",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tags/{tag_id}": {
+   "delete": {
+    "operationId": "deleteTag",
+    "summary": "Delete tag",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "tag_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "findTag",
+    "summary": "Find a specific tag",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "tag_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag_basic"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/teams": {
+   "get": {
+    "operationId": "listTeams",
+    "summary": "List all teams",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/team_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/teams/{team_id}": {
+   "get": {
+    "operationId": "retrieveTeam",
+    "summary": "Retrieve a team",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "team_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/team"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ticket_states": {
+   "get": {
+    "operationId": "listTicketStates",
+    "summary": "List all ticket states",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_state_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ticket_types": {
+   "post": {
+    "operationId": "createTicketType",
+    "summary": "Create a ticket type",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_ticket_type_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_type"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listTicketTypes",
+    "summary": "List all ticket types",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_type_list"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ticket_types/{ticket_type_id}": {
+   "get": {
+    "operationId": "getTicketType",
+    "summary": "Retrieve a ticket type",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_type_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_type"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateTicketType",
+    "summary": "Update a ticket type",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_type_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_ticket_type_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_type"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ticket_types/{ticket_type_id}/attributes": {
+   "post": {
+    "operationId": "createTicketTypeAttribute",
+    "summary": "Create a new attribute for a ticket type",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_type_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/create_ticket_type_attribute_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_type_attribute"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ticket_types/{ticket_type_id}/attributes/{attribute_id}": {
+   "put": {
+    "operationId": "updateTicketTypeAttribute",
+    "summary": "Update an existing attribute for a ticket type",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_type_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "attribute_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/update_ticket_type_attribute_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_type_attribute"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tickets": {
+   "post": {
+    "operationId": "createTicket",
+    "summary": "Create a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/create_ticket_request"
+         }
+        ],
+        "properties": {
+         "skip_notifications": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tickets/search": {
+   "post": {
+    "operationId": "searchTickets",
+    "summary": "Search tickets",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/search_request"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_list"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tickets/{ticket_id}": {
+   "delete": {
+    "operationId": "deleteTicket",
+    "summary": "Delete a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_deleted"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "getTicket",
+    "summary": "Retrieve a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateTicket",
+    "summary": "Update a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/update_ticket_request"
+         }
+        ],
+        "properties": {
+         "skip_notifications": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tickets/{ticket_id}/reply": {
+   "post": {
+    "operationId": "replyTicket",
+    "summary": "Reply to a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/contact_reply_ticket_request"
+         },
+         {
+          "$ref": "#/components/schemas/admin_reply_ticket_request"
+         }
+        ],
+        "properties": {
+         "skip_notifications": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ticket_reply"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tickets/{ticket_id}/tags": {
+   "post": {
+    "operationId": "attachTagToTicket",
+    "summary": "Add tag to a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "id",
+         "admin_id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "admin_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/tickets/{ticket_id}/tags/{tag_id}": {
+   "delete": {
+    "operationId": "detachTagFromTicket",
+    "summary": "Remove tag from a ticket",
+    "x-source": "intercom/Intercom-OpenAPI 5b91090 descriptions/2.14/api.intercom.io.yaml",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "admin_id"
+        ],
+        "properties": {
+         "admin_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tag"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "schemas": {
+  "addressable_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "format": "uri"
+    },
+    "id": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string",
+     "format": "uri"
+    }
+   }
+  },
+  "admin": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "job_title": {
+     "type": "string"
+    },
+    "away_mode_enabled": {
+     "type": "boolean"
+    },
+    "away_mode_reassign": {
+     "type": "boolean"
+    },
+    "away_status_reason_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "has_inbox_seat": {
+     "type": "boolean"
+    },
+    "team_ids": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "avatar": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "format": "uri"
+    },
+    "team_priority_level": {
+     "$ref": "#/components/schemas/team_priority_level"
+    }
+   }
+  },
+  "admin_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "admins": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/admin"
+     }
+    }
+   }
+  },
+  "admin_priority_level": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "primary_admin_ids": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    },
+    "secondary_admin_ids": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "admin_reply_conversation_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "comment",
+      "note",
+      "quick_reply"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "admin"
+     ]
+    },
+    "body": {
+     "type": "string"
+    },
+    "admin_id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "reply_options": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/quick_reply_option"
+     }
+    },
+    "attachment_urls": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uri"
+     },
+     "maxItems": 10
+    },
+    "attachment_files": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_attachment_files"
+     },
+     "maxItems": 10
+    }
+   },
+   "required": [
+    "message_type",
+    "type",
+    "admin_id"
+   ]
+  },
+  "admin_reply_ticket_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "comment",
+      "note",
+      "quick_reply"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "admin"
+     ]
+    },
+    "body": {
+     "type": "string"
+    },
+    "admin_id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "reply_options": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "uuid": {
+        "type": "string",
+        "format": "uuid"
+       }
+      },
+      "required": [
+       "text",
+       "uuid"
+      ]
+     }
+    },
+    "attachment_urls": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uri"
+     },
+     "maxItems": 10
+    },
+    "cross_post": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "message_type",
+    "type",
+    "admin_id"
+   ]
+  },
+  "admin_with_app": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "job_title": {
+     "type": "string"
+    },
+    "away_mode_enabled": {
+     "type": "boolean"
+    },
+    "away_mode_reassign": {
+     "type": "boolean"
+    },
+    "has_inbox_seat": {
+     "type": "boolean"
+    },
+    "team_ids": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "avatar": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "default": "avatar"
+      },
+      "image_url": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "format": "uri"
+      }
+     }
+    },
+    "email_verified": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "app": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/app"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "ai_agent": {
+   "type": "object",
+   "properties": {
+    "source_type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "essentials_plan_setup",
+      "profile",
+      "workflow",
+      "workflow_preview",
+      "fin_preview",
+      null
+     ]
+    },
+    "source_title": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "last_answer_type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      null,
+      "ai_answer",
+      "custom_answer",
+      null
+     ]
+    },
+    "resolution_state": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "assumed_resolution",
+      "confirmed_resolution",
+      "routed_to_team",
+      "abandoned",
+      null,
+      null
+     ]
+    },
+    "rating": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "rating_remark": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "updated_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "content_sources": {
+     "$ref": "#/components/schemas/content_sources_list"
+    }
+   }
+  },
+  "app": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string",
+     "default": "app"
+    },
+    "id_code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "region": {
+     "type": "string"
+    },
+    "timezone": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "identity_verification": {
+     "type": "boolean"
+    }
+   }
+  },
+  "article": {
+   "type": "object",
+   "properties": {
+    "statistics": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/article_statistics"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/article_list_item"
+    }
+   ]
+  },
+  "article_content": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      null,
+      "article_content",
+      null
+     ]
+    },
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "author_id": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "published",
+      "draft"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "url": {
+     "type": "string"
+    }
+   }
+  },
+  "article_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/article_list_item"
+     }
+    }
+   }
+  },
+  "article_list_item": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "article"
+     ],
+     "default": "article"
+    },
+    "id": {
+     "type": "string"
+    },
+    "workspace_id": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "body": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "author_id": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "published",
+      "draft"
+     ],
+     "default": "draft"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "parent_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "parent_ids": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "parent_type": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "default_locale": {
+     "type": "string"
+    },
+    "translated_content": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/article_translated_content"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tags": {
+     "$ref": "#/components/schemas/tags"
+    }
+   }
+  },
+  "article_search_highlights": {
+   "type": "object",
+   "properties": {
+    "article_id": {
+     "type": "string"
+    },
+    "highlighted_title": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "highlight",
+         "plain"
+        ]
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "highlighted_summary": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "type": "string",
+         "enum": [
+          "highlight",
+          "plain"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "article_search_response": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "data": {
+     "type": "object",
+     "properties": {
+      "articles": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/article"
+       }
+      },
+      "highlights": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/article_search_highlights"
+       }
+      }
+     }
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    }
+   }
+  },
+  "article_statistics": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "article_statistics"
+     ],
+     "default": "article_statistics"
+    },
+    "views": {
+     "type": "integer"
+    },
+    "conversations": {
+     "type": "integer"
+    },
+    "reactions": {
+     "type": "integer"
+    },
+    "happy_reaction_percentage": {
+     "type": "number",
+     "format": "float"
+    },
+    "neutral_reaction_percentage": {
+     "type": "number",
+     "format": "float"
+    },
+    "sad_reaction_percentage": {
+     "type": "number",
+     "format": "float"
+    }
+   }
+  },
+  "article_translated_content": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      null,
+      "article_translated_content",
+      null
+     ]
+    },
+    "ar": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "bg": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "bs": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "ca": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "cs": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "da": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "de": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "el": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "en": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "es": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "et": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "fi": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "fr": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "he": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "hr": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "hu": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "id": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "it": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "ja": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "ko": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "lt": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "lv": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "mn": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "nb": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "nl": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "pl": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "pt": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "ro": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "ru": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "sl": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "sr": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "sv": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "tr": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "vi": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "pt-BR": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "zh-CN": {
+     "$ref": "#/components/schemas/article_content"
+    },
+    "zh-TW": {
+     "$ref": "#/components/schemas/article_content"
+    }
+   }
+  },
+  "assign_conversation_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "assignment"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "admin",
+      "team"
+     ]
+    },
+    "admin_id": {
+     "type": "string"
+    },
+    "assignee_id": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "message_type",
+    "type",
+    "admin_id",
+    "assignee_id"
+   ]
+  },
+  "attach_contact_to_conversation_request": {
+   "type": "object",
+   "properties": {
+    "admin_id": {
+     "type": "string"
+    },
+    "customer": {
+     "type": "object",
+     "oneOf": [
+      {
+       "properties": {
+        "intercom_user_id": {
+         "type": "string"
+        },
+        "customer": {
+         "$ref": "#/components/schemas/customer_request"
+        }
+       },
+       "required": [
+        "intercom_user_id"
+       ]
+      },
+      {
+       "properties": {
+        "user_id": {
+         "type": "string"
+        },
+        "customer": {
+         "$ref": "#/components/schemas/customer_request"
+        }
+       },
+       "required": [
+        "user_id"
+       ]
+      },
+      {
+       "properties": {
+        "email": {
+         "type": "string"
+        },
+        "customer": {
+         "$ref": "#/components/schemas/customer_request"
+        }
+       },
+       "required": [
+        "email"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "close_conversation_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "close"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "admin"
+     ]
+    },
+    "admin_id": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "message_type",
+    "type",
+    "admin_id"
+   ]
+  },
+  "collection": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "workspace_id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "icon": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "order": {
+     "type": "integer"
+    },
+    "default_locale": {
+     "type": "string"
+    },
+    "translated_content": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/group_translated_content"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "parent_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "help_center_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   }
+  },
+  "collection_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/collection"
+     }
+    }
+   }
+  },
+  "company": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "company"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "app_id": {
+     "type": "string"
+    },
+    "plan": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "id": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      }
+     }
+    },
+    "company_id": {
+     "type": "string"
+    },
+    "remote_created_at": {
+     "type": "integer"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "last_request_at": {
+     "type": "integer"
+    },
+    "size": {
+     "type": "integer"
+    },
+    "website": {
+     "type": "string"
+    },
+    "industry": {
+     "type": "string"
+    },
+    "monthly_spend": {
+     "type": "integer"
+    },
+    "session_count": {
+     "type": "integer"
+    },
+    "user_count": {
+     "type": "integer"
+    },
+    "custom_attributes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "tags": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "tag.list"
+       ]
+      },
+      "tags": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/tag_basic"
+       }
+      }
+     }
+    },
+    "segments": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "segment.list"
+       ]
+      },
+      "segments": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/segment"
+       }
+      }
+     }
+    }
+   }
+  },
+  "company_attached_contacts": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/contact"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    }
+   }
+  },
+  "company_attached_segments": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/segment"
+     }
+    }
+   }
+  },
+  "company_data": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "company"
+     ]
+    },
+    "url": {
+     "type": "string",
+     "format": "uri"
+    }
+   }
+  },
+  "company_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/company"
+     }
+    }
+   }
+  },
+  "company_scroll": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/company"
+     }
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    },
+    "total_count": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "scroll_param": {
+     "type": "string"
+    }
+   }
+  },
+  "contact": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "external_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "workspace_id": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "email_domain": {
+     "type": "string"
+    },
+    "phone": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "owner_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "has_hard_bounced": {
+     "type": "boolean"
+    },
+    "marked_email_as_spam": {
+     "type": "boolean"
+    },
+    "unsubscribed_from_emails": {
+     "type": "boolean"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "signed_up_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_seen_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_replied_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_contacted_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_email_opened_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_email_clicked_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "language_override": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "browser": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "browser_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "browser_language": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "os": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "android_app_name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "android_app_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "android_device": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "android_os_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "android_sdk_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "android_last_seen_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ios_app_name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "ios_app_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "ios_device": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "ios_os_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "ios_sdk_version": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "ios_last_seen_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "custom_attributes": {
+     "type": "object"
+    },
+    "avatar": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "image_url": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "format": "uri"
+      }
+     }
+    },
+    "tags": {
+     "$ref": "#/components/schemas/contact_tags"
+    },
+    "notes": {
+     "$ref": "#/components/schemas/contact_notes"
+    },
+    "companies": {
+     "$ref": "#/components/schemas/contact_companies"
+    },
+    "location": {
+     "$ref": "#/components/schemas/contact_location"
+    },
+    "social_profiles": {
+     "$ref": "#/components/schemas/contact_social_profiles"
+    }
+   }
+  },
+  "contact_archived": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reference"
+    }
+   ],
+   "properties": {
+    "archived": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contact_attached_companies": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "companies": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/company"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "pages": {
+     "$ref": "#/components/schemas/pages_link"
+    }
+   }
+  },
+  "contact_blocked": {
+   "type": "object",
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reference"
+    }
+   ],
+   "properties": {
+    "blocked": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contact_companies": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/company_data"
+     }
+    },
+    "url": {
+     "type": "string",
+     "format": "uri"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "has_more": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contact_deleted": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reference"
+    }
+   ],
+   "properties": {
+    "deleted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contact_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/contact"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    }
+   }
+  },
+  "contact_location": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "country": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "region": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "city": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "contact_notes": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/addressable_list"
+     }
+    },
+    "url": {
+     "type": "string",
+     "format": "uri"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "has_more": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contact_reference": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "contact"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "external_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "contact_reply_base_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "comment"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "user"
+     ]
+    },
+    "body": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "attachment_urls": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uri"
+     },
+     "maxItems": 10
+    },
+    "reply_options": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "uuid": {
+        "type": "string",
+        "format": "uuid"
+       }
+      },
+      "required": [
+       "text",
+       "uuid"
+      ]
+     }
+    }
+   },
+   "required": [
+    "message_type",
+    "type",
+    "body"
+   ]
+  },
+  "contact_reply_conversation_request": {
+   "oneOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_intercom_user_id_request"
+    },
+    {
+     "$ref": "#/components/schemas/contact_reply_email_request"
+    },
+    {
+     "$ref": "#/components/schemas/contact_reply_user_id_request"
+    }
+   ]
+  },
+  "contact_reply_email_request": {
+   "type": "object",
+   "properties": {
+    "email": {
+     "type": "string"
+    },
+    "attachment_files": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_attachment_files"
+     }
+    }
+   },
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_base_request"
+    }
+   ],
+   "required": [
+    "email"
+   ]
+  },
+  "contact_reply_intercom_user_id_request": {
+   "type": "object",
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_base_request"
+    }
+   ],
+   "properties": {
+    "intercom_user_id": {
+     "type": "string"
+    },
+    "attachment_files": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_attachment_files"
+     }
+    }
+   },
+   "required": [
+    "intercom_user_id"
+   ]
+  },
+  "contact_reply_ticket_email_request": {
+   "type": "object",
+   "properties": {
+    "email": {
+     "type": "string"
+    }
+   },
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_base_request"
+    }
+   ],
+   "required": [
+    "email"
+   ]
+  },
+  "contact_reply_ticket_intercom_user_id_request": {
+   "type": "object",
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_base_request"
+    }
+   ],
+   "properties": {
+    "intercom_user_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "intercom_user_id"
+   ]
+  },
+  "contact_reply_ticket_request": {
+   "oneOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_ticket_intercom_user_id_request"
+    },
+    {
+     "$ref": "#/components/schemas/contact_reply_ticket_user_id_request"
+    },
+    {
+     "$ref": "#/components/schemas/contact_reply_ticket_email_request"
+    }
+   ]
+  },
+  "contact_reply_ticket_user_id_request": {
+   "type": "object",
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_base_request"
+    }
+   ],
+   "properties": {
+    "user_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "user_id"
+   ]
+  },
+  "contact_reply_user_id_request": {
+   "type": "object",
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_base_request"
+    }
+   ],
+   "properties": {
+    "user_id": {
+     "type": "string"
+    },
+    "attachment_files": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_attachment_files"
+     },
+     "maxItems": 10
+    }
+   },
+   "required": [
+    "user_id"
+   ]
+  },
+  "contact_segments": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/segment"
+     }
+    }
+   }
+  },
+  "contact_social_profiles": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/social_profile"
+     }
+    }
+   }
+  },
+  "contact_tags": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/addressable_list"
+     }
+    },
+    "url": {
+     "type": "string",
+     "format": "uri"
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "has_more": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contact_unarchived": {
+   "allOf": [
+    {
+     "$ref": "#/components/schemas/contact_reference"
+    }
+   ],
+   "properties": {
+    "archived": {
+     "type": "boolean"
+    }
+   }
+  },
+  "content_source": {
+   "type": "object",
+   "properties": {
+    "content_type": {
+     "type": "string",
+     "enum": [
+      "file",
+      "article",
+      "external_content",
+      "content_snippet",
+      "workflow_connector_action"
+     ]
+    },
+    "url": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "locale": {
+     "type": "string"
+    }
+   }
+  },
+  "content_sources_list": {
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "content_source.list"
+     ]
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "content_sources": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/content_source"
+     }
+    }
+   }
+  },
+  "conversation": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "title": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "waiting_since": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "snoozed_until": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "open",
+      "closed",
+      "snoozed"
+     ]
+    },
+    "read": {
+     "type": "boolean"
+    },
+    "priority": {
+     "type": "string",
+     "enum": [
+      "priority",
+      "not_priority"
+     ]
+    },
+    "admin_assignee_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "team_assignee_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "tags": {
+     "$ref": "#/components/schemas/tags"
+    },
+    "conversation_rating": {
+     "$ref": "#/components/schemas/conversation_rating"
+    },
+    "source": {
+     "$ref": "#/components/schemas/conversation_source"
+    },
+    "contacts": {
+     "$ref": "#/components/schemas/conversation_contacts"
+    },
+    "teammates": {
+     "$ref": "#/components/schemas/conversation_teammates"
+    },
+    "custom_attributes": {
+     "$ref": "#/components/schemas/custom_attributes"
+    },
+    "first_contact_reply": {
+     "$ref": "#/components/schemas/conversation_first_contact_reply"
+    },
+    "sla_applied": {
+     "$ref": "#/components/schemas/sla_applied"
+    },
+    "statistics": {
+     "$ref": "#/components/schemas/conversation_statistics"
+    },
+    "conversation_parts": {
+     "$ref": "#/components/schemas/conversation_parts"
+    },
+    "linked_objects": {
+     "$ref": "#/components/schemas/linked_object_list"
+    },
+    "ai_agent_participated": {
+     "type": "boolean"
+    },
+    "ai_agent": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ai_agent"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "conversation_attachment_files": {
+   "type": "object",
+   "properties": {
+    "content_type": {
+     "type": "string"
+    },
+    "data": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    }
+   }
+  },
+  "conversation_attribute_updated_by_admin": {
+   "type": "object",
+   "properties": {
+    "attribute": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    },
+    "value": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "conversation_attribute_updated_by_workflow": {
+   "type": "object",
+   "properties": {
+    "workflow": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    },
+    "attribute": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    },
+    "value": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "conversation_contacts": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "contact.list"
+     ]
+    },
+    "contacts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/contact_reference"
+     }
+    }
+   }
+  },
+  "conversation_deleted": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "object": {
+     "type": "string",
+     "enum": [
+      "conversation"
+     ]
+    },
+    "deleted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "conversation_first_contact_reply": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "created_at": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string"
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "conversation_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "conversation.list"
+     ]
+    },
+    "conversations": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_list_item"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    }
+   }
+  },
+  "conversation_list_item": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "title": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "waiting_since": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "snoozed_until": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "open",
+      "closed",
+      "snoozed"
+     ]
+    },
+    "read": {
+     "type": "boolean"
+    },
+    "priority": {
+     "type": "string",
+     "enum": [
+      "priority",
+      "not_priority"
+     ]
+    },
+    "admin_assignee_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "team_assignee_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "tags": {
+     "$ref": "#/components/schemas/tags"
+    },
+    "conversation_rating": {
+     "$ref": "#/components/schemas/conversation_rating"
+    },
+    "source": {
+     "$ref": "#/components/schemas/conversation_source"
+    },
+    "contacts": {
+     "$ref": "#/components/schemas/conversation_contacts"
+    },
+    "teammates": {
+     "$ref": "#/components/schemas/conversation_teammates"
+    },
+    "custom_attributes": {
+     "$ref": "#/components/schemas/custom_attributes"
+    },
+    "first_contact_reply": {
+     "$ref": "#/components/schemas/conversation_first_contact_reply"
+    },
+    "sla_applied": {
+     "$ref": "#/components/schemas/sla_applied"
+    },
+    "statistics": {
+     "$ref": "#/components/schemas/conversation_statistics"
+    },
+    "linked_objects": {
+     "$ref": "#/components/schemas/linked_object_list"
+    },
+    "ai_agent_participated": {
+     "type": "boolean"
+    },
+    "ai_agent": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ai_agent"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "conversation_part": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "part_type": {
+     "type": "string"
+    },
+    "body": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "notified_at": {
+     "type": "integer"
+    },
+    "assigned_to": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/reference"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "author": {
+     "$ref": "#/components/schemas/conversation_part_author"
+    },
+    "attachments": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/part_attachment"
+     }
+    },
+    "external_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "redacted": {
+     "type": "boolean"
+    },
+    "email_message_metadata": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/email_message_metadata"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "metadata": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/conversation_part_metadata"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "open",
+      "closed",
+      "snoozed"
+     ]
+    },
+    "tags": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "$ref": "#/components/schemas/tag_basic"
+     }
+    },
+    "event_details": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/event_details"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "app_package_code": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "conversation_part_author": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "email": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "format": "email"
+    },
+    "from_ai_agent": {
+     "type": "boolean"
+    },
+    "is_ai_answer": {
+     "type": "boolean"
+    }
+   }
+  },
+  "conversation_part_metadata": {
+   "type": "object",
+   "properties": {
+    "quick_reply_options": {
+     "type": "array",
+     "items": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/quick_reply_option"
+       }
+      ],
+      "properties": {
+       "translations": {
+        "type": [
+         "object",
+         "null"
+        ]
+       }
+      }
+     }
+    },
+    "quick_reply_uuid": {
+     "type": "string",
+     "format": "uuid"
+    }
+   }
+  },
+  "conversation_participants_response": {
+   "type": "object",
+   "properties": {
+    "customers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string"
+       },
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "id"
+      ]
+     }
+    }
+   },
+   "required": [
+    "customers"
+   ]
+  },
+  "conversation_parts": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "conversation_part.list"
+     ]
+    },
+    "conversation_parts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_part"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    }
+   }
+  },
+  "conversation_rating": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "rating": {
+     "type": "integer"
+    },
+    "remark": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "contact": {
+     "$ref": "#/components/schemas/contact_reference"
+    },
+    "teammate": {
+     "$ref": "#/components/schemas/reference"
+    }
+   }
+  },
+  "conversation_response_time": {
+   "type": "object",
+   "properties": {
+    "team_id": {
+     "type": "integer"
+    },
+    "team_name": {
+     "type": "string"
+    },
+    "response_time": {
+     "type": "integer"
+    }
+   }
+  },
+  "conversation_source": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "conversation",
+      "email",
+      "facebook",
+      "instagram",
+      "phone_call",
+      "phone_switch",
+      "push",
+      "sms",
+      "twitter",
+      "whatsapp"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "delivered_as": {
+     "type": "string"
+    },
+    "subject": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "author": {
+     "$ref": "#/components/schemas/conversation_part_author"
+    },
+    "attachments": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/part_attachment"
+     }
+    },
+    "url": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "redacted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "conversation_statistics": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "time_to_assignment": {
+     "type": "integer"
+    },
+    "time_to_admin_reply": {
+     "type": "integer"
+    },
+    "time_to_first_close": {
+     "type": "integer"
+    },
+    "time_to_last_close": {
+     "type": "integer"
+    },
+    "median_time_to_reply": {
+     "type": "integer"
+    },
+    "first_contact_reply_at": {
+     "type": "integer"
+    },
+    "first_assignment_at": {
+     "type": "integer"
+    },
+    "first_admin_reply_at": {
+     "type": "integer"
+    },
+    "first_close_at": {
+     "type": "integer"
+    },
+    "last_assignment_at": {
+     "type": "integer"
+    },
+    "last_assignment_admin_reply_at": {
+     "type": "integer"
+    },
+    "last_contact_reply_at": {
+     "type": "integer"
+    },
+    "last_admin_reply_at": {
+     "type": "integer"
+    },
+    "last_close_at": {
+     "type": "integer"
+    },
+    "last_closed_by_id": {
+     "type": "string"
+    },
+    "count_reopens": {
+     "type": "integer"
+    },
+    "count_assignments": {
+     "type": "integer"
+    },
+    "count_conversation_parts": {
+     "type": "integer"
+    },
+    "assigned_team_first_response_time": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_response_time"
+     }
+    },
+    "assigned_team_first_response_time_in_office_hours": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/conversation_response_time"
+     }
+    },
+    "handling_time": {
+     "type": "integer"
+    },
+    "adjusted_handling_time": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   }
+  },
+  "conversation_teammates": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "teammates": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/reference"
+     }
+    }
+   }
+  },
+  "convert_conversation_to_ticket_request": {
+   "type": "object",
+   "properties": {
+    "ticket_type_id": {
+     "type": "string"
+    },
+    "attributes": {
+     "$ref": "#/components/schemas/ticket_request_custom_attributes"
+    }
+   },
+   "required": [
+    "ticket_type_id"
+   ]
+  },
+  "create_article_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "author_id": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "published",
+      "draft"
+     ]
+    },
+    "parent_id": {
+     "type": "integer"
+    },
+    "parent_type": {
+     "type": "string"
+    },
+    "translated_content": {
+     "$ref": "#/components/schemas/article_translated_content"
+    }
+   },
+   "required": [
+    "title",
+    "author_id"
+   ]
+  },
+  "create_collection_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "translated_content": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/group_translated_content"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "parent_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "help_center_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "create_contact_request": {
+   "type": "object",
+   "properties": {
+    "role": {
+     "type": "string"
+    },
+    "external_id": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "phone": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "avatar": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "signed_up_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_seen_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "owner_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "unsubscribed_from_emails": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "custom_attributes": {
+     "type": [
+      "object",
+      "null"
+     ]
+    }
+   },
+   "anyOf": [
+    {
+     "required": [
+      "email"
+     ]
+    },
+    {
+     "required": [
+      "external_id"
+     ]
+    },
+    {
+     "required": [
+      "role"
+     ]
+    }
+   ]
+  },
+  "create_conversation_request": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "lead",
+        "user"
+       ]
+      },
+      "id": {
+       "type": "string",
+       "format": "uuid",
+       "minLength": 24,
+       "maxLength": 24
+      }
+     },
+     "required": [
+      "type",
+      "id"
+     ]
+    },
+    "body": {
+     "type": "string"
+    },
+    "subject": {
+     "type": "string"
+    },
+    "attachment_urls": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uri"
+     },
+     "maxItems": 10
+    },
+    "created_at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "from",
+    "body"
+   ]
+  },
+  "create_data_attribute_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string",
+     "enum": [
+      "contact",
+      "company"
+     ]
+    },
+    "description": {
+     "type": "string"
+    },
+    "messenger_writable": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name",
+    "model",
+    "data_type"
+   ],
+   "oneOf": [
+    {
+     "properties": {
+      "data_type": {
+       "enum": [
+        "options"
+       ]
+      },
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "value": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "required": [
+      "options"
+     ]
+    },
+    {
+     "properties": {
+      "data_type": {
+       "enum": [
+        "string",
+        "integer",
+        "float",
+        "boolean",
+        "datetime",
+        "date"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "create_message_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "in_app",
+      "email"
+     ]
+    },
+    "subject": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "template": {
+     "type": "string"
+    },
+    "from": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "admin"
+       ]
+      },
+      "id": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "type",
+      "id"
+     ]
+    },
+    "to": {
+     "oneOf": [
+      {
+       "$ref": "#/components/schemas/recipient"
+      },
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/recipient"
+       }
+      }
+     ]
+    },
+    "cc": {
+     "oneOf": [
+      {
+       "$ref": "#/components/schemas/recipient"
+      },
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/recipient"
+       }
+      }
+     ]
+    },
+    "bcc": {
+     "oneOf": [
+      {
+       "$ref": "#/components/schemas/recipient"
+      },
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/recipient"
+       }
+      }
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "create_conversation_without_contact_reply": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "anyOf": [
+    {
+     "required": [
+      "message_type",
+      "subject",
+      "body",
+      "template",
+      "from",
+      "to"
+     ]
+    },
+    {
+     "required": [
+      "message_type",
+      "body",
+      "from",
+      "to"
+     ]
+    }
+   ]
+  },
+  "create_or_update_company_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "company_id": {
+     "type": "string"
+    },
+    "plan": {
+     "type": "string"
+    },
+    "size": {
+     "type": "integer"
+    },
+    "website": {
+     "type": "string"
+    },
+    "industry": {
+     "type": "string"
+    },
+    "custom_attributes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "remote_created_at": {
+     "type": "integer"
+    },
+    "monthly_spend": {
+     "type": "integer"
+    }
+   }
+  },
+  "create_or_update_tag_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "create_ticket_request": {
+   "type": "object",
+   "properties": {
+    "ticket_type_id": {
+     "type": "string"
+    },
+    "contacts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "oneOf": [
+       {
+        "properties": {
+         "id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id"
+        ]
+       },
+       {
+        "properties": {
+         "external_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "external_id"
+        ]
+       },
+       {
+        "properties": {
+         "email": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "email"
+        ]
+       }
+      ]
+     }
+    },
+    "conversation_to_link_id": {
+     "type": "string"
+    },
+    "company_id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "ticket_attributes": {
+     "$ref": "#/components/schemas/ticket_request_custom_attributes"
+    },
+    "assignment": {
+     "type": "object",
+     "properties": {
+      "admin_assignee_id": {
+       "type": "string"
+      },
+      "team_assignee_id": {
+       "type": "string"
+      }
+     }
+    },
+    "channel": {
+     "type": "string",
+     "enum": [
+      "email"
+     ]
+    }
+   },
+   "required": [
+    "ticket_type_id",
+    "contacts"
+   ]
+  },
+  "create_ticket_type_attribute_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "data_type": {
+     "type": "string",
+     "enum": [
+      "string",
+      "list",
+      "integer",
+      "decimal",
+      "boolean",
+      "datetime",
+      "files"
+     ]
+    },
+    "required_to_create": {
+     "type": "boolean",
+     "default": false
+    },
+    "required_to_create_for_contacts": {
+     "type": "boolean",
+     "default": false
+    },
+    "visible_on_create": {
+     "type": "boolean",
+     "default": true
+    },
+    "visible_to_contacts": {
+     "type": "boolean",
+     "default": true
+    },
+    "multiline": {
+     "type": "boolean"
+    },
+    "list_items": {
+     "type": "string"
+    },
+    "allow_multiple_values": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name",
+    "description",
+    "data_type"
+   ]
+  },
+  "create_ticket_type_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "Customer",
+      "Back-office",
+      "Tracker"
+     ]
+    },
+    "icon": {
+     "type": "string",
+     "default": "🎟️"
+    },
+    "is_internal": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "cursor_pages": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "pages"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "next": {
+     "$ref": "#/components/schemas/starting_after_paging"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total_pages": {
+     "type": "integer"
+    }
+   }
+  },
+  "custom_action_finished": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "result": {
+       "type": "string",
+       "enum": [
+        "success",
+        "failed"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "custom_action_started": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "custom_attributes": {
+   "type": "object",
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "integer"
+     },
+     {
+      "$ref": "#/components/schemas/datetime"
+     },
+     {
+      "$ref": "#/components/schemas/custom_object_instance_list"
+     }
+    ]
+   }
+  },
+  "custom_object_instance": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "external_id": {
+     "type": "string"
+    },
+    "external_created_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "external_updated_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string"
+    },
+    "custom_attributes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "custom_object_instance_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "instances": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/custom_object_instance"
+     }
+    }
+   }
+  },
+  "customer_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "oneOf": [
+    {
+     "properties": {
+      "intercom_user_id": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "intercom_user_id"
+     ]
+    },
+    {
+     "properties": {
+      "user_id": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "user_id"
+     ]
+    },
+    {
+     "properties": {
+      "email": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "email"
+     ]
+    }
+   ]
+  },
+  "data_attribute": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "data_attribute"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "model": {
+     "type": "string",
+     "enum": [
+      "contact",
+      "company"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "full_name": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "data_type": {
+     "type": "string",
+     "enum": [
+      "string",
+      "integer",
+      "float",
+      "boolean",
+      "date"
+     ]
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "api_writable": {
+     "type": "boolean"
+    },
+    "messenger_writable": {
+     "type": "boolean"
+    },
+    "ui_writable": {
+     "type": "boolean"
+    },
+    "custom": {
+     "type": "boolean"
+    },
+    "archived": {
+     "type": "boolean"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "admin_id": {
+     "type": "string"
+    }
+   }
+  },
+  "data_attribute_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/data_attribute"
+     }
+    }
+   }
+  },
+  "datetime": {
+   "oneOf": [
+    {
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "type": "integer"
+    }
+   ]
+  },
+  "deleted_article_object": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "object": {
+     "type": "string",
+     "enum": [
+      "article"
+     ]
+    },
+    "deleted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "deleted_collection_object": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "object": {
+     "type": "string",
+     "enum": [
+      "collection"
+     ]
+    },
+    "deleted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "deleted_company_object": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "object": {
+     "type": "string",
+     "enum": [
+      "company"
+     ]
+    },
+    "deleted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "detach_contact_from_conversation_request": {
+   "properties": {
+    "admin_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "admin_id"
+   ]
+  },
+  "email_address_header": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "email_address": {
+     "type": "string"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "email_message_metadata": {
+   "type": "object",
+   "properties": {
+    "subject": {
+     "type": "string"
+    },
+    "email_address_headers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/email_address_header"
+     }
+    }
+   }
+  },
+  "error": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "request_id": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "format": "uuid"
+    },
+    "errors": {
+     "type": "array",
+     "items": {
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "message": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "field": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "code"
+      ]
+     }
+    }
+   },
+   "required": [
+    "type",
+    "errors"
+   ],
+   "x-go-name": "ErrorList"
+  },
+  "event_details": {
+   "type": "object",
+   "anyOf": [
+    {
+     "$ref": "#/components/schemas/conversation_attribute_updated_by_workflow"
+    },
+    {
+     "$ref": "#/components/schemas/conversation_attribute_updated_by_admin"
+    },
+    {
+     "$ref": "#/components/schemas/custom_action_started"
+    },
+    {
+     "$ref": "#/components/schemas/custom_action_finished"
+    },
+    {
+     "$ref": "#/components/schemas/operator_workflow_event"
+    }
+   ]
+  },
+  "file_attribute": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    },
+    "content_type": {
+     "type": "string"
+    },
+    "filesize": {
+     "type": "integer"
+    },
+    "width": {
+     "type": "integer"
+    },
+    "height": {
+     "type": "integer"
+    }
+   }
+  },
+  "group_content": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      null,
+      "group_content",
+      null
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    }
+   }
+  },
+  "group_translated_content": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      null,
+      "group_translated_content",
+      null
+     ]
+    },
+    "ar": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "bg": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "bs": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "ca": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "cs": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "da": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "de": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "el": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "en": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "es": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "et": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "fi": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "fr": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "he": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "hr": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "hu": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "id": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "it": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "ja": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "ko": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "lt": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "lv": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "mn": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "nb": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "nl": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "pl": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "pt": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "ro": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "ru": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "sl": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "sr": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "sv": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "tr": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "vi": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "pt-BR": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "zh-CN": {
+     "$ref": "#/components/schemas/group_content"
+    },
+    "zh-TW": {
+     "$ref": "#/components/schemas/group_content"
+    }
+   }
+  },
+  "help_center": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "workspace_id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "identifier": {
+     "type": "string"
+    },
+    "website_turned_on": {
+     "type": "boolean"
+    },
+    "display_name": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    },
+    "custom_domain": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "help_center_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/help_center"
+     }
+    }
+   }
+  },
+  "linked_object": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "ticket",
+      "conversation"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "category": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "Customer",
+      "Back-office",
+      "Tracker",
+      null,
+      null
+     ]
+    }
+   }
+  },
+  "linked_object_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "has_more": {
+     "type": "boolean"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/linked_object"
+     }
+    }
+   }
+  },
+  "merge_contacts_request": {
+   "type": "object",
+   "required": [
+    "from",
+    "into"
+   ],
+   "properties": {
+    "from": {
+     "type": "string"
+    },
+    "into": {
+     "type": "string"
+    }
+   }
+  },
+  "message": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "subject": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "email",
+      "inapp",
+      "facebook",
+      "twitter"
+     ]
+    },
+    "conversation_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "id",
+    "created_at",
+    "body",
+    "message_type"
+   ]
+  },
+  "multiple_filter_search_request": {
+   "type": "object",
+   "properties": {
+    "operator": {
+     "type": "string",
+     "enum": [
+      "AND",
+      "OR"
+     ]
+    },
+    "value": {
+     "oneOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/multiple_filter_search_request"
+       }
+      },
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/single_filter_search_request"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "note": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "contact": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "id": {
+       "type": "string"
+      }
+     }
+    },
+    "author": {
+     "$ref": "#/components/schemas/admin"
+    },
+    "body": {
+     "type": "string"
+    }
+   }
+  },
+  "note_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/note"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    }
+   }
+  },
+  "open_conversation_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "open"
+     ]
+    },
+    "admin_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "message_type",
+    "admin_id"
+   ]
+  },
+  "operator_workflow_event": {
+   "type": "object",
+   "properties": {
+    "workflow": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     }
+    },
+    "event": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "result": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "pages_link": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "pages"
+     ]
+    },
+    "page": {
+     "type": "integer"
+    },
+    "next": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "format": "uri"
+    },
+    "per_page": {
+     "type": "integer"
+    },
+    "total_pages": {
+     "type": "integer"
+    }
+   }
+  },
+  "part_attachment": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    },
+    "content_type": {
+     "type": "string"
+    },
+    "filesize": {
+     "type": "integer"
+    },
+    "width": {
+     "type": "integer"
+    },
+    "height": {
+     "type": "integer"
+    }
+   }
+  },
+  "quick_reply_option": {
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "uuid": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "text",
+    "uuid"
+   ]
+  },
+  "recipient": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "user",
+      "lead"
+     ]
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "id"
+   ]
+  },
+  "redact_conversation_request": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "conversation_part"
+       ]
+      },
+      "conversation_id": {
+       "type": "string"
+      },
+      "conversation_part_id": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type",
+      "conversation_id",
+      "conversation_part_id"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "source"
+       ]
+      },
+      "conversation_id": {
+       "type": "string"
+      },
+      "source_id": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type",
+      "conversation_id",
+      "source_id"
+     ]
+    }
+   ]
+  },
+  "reference": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "reply_conversation_request": {
+   "oneOf": [
+    {
+     "$ref": "#/components/schemas/contact_reply_conversation_request"
+    },
+    {
+     "$ref": "#/components/schemas/admin_reply_conversation_request"
+    }
+   ]
+  },
+  "search_request": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "oneOf": [
+      {
+       "$ref": "#/components/schemas/single_filter_search_request"
+      },
+      {
+       "$ref": "#/components/schemas/multiple_filter_search_request"
+      }
+     ]
+    },
+    "pagination": {
+     "$ref": "#/components/schemas/starting_after_paging"
+    }
+   },
+   "required": [
+    "query"
+   ]
+  },
+  "segment": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "segment"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "person_type": {
+     "type": "string",
+     "enum": [
+      "contact",
+      "user"
+     ]
+    },
+    "count": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   }
+  },
+  "segment_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "segment.list"
+     ]
+    },
+    "segments": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/segment"
+     }
+    },
+    "pages": {
+     "type": "object"
+    }
+   }
+  },
+  "single_filter_search_request": {
+   "type": "object",
+   "properties": {
+    "field": {
+     "type": "string"
+    },
+    "operator": {
+     "type": "string",
+     "enum": [
+      "=",
+      "!=",
+      "IN",
+      "NIN",
+      "<",
+      "<=",
+      ">",
+      ">=",
+      "~",
+      "!~",
+      "^",
+      "$"
+     ]
+    },
+    "value": {
+     "anyOf": [
+      {
+       "oneOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "array",
+         "items": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "integer"
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "sla_applied": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "sla_name": {
+     "type": "string"
+    },
+    "sla_status": {
+     "type": "string",
+     "enum": [
+      "hit",
+      "missed",
+      "cancelled",
+      "active"
+     ]
+    }
+   }
+  },
+  "snooze_conversation_request": {
+   "type": "object",
+   "properties": {
+    "message_type": {
+     "type": "string",
+     "enum": [
+      "snoozed"
+     ]
+    },
+    "admin_id": {
+     "type": "string"
+    },
+    "snoozed_until": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "message_type",
+    "admin_id",
+    "snoozed_until"
+   ]
+  },
+  "social_profile": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string",
+     "format": "uri"
+    }
+   }
+  },
+  "starting_after_paging": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "per_page": {
+     "type": "integer"
+    },
+    "starting_after": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "tag": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "applied_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "applied_by": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "allOf": [
+      {
+       "$ref": "#/components/schemas/reference"
+      }
+     ]
+    }
+   }
+  },
+  "tag_basic": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    }
+   }
+  },
+  "tag_company_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "companies": {
+     "type": "array",
+     "items": {
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "company_id": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "required": [
+    "name",
+    "companies"
+   ]
+  },
+  "tag_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "list"
+     ]
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/tag"
+     }
+    }
+   }
+  },
+  "tag_multiple_users_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "users": {
+     "type": "array",
+     "items": {
+      "properties": {
+       "id": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "required": [
+    "name",
+    "users"
+   ]
+  },
+  "tags": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "tag.list"
+     ]
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/tag"
+     }
+    }
+   }
+  },
+  "team": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "admin_ids": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "admin_priority_level": {
+     "$ref": "#/components/schemas/admin_priority_level"
+    },
+    "assignment_limit": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "distribution_method": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "team_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "team.list"
+     ]
+    },
+    "teams": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/team"
+     }
+    }
+   }
+  },
+  "team_priority_level": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "primary_team_ids": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    },
+    "secondary_team_ids": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "ticket": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "ticket"
+     ],
+     "default": "ticket",
+     "x-go-type-name": "TicketObject"
+    },
+    "id": {
+     "type": "string"
+    },
+    "ticket_id": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "Customer",
+      "Back-office",
+      "Tracker"
+     ]
+    },
+    "channel": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "ticket_attributes": {
+     "$ref": "#/components/schemas/ticket_custom_attributes"
+    },
+    "ticket_state": {
+     "$ref": "#/components/schemas/ticket_state"
+    },
+    "ticket_type": {
+     "$ref": "#/components/schemas/ticket_type"
+    },
+    "contacts": {
+     "$ref": "#/components/schemas/ticket_contacts"
+    },
+    "admin_assignee_id": {
+     "type": "string"
+    },
+    "team_assignee_id": {
+     "type": "string"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "snoozed_until": {
+     "type": "integer"
+    },
+    "linked_objects": {
+     "$ref": "#/components/schemas/linked_object_list"
+    },
+    "ticket_parts": {
+     "$ref": "#/components/schemas/ticket_parts"
+    },
+    "is_shared": {
+     "type": "boolean"
+    }
+   }
+  },
+  "ticket_contacts": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "contact.list"
+     ]
+    },
+    "contacts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/contact_reference"
+     }
+    }
+   }
+  },
+  "ticket_custom_attributes": {
+   "type": "object",
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     {
+      "type": "number"
+     },
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "array"
+     },
+     {
+      "$ref": "#/components/schemas/file_attribute"
+     }
+    ]
+   }
+  },
+  "ticket_deleted": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "object": {
+     "type": "string",
+     "enum": [
+      "ticket"
+     ]
+    },
+    "deleted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "ticket_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "ticket.list"
+     ]
+    },
+    "tickets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/ticket"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    },
+    "pages": {
+     "$ref": "#/components/schemas/cursor_pages"
+    }
+   }
+  },
+  "ticket_part": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "part_type": {
+     "type": "string"
+    },
+    "body": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "previous_ticket_state": {
+     "type": "string",
+     "enum": [
+      "submitted",
+      "in_progress",
+      "waiting_on_customer",
+      "resolved"
+     ]
+    },
+    "ticket_state": {
+     "type": "string",
+     "enum": [
+      "submitted",
+      "in_progress",
+      "waiting_on_customer",
+      "resolved"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "assigned_to": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/reference"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "author": {
+     "$ref": "#/components/schemas/ticket_part_author"
+    },
+    "attachments": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/part_attachment"
+     }
+    },
+    "external_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "redacted": {
+     "type": "boolean"
+    },
+    "app_package_code": {
+     "type": "string"
+    },
+    "updated_attribute_data": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "attribute": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "type": "string",
+         "enum": [
+          "attribute"
+         ]
+        },
+        "id": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "id",
+        "label"
+       ]
+      },
+      "value": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "type": "string",
+         "enum": [
+          "value"
+         ]
+        },
+        "id": {
+         "oneOf": [
+          {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           }
+          }
+         ]
+        },
+        "label": {
+         "oneOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         ]
+        }
+       },
+       "required": [
+        "type",
+        "id",
+        "label"
+       ]
+      }
+     },
+     "required": [
+      "attribute",
+      "value"
+     ]
+    }
+   }
+  },
+  "ticket_part_author": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "admin",
+      "bot",
+      "team",
+      "user"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "email": {
+     "type": "string",
+     "format": "email"
+    }
+   }
+  },
+  "ticket_parts": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "ticket_part.list"
+     ]
+    },
+    "ticket_parts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/ticket_part"
+     }
+    },
+    "total_count": {
+     "type": "integer"
+    }
+   }
+  },
+  "ticket_reply": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "ticket_part"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "part_type": {
+     "type": "string",
+     "enum": [
+      "note",
+      "comment",
+      "quick_reply"
+     ]
+    },
+    "body": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    },
+    "author": {
+     "$ref": "#/components/schemas/ticket_part_author"
+    },
+    "attachments": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/part_attachment"
+     }
+    },
+    "redacted": {
+     "type": "boolean"
+    }
+   }
+  },
+  "ticket_request_custom_attributes": {
+   "type": "object",
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     {
+      "type": "number"
+     },
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "array"
+     }
+    ]
+   }
+  },
+  "ticket_state": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "submitted",
+      "in_progress",
+      "waiting_on_customer",
+      "resolved"
+     ]
+    },
+    "internal_label": {
+     "type": "string"
+    },
+    "external_label": {
+     "type": "string"
+    }
+   }
+  },
+  "ticket_state_detailed": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "submitted",
+      "in_progress",
+      "waiting_on_customer",
+      "resolved"
+     ]
+    },
+    "internal_label": {
+     "type": "string"
+    },
+    "external_label": {
+     "type": "string"
+    },
+    "archived": {
+     "type": "boolean"
+    },
+    "ticket_types": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "data": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/ticket_type"
+       }
+      }
+     }
+    }
+   }
+  },
+  "ticket_state_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/ticket_state_detailed"
+     }
+    }
+   }
+  },
+  "ticket_type": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "Customer",
+      "Back-office",
+      "Tracker"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "workspace_id": {
+     "type": "string"
+    },
+    "ticket_type_attributes": {
+     "$ref": "#/components/schemas/ticket_type_attribute_list"
+    },
+    "ticket_states": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "data": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/ticket_state"
+       }
+      }
+     }
+    },
+    "archived": {
+     "type": "boolean"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    }
+   }
+  },
+  "ticket_type_attribute": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "workspace_id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "data_type": {
+     "type": "string"
+    },
+    "input_options": {
+     "type": "object"
+    },
+    "order": {
+     "type": "integer"
+    },
+    "required_to_create": {
+     "type": "boolean",
+     "default": false
+    },
+    "required_to_create_for_contacts": {
+     "type": "boolean",
+     "default": false
+    },
+    "visible_on_create": {
+     "type": "boolean",
+     "default": true
+    },
+    "visible_to_contacts": {
+     "type": "boolean",
+     "default": true
+    },
+    "default": {
+     "type": "boolean"
+    },
+    "ticket_type_id": {
+     "type": "integer"
+    },
+    "archived": {
+     "type": "boolean"
+    },
+    "created_at": {
+     "type": "integer"
+    },
+    "updated_at": {
+     "type": "integer"
+    }
+   }
+  },
+  "ticket_type_attribute_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "ticket_type_attributes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/ticket_type_attribute"
+     }
+    }
+   }
+  },
+  "ticket_type_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "$ref": "#/components/schemas/ticket_type"
+     }
+    }
+   }
+  },
+  "untag_company_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "companies": {
+     "type": "array",
+     "items": {
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "company_id": {
+        "type": "string"
+       },
+       "untag": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "required": [
+    "name",
+    "companies"
+   ]
+  },
+  "update_article_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "author_id": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "published",
+      "draft"
+     ]
+    },
+    "parent_id": {
+     "type": "string"
+    },
+    "parent_type": {
+     "type": "string"
+    },
+    "translated_content": {
+     "$ref": "#/components/schemas/article_translated_content"
+    }
+   }
+  },
+  "update_collection_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "translated_content": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/group_translated_content"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "parent_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "update_company_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "plan": {
+     "type": "string"
+    },
+    "size": {
+     "type": "integer"
+    },
+    "website": {
+     "type": "string"
+    },
+    "industry": {
+     "type": "string"
+    },
+    "custom_attributes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "monthly_spend": {
+     "type": "integer"
+    }
+   }
+  },
+  "update_contact_request": {
+   "type": "object",
+   "properties": {
+    "role": {
+     "type": "string"
+    },
+    "external_id": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "phone": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "avatar": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "signed_up_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "last_seen_at": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "owner_id": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "unsubscribed_from_emails": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "custom_attributes": {
+     "type": [
+      "object",
+      "null"
+     ]
+    }
+   }
+  },
+  "update_conversation_request": {
+   "type": "object",
+   "properties": {
+    "read": {
+     "type": "boolean"
+    },
+    "title": {
+     "type": "string"
+    },
+    "custom_attributes": {
+     "$ref": "#/components/schemas/custom_attributes"
+    },
+    "company_id": {
+     "type": "string"
+    }
+   }
+  },
+  "update_data_attribute_request": {
+   "type": "object",
+   "properties": {
+    "archived": {
+     "type": "boolean"
+    },
+    "description": {
+     "type": "string"
+    },
+    "messenger_writable": {
+     "type": "boolean"
+    }
+   },
+   "oneOf": [
+    {
+     "properties": {
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "value": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "required": [
+      "options"
+     ]
+    },
+    {}
+   ]
+  },
+  "update_ticket_request": {
+   "type": "object",
+   "properties": {
+    "ticket_attributes": {
+     "type": "object"
+    },
+    "ticket_state_id": {
+     "type": "string"
+    },
+    "company_id": {
+     "type": "string"
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "is_shared": {
+     "type": "boolean"
+    },
+    "snoozed_until": {
+     "type": "integer"
+    },
+    "admin_id": {
+     "type": "integer"
+    },
+    "assignee_id": {
+     "type": "string"
+    }
+   }
+  },
+  "update_ticket_type_attribute_request": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "required_to_create": {
+     "type": "boolean",
+     "default": false
+    },
+    "required_to_create_for_contacts": {
+     "type": "boolean",
+     "default": false
+    },
+    "visible_on_create": {
+     "type": "boolean",
+     "default": true
+    },
+    "visible_to_contacts": {
+     "type": "boolean",
+     "default": true
+    },
+    "multiline": {
+     "type": "boolean"
+    },
+    "list_items": {
+     "type": "string"
+    },
+    "allow_multiple_values": {
+     "type": "boolean"
+    },
+    "archived": {
+     "type": "boolean"
+    }
+   }
+  },
+  "update_ticket_type_request": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "Customer",
+      "Back-office",
+      "Tracker"
+     ]
+    },
+    "icon": {
+     "type": "string",
+     "default": "🎟️"
+    },
+    "archived": {
+     "type": "boolean"
+    },
+    "is_internal": {
+     "type": "boolean",
+     "default": false
+    }
+   }
+  }
+ }
+}
