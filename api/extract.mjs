@@ -37,9 +37,9 @@ function strip(node, names = false) {
     out[!names && key === 'oneOf' ? 'anyOf' : key] = strip(value, !names && nameMaps.has(key))
   }
   if (names) return out
-  // Contact ids are called UUIDs but have 24 characters. In Go, a customer's mistyped address
-  // would make the whole answer fail.
-  if (['uuid', 'email'].includes(out.format)) delete out.format
+  // Contact ids are called UUIDs but have 24 characters, and addresses are often relative. In
+  // Go, a customer's mistyped address would make the whole answer fail.
+  if (['uuid', 'email', 'uri'].includes(out.format)) delete out.format
   // Times are numbers here, and these formats are only defined for text.
   if (out.type === 'integer' && !['int32', 'int64'].includes(out.format)) delete out.format
   // An object that says nothing more can have anything in it.
@@ -90,6 +90,16 @@ for (const id of wanted.sort()) {
     responses,
   }
 }
+// What the description only has in its text or in the client libraries, or has wrong.
+const parameter = (name, type) => ({ name, in: 'query', schema: { type } })
+for (const [path, method] of [['/contacts', 'get'], ['/contacts/{contact_id}/companies', 'get'], ['/contacts/{contact_id}/notes', 'get'], ['/companies/{company_id}/contacts', 'get'], ['/companies', 'get'], ['/companies/list', 'post']]) {
+  const operation = paths[path][method]
+  const missing = [parameter('page', 'integer'), parameter('per_page', 'integer'), parameter('starting_after', 'string')]
+  operation.parameters = [...(operation.parameters ?? []), ...missing.filter((p) => !operation.parameters?.some((q) => q.name === p.name))]
+}
+const newNote = paths['/contacts/{contact_id}/notes'].post
+newNote.parameters.find((p) => p.name === 'contact_id').schema = { type: 'string' } // it says integer
+newNote.requestBody.content['application/json'].schema.properties.admin_id = { type: ['string', 'integer'] } // its example has a number
 // Only the schemas that these operations reach.
 const schemas = {}
 function keep(node) {

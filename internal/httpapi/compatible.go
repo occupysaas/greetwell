@@ -75,7 +75,7 @@ func (e *Error) list(requestID string) errorList {
 		out.Errors = append(out.Errors, listedError{"parameter_invalid", e.Fields[field], field})
 	}
 	if out.Errors == nil {
-		out.Errors = []listedError{{Code: cmp.Or(codes[e.Status], "bad_request"), Message: e.Message}}
+		out.Errors = []listedError{{Code: cmp.Or(e.Code, codes[e.Status], "bad_request"), Message: e.Message}}
 	}
 	return out
 }

@@ -1,6 +1,6 @@
 # C1: Contacts and companies
 
-Status: draft for maintainer approval (2026-12-30). Issue: [#6](https://github.com/occupysaas/greetwell/issues/6).
+Status: approved by the maintainer (2026-12-30). Issue: [#6](https://github.com/occupysaas/greetwell/issues/6).
 
 ## Goal
 

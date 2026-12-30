@@ -143,6 +143,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contacts by name, email address or phone, newest first */
+        get: operations["findContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a contact's profile needs besides the compatible API */
+        get: operations["getContactDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/contacts/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Let a blocked contact write again */
+        delete: operations["unblockContact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Companies by name or company_id, newest first, also those without users */
+        get: operations["findCompanies"];
+        put?: never;
+        /** Add a company. Unlike POST /companies, it never changes one that exists */
+        post: operations["addCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -1298,11 +1367,50 @@ export interface components {
         Tokens: {
             tokens: components["schemas"]["Token"][];
         };
+        ContactSummary: {
+            id: string;
+            /** @enum {string} */
+            role: "user" | "lead";
+            name: string | null;
+            email: string | null;
+            phone: string | null;
+            archived: boolean;
+            blocked: boolean;
+        };
+        FoundContacts: {
+            contacts: components["schemas"]["ContactSummary"][];
+            /** @description The address of the next part. */
+            next: string | null;
+        };
+        ContactDetails: {
+            archived: boolean;
+            blocked: boolean;
+            /** @description At most 20 other contacts with the same email address. */
+            duplicates: components["schemas"]["ContactSummary"][];
+        };
+        CompanySummary: {
+            id: string;
+            companyId: string;
+            name: string | null;
+            users: number;
+        };
+        FoundCompanies: {
+            companies: components["schemas"]["CompanySummary"][];
+            /** @description The address of the next part. */
+            next: string | null;
+        };
+        NewCompany: {
+            name: string;
+            /** @description Made up if it is empty. */
+            companyId?: string;
+            website?: string;
+            industry?: string;
+            plan?: string;
+            size?: number | null;
+        };
         addressable_list: {
-            /** Format: uri */
             type?: string;
             id?: string;
-            /** Format: uri */
             url?: string;
         };
         admin: {
@@ -1316,7 +1424,6 @@ export interface components {
             away_status_reason_id?: number | null;
             has_inbox_seat?: boolean;
             team_ids?: number[];
-            /** Format: uri */
             avatar?: string | null;
             team_priority_level?: components["schemas"]["team_priority_level"];
         } | null;
@@ -1368,7 +1475,6 @@ export interface components {
             avatar?: {
                 /** @default avatar */
                 type: string;
-                /** Format: uri */
                 image_url?: string | null;
             };
             email_verified?: boolean | null;
@@ -1632,7 +1738,6 @@ export interface components {
             id?: string;
             /** @enum {string} */
             type?: "company";
-            /** Format: uri */
             url?: string;
         };
         company_list: {
@@ -1694,7 +1799,6 @@ export interface components {
             };
             avatar?: {
                 type?: string;
-                /** Format: uri */
                 image_url?: string | null;
             } | null;
             tags?: components["schemas"]["contact_tags"];
@@ -1718,7 +1822,6 @@ export interface components {
         } & components["schemas"]["contact_reference"];
         contact_companies: {
             data?: components["schemas"]["company_data"][];
-            /** Format: uri */
             url?: string;
             total_count?: number;
             has_more?: boolean;
@@ -1741,7 +1844,6 @@ export interface components {
         };
         contact_notes: {
             data?: components["schemas"]["addressable_list"][];
-            /** Format: uri */
             url?: string;
             total_count?: number;
             has_more?: boolean;
@@ -1798,7 +1900,6 @@ export interface components {
         };
         contact_tags: {
             data?: components["schemas"]["addressable_list"][];
-            /** Format: uri */
             url?: string;
             total_count?: number;
             has_more?: boolean;
@@ -2434,7 +2535,6 @@ export interface components {
             /** @enum {string} */
             type?: "pages";
             page?: number;
-            /** Format: uri */
             next?: string | null;
             per_page?: number;
             total_pages?: number;
@@ -2517,7 +2617,6 @@ export interface components {
         social_profile: {
             type?: string;
             name?: string;
-            /** Format: uri */
             url?: string;
         };
         starting_after_paging: {
@@ -3282,6 +3381,223 @@ export interface operations {
             };
         };
     };
+    findContacts: {
+        parameters: {
+            query?: {
+                /** @description Every word must be in the name, email address or phone. */
+                q?: string;
+                /** @description Which contacts. Without it, all that are not archived. */
+                view?: "users" | "leads" | "archived";
+                /** @description Where the next part starts, from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 100. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundContacts"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getContactDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactDetails"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is nothing with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unblockContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is nothing with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    findCompanies: {
+        parameters: {
+            query?: {
+                /** @description Every word must be in the name or company_id. */
+                q?: string;
+                /** @description Where the next part starts, from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 100. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundCompanies"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCompany"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySummary"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another company has this company_id. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listAdmins: {
         parameters: {
             query?: {
@@ -3650,6 +3966,7 @@ export interface operations {
                 segment_id?: string;
                 page?: number;
                 per_page?: number;
+                starting_after?: string;
             };
             header?: never;
             path?: never;
@@ -3734,6 +4051,7 @@ export interface operations {
                 page?: number;
                 per_page?: number;
                 order?: string;
+                starting_after?: string;
             };
             header?: never;
             path?: never;
@@ -3918,7 +4236,11 @@ export interface operations {
     };
     ListAttachedContacts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+                starting_after?: string;
+            };
             header?: never;
             path: {
                 company_id: string;
@@ -3998,7 +4320,11 @@ export interface operations {
     };
     ListContacts: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+                starting_after?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4308,7 +4634,11 @@ export interface operations {
     };
     listCompaniesForAContact: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+                starting_after?: string;
+            };
             header?: never;
             path: {
                 contact_id: string;
@@ -4444,7 +4774,11 @@ export interface operations {
     };
     listNotes: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+                starting_after?: string;
+            };
             header?: never;
             path: {
                 contact_id: string;
@@ -4478,7 +4812,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                contact_id: number;
+                contact_id: string;
             };
             cookie?: never;
         };
@@ -4486,7 +4820,7 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
-                    admin_id?: string;
+                    admin_id?: string | number;
                 };
             };
         };

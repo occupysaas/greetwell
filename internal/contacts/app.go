@@ -1,0 +1,215 @@
+package contacts
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/httpapi"
+)
+
+// The operations in this file are Greetwell's own, for the web app.
+
+const appPage = 100
+
+type contactSummary struct {
+	ID       string  `json:"id"`
+	Role     string  `json:"role"`
+	Name     *string `json:"name"`
+	Email    *string `json:"email"`
+	Phone    *string `json:"phone"`
+	Archived bool    `json:"archived"`
+	Blocked  bool    `json:"blocked"`
+
+	seq int64
+}
+
+const summaryColumns = "c.id, c.role, c.name, c.email, c.phone, c.archived, c.blocked, c.seq"
+
+func scanSummary(row pgx.CollectableRow) (contactSummary, error) {
+	var c contactSummary
+	err := row.Scan(&c.ID, &c.Role, &c.Name, &c.Email, &c.Phone, &c.Archived, &c.Blocked, &c.seq)
+	return c, err
+}
+
+// words makes a condition: each word of text is in one of the columns.
+func (q *query) words(text string, columns ...string) string {
+	condition := "true"
+	for _, word := range strings.Fields(text) {
+		pattern := q.arg("%" + like(word) + "%")
+		found := make([]string, len(columns))
+		for i, column := range columns {
+			found[i] = column + " ILIKE " + pattern
+		}
+		condition += " AND (" + strings.Join(found, " OR ") + ")"
+	}
+	return condition
+}
+
+const longestSearch = 200
+
+// readSearch reads q and cursor.
+func readSearch(q *httpapi.Query) (string, int64) {
+	text := q.Text("q")
+	if len(text) > longestSearch {
+		q.Wrong("q", fmt.Sprintf("It can have at most %d characters.", longestSearch))
+	}
+	if after := q.Cursor("newest"); after != nil {
+		return text, after.ID
+	}
+	return text, 0
+}
+
+func (s *Service) appContacts(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	q := httpapi.ReadQuery(r)
+	text, after := readSearch(q)
+	view := q.OneOf("view", "users", "leads", "archived")
+	if err := q.Err(); err != nil {
+		return err
+	}
+	search := &query{}
+	condition := search.words(text, "c.name", "c.email", "c.phone")
+	if view == "archived" {
+		condition += " AND c.archived"
+	} else {
+		condition += " AND NOT c.archived"
+	}
+	if view == "users" || view == "leads" {
+		condition += " AND c.role = " + search.arg(strings.TrimSuffix(view, "s"))
+	}
+	if after > 0 {
+		condition += " AND c.seq < " + search.arg(after)
+	}
+	rows, err := s.DB.Query(r.Context(), fmt.Sprintf("SELECT %s FROM contacts c WHERE %s ORDER BY c.seq DESC LIMIT %d", summaryColumns, condition, appPage+1), search.args...)
+	if err != nil {
+		return err
+	}
+	found, err := pgx.CollectRows(rows, scanSummary)
+	if err != nil {
+		return err
+	}
+	var next *string
+	if len(found) > appPage {
+		found = found[:appPage]
+		address := q.Next(w, r, httpapi.Cursor{Sort: "newest", ID: found[appPage-1].seq})
+		next = &address
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"contacts": append([]contactSummary{}, found...), "next": next})
+	return nil
+}
+
+func (s *Service) appContact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	p, err := getPerson(r.Context(), s.DB, "c.id = $1", r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	rows, err := s.DB.Query(r.Context(), "SELECT "+summaryColumns+" FROM contacts c WHERE c.email = $1 AND c.id <> $2 ORDER BY c.seq DESC LIMIT 20", p.email, p.id)
+	if err != nil {
+		return err
+	}
+	same, err := pgx.CollectRows(rows, scanSummary)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"archived": p.archived, "blocked": p.blocked, "duplicates": append([]contactSummary{}, same...)})
+	return nil
+}
+
+func (s *Service) unblock(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	tag, err := s.DB.Exec(r.Context(), "UPDATE contacts SET blocked = false, updated_at = now() WHERE id = $1", r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errContact
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+type companySummary struct {
+	ID        string  `json:"id"`
+	CompanyID string  `json:"companyId"`
+	Name      *string `json:"name"`
+	Users     int     `json:"users"`
+
+	seq int64
+}
+
+func (s *Service) appCompanies(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	q := httpapi.ReadQuery(r)
+	text, after := readSearch(q)
+	if err := q.Err(); err != nil {
+		return err
+	}
+	search := &query{}
+	condition := search.words(text, "f.name", "f.company_id")
+	if after > 0 {
+		condition += " AND f.seq < " + search.arg(after)
+	}
+	rows, err := s.DB.Query(r.Context(), fmt.Sprintf("SELECT f.id, f.company_id, f.name, %s, f.seq FROM companies f WHERE %s ORDER BY f.seq DESC LIMIT %d", firmUsers, condition, appPage+1), search.args...)
+	if err != nil {
+		return err
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (companySummary, error) {
+		var c companySummary
+		err := row.Scan(&c.ID, &c.CompanyID, &c.Name, &c.Users, &c.seq)
+		return c, err
+	})
+	if err != nil {
+		return err
+	}
+	var next *string
+	if len(found) > appPage {
+		found = found[:appPage]
+		address := q.Next(w, r, httpapi.Cursor{Sort: "newest", ID: found[appPage-1].seq})
+		next = &address
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"companies": append([]companySummary{}, found...), "next": next})
+	return nil
+}
+
+// addCompany never changes a company that exists, unlike saveCompany: someone who
+// types a company_id that is taken should find out.
+func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	body, err := httpapi.ReadKnown[struct {
+		Name      field[string] `json:"name"`
+		CompanyID field[string] `json:"companyId"`
+		Website   field[string] `json:"website"`
+		Industry  field[string] `json:"industry"`
+		Plan      field[string] `json:"plan"`
+		Size      field[int64]  `json:"size"`
+	}](w, r)
+	if err != nil {
+		return err
+	}
+	wrong := problems{}
+	f := firm{id: newID()}
+	companyRequest{Name: body.Name, Website: body.Website, Industry: body.Industry, Plan: body.Plan, Size: body.Size}.apply(&f, wrong)
+	var companyID *string
+	wrong.text("companyId", body.CompanyID, shortText, &companyID)
+	if f.name == nil && wrong["name"] == "" {
+		wrong["name"] = "It is missing."
+	}
+	if err := wrong.err(); err != nil {
+		return err
+	}
+	if companyID == nil {
+		companyID = &f.id
+	}
+	_, err = s.DB.Exec(r.Context(), "INSERT INTO companies (id, company_id, name, website, industry, plan, size) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+		f.id, *companyID, f.name, f.website, f.industry, f.plan, f.size)
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "companies_company_id_key" {
+		return httpapi.Fail(http.StatusConflict, "Another company has this company_id.")
+	}
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusCreated, companySummary{ID: f.id, CompanyID: *companyID, Name: f.name})
+	return nil
+}

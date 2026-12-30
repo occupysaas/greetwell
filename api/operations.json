@@ -4,36 +4,8 @@
   "sha256": "d75cc4fcb4a8a860fe82acd6476d52855ed0a96362cac26ad2225e1cca55b5ae",
   "planned": {
     "A1": [
-      "listAdmins",
       "retrieveAdmin",
       "identifyAdmin"
-    ],
-    "C1": [
-      "ListContacts",
-      "CreateContact",
-      "ShowContact",
-      "UpdateContact",
-      "DeleteContact",
-      "MergeContact",
-      "SearchContacts",
-      "ShowContactByExternalId",
-      "ArchiveContact",
-      "UnarchiveContact",
-      "BlockContact",
-      "listCompaniesForAContact",
-      "attachContactToACompany",
-      "detachContactFromACompany",
-      "listNotes",
-      "createNote",
-      "retrieveNote",
-      "createOrUpdateCompany",
-      "retrieveCompany",
-      "RetrieveACompanyById",
-      "UpdateCompany",
-      "deleteCompany",
-      "ListAttachedContacts",
-      "listAllCompanies",
-      "scrollOverAllCompanies"
     ],
     "C2": [
       "lisDataAttributes",
@@ -106,5 +78,34 @@
       "detachTagFromTicket"
     ]
   },
-  "built": {}
+  "built": {
+    "C1": [
+      "listAdmins",
+      "ListContacts",
+      "CreateContact",
+      "ShowContact",
+      "UpdateContact",
+      "DeleteContact",
+      "MergeContact",
+      "SearchContacts",
+      "ShowContactByExternalId",
+      "ArchiveContact",
+      "UnarchiveContact",
+      "BlockContact",
+      "listCompaniesForAContact",
+      "attachContactToACompany",
+      "detachContactFromACompany",
+      "listNotes",
+      "createNote",
+      "retrieveNote",
+      "createOrUpdateCompany",
+      "retrieveCompany",
+      "RetrieveACompanyById",
+      "UpdateCompany",
+      "deleteCompany",
+      "ListAttachedContacts",
+      "listAllCompanies",
+      "scrollOverAllCompanies"
+    ]
+  }
 }

@@ -3,7 +3,7 @@
   "info": {
     "title": "Greetwell",
     "version": "1",
-    "description": "Greetwell's own API. The operations that follow Intercom's MIT-licensed API description come with roadmap item F4."
+    "description": "The API of Greetwell. Operations with an x-source follow Intercom's MIT-licensed API description. The others are our own."
   },
   "security": [
     {
@@ -469,6 +469,276 @@
         }
       }
     },
+    "/api/greetwell/1/contacts": {
+      "get": {
+        "operationId": "findContacts",
+        "summary": "Contacts by name, email address or phone, newest first",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Every word must be in the name, email address or phone.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Which contacts. Without it, all that are not archived.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "users",
+                "leads",
+                "archived"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Where the next part starts, from `next`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 100.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundContacts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/contacts/{id}": {
+      "get": {
+        "operationId": "getContactDetails",
+        "summary": "What a contact's profile needs besides the compatible API",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/contacts/{id}/block": {
+      "delete": {
+        "operationId": "unblockContact",
+        "summary": "Let a blocked contact write again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/companies": {
+      "get": {
+        "operationId": "findCompanies",
+        "summary": "Companies by name or company_id, newest first, also those without users",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Every word must be in the name or company_id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Where the next part starts, from `next`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 100.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundCompanies"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addCompany",
+        "summary": "Add a company. Unlike POST /companies, it never changes one that exists",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCompany"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanySummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another company has this company_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -505,8 +775,7 @@
               }
             }
           }
-        },
-        "x-planned": "A1"
+        }
       }
     },
     "/admins/{admin_id}": {
@@ -990,8 +1259,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "get": {
         "operationId": "retrieveCompany",
@@ -1045,6 +1313,13 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1078,8 +1353,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/companies/list": {
@@ -1111,6 +1385,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1134,8 +1415,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/companies/scroll": {
@@ -1174,8 +1454,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/companies/{company_id}": {
@@ -1224,8 +1503,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "put": {
         "operationId": "UpdateCompany",
@@ -1282,8 +1560,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "delete": {
         "operationId": "deleteCompany",
@@ -1330,8 +1607,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/companies/{company_id}/contacts": {
@@ -1344,6 +1620,27 @@
             "name": "company_id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -1380,8 +1677,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/companies/{company_id}/segments": {
@@ -1482,8 +1778,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "get": {
         "operationId": "ListContacts",
@@ -1511,7 +1806,29 @@
             }
           }
         },
-        "x-planned": "C1"
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/contacts/find_by_external_id/{external_id}": {
@@ -1562,8 +1879,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/merge": {
@@ -1614,8 +1930,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/search": {
@@ -1654,8 +1969,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}": {
@@ -1694,8 +2008,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "get": {
         "operationId": "ShowContact",
@@ -1744,8 +2057,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "put": {
         "operationId": "UpdateContact",
@@ -1808,8 +2120,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}/archive": {
@@ -1838,8 +2149,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}/block": {
@@ -1868,8 +2178,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}/companies": {
@@ -1946,8 +2255,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "get": {
         "operationId": "listCompaniesForAContact",
@@ -1958,6 +2266,27 @@
             "name": "contact_id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -1994,8 +2323,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}/companies/{company_id}": {
@@ -2052,8 +2380,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}/notes": {
@@ -2067,7 +2394,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer"
+              "type": "string"
             }
           }
         ],
@@ -2085,7 +2412,10 @@
                     "type": "string"
                   },
                   "admin_id": {
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "integer"
+                    ]
                   }
                 }
               }
@@ -2113,8 +2443,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       },
       "get": {
         "operationId": "listNotes",
@@ -2125,6 +2454,27 @@
             "name": "contact_id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -2151,8 +2501,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/contacts/{contact_id}/segments": {
@@ -2405,8 +2754,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/conversations": {
@@ -3954,8 +4302,7 @@
               }
             }
           }
-        },
-        "x-planned": "C1"
+        }
       }
     },
     "/segments": {
@@ -5327,19 +5674,188 @@
           }
         }
       },
+      "ContactSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "name",
+          "email",
+          "phone",
+          "archived",
+          "blocked"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "lead"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FoundContacts": {
+        "type": "object",
+        "required": [
+          "contacts",
+          "next"
+        ],
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactSummary"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of the next part."
+          }
+        }
+      },
+      "ContactDetails": {
+        "type": "object",
+        "required": [
+          "archived",
+          "blocked",
+          "duplicates"
+        ],
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "duplicates": {
+            "type": "array",
+            "description": "At most 20 other contacts with the same email address.",
+            "items": {
+              "$ref": "#/components/schemas/ContactSummary"
+            }
+          }
+        }
+      },
+      "CompanySummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "companyId",
+          "name",
+          "users"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "users": {
+            "type": "integer"
+          }
+        }
+      },
+      "FoundCompanies": {
+        "type": "object",
+        "required": [
+          "companies",
+          "next"
+        ],
+        "properties": {
+          "companies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanySummary"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of the next part."
+          }
+        }
+      },
+      "NewCompany": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string",
+            "description": "Made up if it is empty."
+          },
+          "website": {
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
       "addressable_list": {
         "type": "object",
         "properties": {
           "type": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           },
           "id": {
             "type": "string"
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           }
         }
       },
@@ -5389,8 +5905,7 @@
             "type": [
               "string",
               "null"
-            ],
-            "format": "uri"
+            ]
           },
           "team_priority_level": {
             "$ref": "#/components/schemas/team_priority_level"
@@ -5472,8 +5987,7 @@
           "attachment_urls": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uri"
+              "type": "string"
             },
             "maxItems": 10
           },
@@ -5538,8 +6052,7 @@
           "attachment_urls": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uri"
+              "type": "string"
             },
             "maxItems": 10
           },
@@ -5600,8 +6113,7 @@
                 "type": [
                   "string",
                   "null"
-                ],
-                "format": "uri"
+                ]
               }
             }
           },
@@ -6520,8 +7032,7 @@
             ]
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           }
         }
       },
@@ -6795,8 +7306,7 @@
                 "type": [
                   "string",
                   "null"
-                ],
-                "format": "uri"
+                ]
               }
             }
           },
@@ -6875,8 +7385,7 @@
             }
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           },
           "total_count": {
             "type": "integer"
@@ -6960,8 +7469,7 @@
             }
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           },
           "total_count": {
             "type": "integer"
@@ -7015,8 +7523,7 @@
           "attachment_urls": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uri"
+              "type": "string"
             },
             "maxItems": 10
           },
@@ -7227,8 +7734,7 @@
             }
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           },
           "total_count": {
             "type": "integer"
@@ -8271,8 +8777,7 @@
           "attachment_urls": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uri"
+              "type": "string"
             },
             "maxItems": 10
           },
@@ -9585,8 +10090,7 @@
             "type": [
               "string",
               "null"
-            ],
-            "format": "uri"
+            ]
           },
           "per_page": {
             "type": "integer"
@@ -9919,8 +10423,7 @@
             "type": "string"
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "type": "string"
           }
         }
       },

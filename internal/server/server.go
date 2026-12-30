@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -67,6 +68,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
+	(&contacts.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	mux.Handle("/{$}", http.RedirectHandler(auth.AppPath+"/", http.StatusFound))
 	mux.Handle(auth.AppPath+"/", http.StripPrefix(auth.AppPath, webApp(c.App)))
 	// Everything else never falls back to the web app: a program that asks for a missing
