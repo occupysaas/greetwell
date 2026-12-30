@@ -74,7 +74,7 @@ function inView(state: State, f: { state: string; assignee: string; team: string
   const mine = state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => team.id)
   const fits = (wanted: string, id: string | undefined, own: boolean) => wanted === 'any' || (wanted === 'none' ? !id : ['me', 'mine'].includes(wanted) ? own : wanted === id)
   const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions, state.notices)).filter((c) =>
-    (!f.mentioned || state.mentions.some((m) => m.conversation === c.id && m.person === '1')) && c.state === f.state && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
+    (!f.mentioned || state.mentions.some((m) => m.conversation === c.id && m.person === '1')) && (f.state === 'any' || c.state === f.state) && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
   return shown.sort((a, b) => (f.sort !== 'newest' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
 }
 const showView = (state: State, v: State['views'][number]) => ({ ...v, open: inView(state, v).length })
@@ -319,6 +319,21 @@ export const handlers: Handlers = {
   listInbox: ({ state, query }) => {
     const get = (name: string, other: string) => query.get(name) ?? other
     return { conversations: inView(state, { state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest'), mentioned: get('mentioned', '') === 'true' }), next: null }
+  },
+  /** Finds beginnings of words in the messages. The server also looks at names, titles and files. */
+  findConversations: ({ state, query }) => {
+    const get = (name: string) => query.get(name) ?? 'any'
+    const words = (query.get('q') ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+    const has = (text: string, word: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).some((one) => one.startsWith(word))
+    const found = inView(state, { state: get('state'), assignee: get('assignee'), team: get('team'), sort: 'newest' }).flatMap((item) => {
+      const c = find(state.conversations, item.id)
+      const parts = [{ ...c.source, part_type: 'source' }, ...c.conversation_parts.conversation_parts].map((p) => ({ part: p.id!, note: p.part_type === 'note', text: (p.body ?? '').replace(/<[^>]+>/g, '') }))
+      const last = parts.findLast((p) => words.some((w) => has(p.text, w)))
+      if (!words.length || !last || !words.every((w) => parts.some((p) => has(p.text, w)))) return []
+      const pieces = last.text.split(/([\p{L}\p{N}]+)/u).filter(Boolean).map((text) => ({ text, marked: words.some((w) => has(text, w)) }))
+      return [{ ...item, found: { part: last.part, note: last.note, pieces } }]
+    })
+    return { conversations: found, next: null }
   },
   getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions, state.notices),
   listInboxViews: ({ state }) => {

@@ -6,7 +6,7 @@ export const keysOn = ref(localStorage.getItem(name) !== 'off')
 watch(keysOn, (on) => localStorage.setItem(name, on ? 'on' : 'off'))
 
 /** The letter on the key, also with a Hebrew or Cyrillic keyboard. */
-const letter = (event: KeyboardEvent) => (/^[a-z?]$/i.test(event.key) ? event.key : /^Key[A-Z]$/.test(event.code) ? event.code[3]! : '').toLowerCase()
+const letter = (event: KeyboardEvent) => (/^[a-z?/]$/i.test(event.key) ? event.key : /^Key[A-Z]$/.test(event.code) ? event.code[3]! : '').toLowerCase()
 
 /** Does something for single keys, while nobody types and exactly `dialogs` are open. */
 export function useKeys(dialogs: number, keys: Record<string, () => unknown>) {

@@ -3,6 +3,7 @@ import { mount } from '../pages/mountForTest'
 import MessageText from './MessageText'
 import { asked, stillNamed, suggested } from './mentions'
 import { placeholder } from '../replies/fields'
+import { askFor, isNarrowed, readSearch, writeSearch } from './search'
 import { readFilter, sameFilter, standard, writeFilter } from './filter'
 
 const shown = (html: string) => mount(MessageText, { html }).firstElementChild!.innerHTML
@@ -56,4 +57,24 @@ it('writes fields that the server can read', () => {
   expect(placeholder('user.name', ' "you" }} ')).toBe('{{user.name|fallback:"\'you\'"}}')
   expect(placeholder('user.name', '')).toBe('{{user.name}}')
   expect(placeholder('teammate.name', 'x')).toBe('{{teammate.name}}')
+})
+
+it('keeps a search in the address', () => {
+  expect(readSearch({})).toBeUndefined()
+  expect(readSearch({ q: '  ' })).toBeUndefined()
+  expect(readSearch({ q: ['a', 'b'] })).toBeUndefined()
+  const plain = { q: 'late refund', state: 'any', assignee: 'any', team: 'any', from: '', to: '' } as const
+  expect(readSearch({ q: ' late refund ' })).toEqual(plain)
+  expect(writeSearch(plain)).toEqual({ q: 'late refund' })
+  expect(isNarrowed(plain)).toBe(false)
+  const narrow = { ...plain, state: 'closed', assignee: 'me', team: '4', from: '2026-02-27', to: '2026-02-28' } as const
+  expect(readSearch(writeSearch(narrow))).toEqual(narrow)
+  expect(isNarrowed(narrow)).toBe(true)
+  expect(readSearch({ q: 'x', state: 'lost', assignee: '-1', team: 'x', from: '2026-02-30', to: 'now' })).toEqual({ ...plain, q: 'x' })
+})
+
+it('searches whole days', () => {
+  const day = { q: 'x', state: 'any', assignee: 'any', team: 'any', from: '2026-02-28', to: '2026-02-28' } as const
+  expect(askFor(day)).toEqual({ q: 'x', state: 'any', assignee: 'any', team: 'any', from: new Date(2026, 1, 28).getTime() / 1000, to: new Date(2026, 2, 1).getTime() / 1000 })
+  expect(askFor({ ...day, from: '', to: '' })).toEqual({ q: 'x', state: 'any', assignee: 'any', team: 'any' })
 })

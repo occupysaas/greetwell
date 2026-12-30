@@ -22,8 +22,13 @@ Yes. Measured with a million made-up messages in 200,000 conversations, on Postg
 The two steps: take up to 5,000 matches from the index. If that is all of them, sort them. If there are more, the words are
 common, and going through the conversations from the newest finds 50 at once.
 
-The computer was busy with other work, and all data fitted in memory. A small server will be slower. Someone who sees very
-few conversations wasn't measured with a common word. The build measures both.
+All data fitted in memory. A small server will be slower.
+
+Measured again after building it, through the server and with the rows of the inbox, by `scripts/measure-search.sh`: every
+search answered within 0.7 seconds, most within 0.3. Someone who sees only 40 of the 200,000 conversations waited at most
+0.25 seconds. The words took 289 MB and their index 93 MB, next to 595 MB of messages, which are stored twice, with and
+without tags. An update fills the lists on one connection. That takes about 5 minutes for a million
+messages, once (worked out from 70 seconds with four connections).
 
 ## Decided by the maintainer
 
@@ -70,8 +75,7 @@ At most 200 characters and 10 words. A search ends after 5 seconds with a messag
 
 A new migration, with the next free number when it merges.
 
-- `conversation_words`: for each conversation the list of its words, without their places. It took about as much space as the
-  messages themselves, and the index 74 MB for the million. The migration fills it for existing conversations.
+- `conversation_words`: for each conversation the list of its words, without their places. The migration fills it for existing conversations.
 - PostgreSQL's extension `unaccent`, which comes with it, like `pg_trgm` that we use already.
 - **PostgreSQL refuses a word list over 1 MB, and then the message couldn't be saved.** So a conversation's list stops
   growing before that. This takes tens of thousands of different words.
