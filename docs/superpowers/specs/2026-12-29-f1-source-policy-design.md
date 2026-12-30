@@ -1,6 +1,6 @@
 # F1: Source policy and project rules
 
-Status: draft for maintainer approval (2026-12-29). Issue: [#1](https://github.com/occupysaas/greetwell/issues/1).
+Status: approved by the maintainer (2026-12-29). Issue: [#1](https://github.com/occupysaas/greetwell/issues/1).
 
 ## Intent
 
@@ -14,7 +14,7 @@ work and how it gets merged. The rules are in place before any code is.
 
 ## Approaches
 
-1. **Adapt SereneHR's files (proposed).** They came from Gidora through Sophidora, and already
+1. **Adapt SereneHR's files (chosen).** They came from Gidora through Sophidora, and already
    fit specs, plans, `docs/agents.md` and a product full of personal data.
 2. **Adapt Gidora's files,** as the brief says. They describe Gidora's own code and an
    older design process, so more would have to be rewritten.
@@ -36,7 +36,8 @@ Adapted from SereneHR at `cc6d7acf6c6c6a0919c59d9e4bb592a6f617b55d`:
 Also new: `LICENSE` (Apache-2.0, unchanged text). The brief doesn't list it, but the
 repository is public and has no licence, so nobody may legally reuse or contribute to it yet.
 
-`docs/agents.md` already allows Grok beside Codex. The labels already exist.
+`docs/agents.md` already allows Grok beside Codex. The roadmap labels already exist.
+The request form needs one more, `feature-request`.
 
 ## Proposed changes to CLEAN_ROOM.md
 
