@@ -48,3 +48,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 42 | 2026-12-30 | V4 | Fields in saved replies are written as in version 2.19 of the description, and filled in on the server before anything is sent. A field without a value or fallback stops sending. | An import and P3 can use the same texts, and nobody gets "Hi ,". |
 | 43 | 2026-12-30 | V4 | Only colleagues who see a conversation can be mentioned in it. | A mention must not give anyone access. |
 | 44 | 2026-12-30 | V4 | Mentions have an operation of our own and a view in the inbox. Programs see only the text of the note. | The description has no mentions, and notifications come with N1. |
+| 45 | 2026-12-30 | N1 | An email goes out only if a notification is unread after 5 minutes, and no second one about the same thing until the person has looked. | The browser is faster, and ten short messages must not become ten emails. [Design](../superpowers/specs/2026-12-30-n1-notifications-design.md) |
+| 46 | 2026-12-30 | N1 | Pop-ups and emails say who and what, never what was written. | Emails pass through other companies' servers, and pop-ups show on shared screens. |
+| 47 | 2026-12-30 | N1 | Messages in conversations that nobody has notify only those who switched it on. | Otherwise each new customer alerts the whole team. |
+| 48 | 2026-12-30 | N1 | Pop-ups come from an open tab. There is no Web Push. | Web Push sends every message through the browser maker's servers. |

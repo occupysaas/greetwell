@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import PageHeader from '../ui/PageHeader.vue'
+import NoticeSettings from '../notifications/NoticeSettings.vue'
 import AwayStatus from './AwayStatus.vue'
 
 const { t } = useI18n()
@@ -30,4 +31,5 @@ async function signOut() {
   </dl>
   <p v-if="session.user?.administrator" class="mt-4 inline-block rounded bg-selected px-3 py-1 font-bold text-selected-ink">{{ t('account.administrator') }}</p>
   <AwayStatus />
+  <NoticeSettings v-if="session.user?.access.conversations !== 'none'" />
 </template>

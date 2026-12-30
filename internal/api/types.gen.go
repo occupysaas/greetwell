@@ -135,6 +135,7 @@ const (
 	LiveChangeKindCompany      LiveChangeKind = "company"
 	LiveChangeKindContact      LiveChangeKind = "contact"
 	LiveChangeKindConversation LiveChangeKind = "conversation"
+	LiveChangeKindNotification LiveChangeKind = "notification"
 	LiveChangeKindPresence     LiveChangeKind = "presence"
 	LiveChangeKindResync       LiveChangeKind = "resync"
 )
@@ -148,9 +149,56 @@ func (e LiveChangeKind) Valid() bool {
 		return true
 	case LiveChangeKindConversation:
 		return true
+	case LiveChangeKindNotification:
+		return true
 	case LiveChangeKindPresence:
 		return true
 	case LiveChangeKindResync:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationChoice.
+const (
+	NotificationChoiceAll  NotificationChoice = "all"
+	NotificationChoiceList NotificationChoice = "list"
+	NotificationChoiceOff  NotificationChoice = "off"
+)
+
+// Valid indicates whether the value is a known member of the NotificationChoice enum.
+func (e NotificationChoice) Valid() bool {
+	switch e {
+	case NotificationChoiceAll:
+		return true
+	case NotificationChoiceList:
+		return true
+	case NotificationChoiceOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationKind.
+const (
+	NotificationKindAssignment NotificationKind = "assignment"
+	NotificationKindMention    NotificationKind = "mention"
+	NotificationKindMessage    NotificationKind = "message"
+	NotificationKindUnassigned NotificationKind = "unassigned"
+)
+
+// Valid indicates whether the value is a known member of the NotificationKind enum.
+func (e NotificationKind) Valid() bool {
+	switch e {
+	case NotificationKindAssignment:
+		return true
+	case NotificationKindMention:
+		return true
+	case NotificationKindMessage:
+		return true
+	case NotificationKindUnassigned:
 		return true
 	default:
 		return false
@@ -615,13 +663,13 @@ func (e ArticleTranslatedContentType) Valid() bool {
 
 // Defines values for AssignConversationRequestMessageType.
 const (
-	Assignment AssignConversationRequestMessageType = "assignment"
+	AssignConversationRequestMessageTypeAssignment AssignConversationRequestMessageType = "assignment"
 )
 
 // Valid indicates whether the value is a known member of the AssignConversationRequestMessageType enum.
 func (e AssignConversationRequestMessageType) Valid() bool {
 	switch e {
-	case Assignment:
+	case AssignConversationRequestMessageTypeAssignment:
 		return true
 	default:
 		return false
@@ -2485,6 +2533,24 @@ func (e FindContactsParamsView) Valid() bool {
 	}
 }
 
+// Defines values for ListNotificationsParamsUnread.
+const (
+	False ListNotificationsParamsUnread = "false"
+	True  ListNotificationsParamsUnread = "true"
+)
+
+// Valid indicates whether the value is a known member of the ListNotificationsParamsUnread enum.
+func (e ListNotificationsParamsUnread) Valid() bool {
+	switch e {
+	case False:
+		return true
+	case True:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListSavedRepliesParamsKind.
 const (
 	Private ListSavedRepliesParamsKind = "private"
@@ -2673,6 +2739,9 @@ type InboxItem struct {
 		Name string `json:"name"`
 		Part string `json:"part"`
 	} `json:"mentions"`
+
+	// Notified There are unread notifications about it for the person who asks.
+	Notified     bool       `json:"notified"`
 	Read         bool       `json:"read"`
 	SnoozedUntil *int       `json:"snoozedUntil"`
 	State        InboxState `json:"state"`
@@ -2763,7 +2832,7 @@ type InboxViews struct {
 
 // LiveChange defines model for LiveChange.
 type LiveChange struct {
-	// Id With `presence`: the kind and the id, such as contact:123.
+	// Id With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number.
 	Id   *string        `json:"id,omitempty"`
 	Kind LiveChangeKind `json:"kind"`
 }
@@ -2821,6 +2890,80 @@ type NewToken struct {
 
 	// Token The secret.
 	Token string `json:"token"`
+}
+
+// Notification defines model for Notification.
+type Notification struct {
+	// Alert Whether the browser may show it by itself.
+	Alert bool `json:"alert"`
+
+	// At When it happened last, in seconds since 1970.
+	At int `json:"at"`
+
+	// By The colleague who did it, if it was one.
+	By *string `json:"by"`
+
+	// Conversation Its id.
+	Conversation string `json:"conversation"`
+
+	// Count How often it happened since one looked.
+	Count int `json:"count"`
+
+	// Customer Who the conversation is with, or who wrote.
+	Customer *string `json:"customer"`
+	Id       string  `json:"id"`
+
+	// Kind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has.
+	Kind NotificationKind `json:"kind"`
+	Read bool             `json:"read"`
+}
+
+// NotificationChoice `all`: the list, the browser and email. `list`: only the list.
+type NotificationChoice string
+
+// NotificationKind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has.
+type NotificationKind string
+
+// NotificationSettings defines model for NotificationSettings.
+type NotificationSettings struct {
+	// CanEmail Whether this server sends emails.
+	CanEmail bool `json:"canEmail"`
+	Choices  struct {
+		// Assignment `all`: the list, the browser and email. `list`: only the list.
+		Assignment NotificationChoice `json:"assignment"`
+
+		// Mention `all`: the list, the browser and email. `list`: only the list.
+		Mention NotificationChoice `json:"mention"`
+
+		// Message `all`: the list, the browser and email. `list`: only the list.
+		Message NotificationChoice `json:"message"`
+
+		// Unassigned `all`: the list, the browser and email. `list`: only the list.
+		Unassigned NotificationChoice `json:"unassigned"`
+	} `json:"choices"`
+	Emails bool `json:"emails"`
+
+	// Language Of the emails. English without one.
+	Language *string `json:"language"`
+}
+
+// NotificationSettingsChange What isn't sent stays.
+type NotificationSettingsChange struct {
+	Choices *struct {
+		// Assignment `all`: the list, the browser and email. `list`: only the list.
+		Assignment *NotificationChoice `json:"assignment,omitempty"`
+
+		// Mention `all`: the list, the browser and email. `list`: only the list.
+		Mention *NotificationChoice `json:"mention,omitempty"`
+
+		// Message `all`: the list, the browser and email. `list`: only the list.
+		Message *NotificationChoice `json:"message,omitempty"`
+
+		// Unassigned `all`: the list, the browser and email. `list`: only the list.
+		Unassigned *NotificationChoice `json:"unassigned,omitempty"`
+	} `json:"choices,omitempty"`
+	Emails   *bool   `json:"emails,omitempty"`
+	Language *string `json:"language,omitempty"`
 }
 
 // Permission defines model for Permission.
@@ -5445,6 +5588,25 @@ type ListInboxParams struct {
 	Cursor    *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	Unread *ListNotificationsParamsUnread `form:"unread,omitempty" json:"unread,omitempty"`
+	Cursor *string                        `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListNotificationsParamsUnread defines parameters for ListNotifications.
+type ListNotificationsParamsUnread string
+
+// ReadNotificationsJSONBody defines body for ReadNotifications for application/json ContentType.
+type ReadNotificationsJSONBody struct {
+	UpTo string `json:"upTo"`
+}
+
+// MarkNotificationJSONBody defines body for MarkNotification for application/json ContentType.
+type MarkNotificationJSONBody struct {
+	Read bool `json:"read"`
+}
+
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {
 	// State As sent to the provider.
@@ -5721,6 +5883,15 @@ type ChangeInboxViewJSONRequestBody = InboxViewChange
 
 // AddInboxNoteJSONRequestBody defines body for AddInboxNote for application/json ContentType.
 type AddInboxNoteJSONRequestBody = NewNote
+
+// ChangeNotificationSettingsJSONRequestBody defines body for ChangeNotificationSettings for application/json ContentType.
+type ChangeNotificationSettingsJSONRequestBody = NotificationSettingsChange
+
+// ReadNotificationsJSONRequestBody defines body for ReadNotifications for application/json ContentType.
+type ReadNotificationsJSONRequestBody ReadNotificationsJSONBody
+
+// MarkNotificationJSONRequestBody defines body for MarkNotification for application/json ContentType.
+type MarkNotificationJSONRequestBody MarkNotificationJSONBody
 
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson

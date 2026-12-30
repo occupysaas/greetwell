@@ -2618,10 +2618,10 @@
         }
       }
     },
-    "/api/greetwell/1/inbox/{id}/mentions-seen": {
+    "/api/greetwell/1/inbox/{id}/seen": {
       "put": {
-        "operationId": "seeMentions",
-        "summary": "Clear one's own mentions in a conversation",
+        "operationId": "seeConversation",
+        "summary": "Clear one's own mentions and notifications about a conversation",
         "parameters": [
           {
             "name": "id",
@@ -2658,6 +2658,374 @@
           },
           "404": {
             "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "summary": "One's own notifications, newest first, 50 at a time",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Where the part starts, from `next`."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "notifications",
+                    "next"
+                  ],
+                  "properties": {
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The address of the next part."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/notifications/count": {
+      "get": {
+        "operationId": "countNotifications",
+        "summary": "How many notifications are unread, up to 100",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "unread"
+                  ],
+                  "properties": {
+                    "unread": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/notifications/{id}": {
+      "put": {
+        "operationId": "markNotification",
+        "summary": "Mark a notification as read or unread",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "read"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "read": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such notification for this person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/notifications/read": {
+      "post": {
+        "operationId": "readNotifications",
+        "summary": "Mark a notification and all older ones as read",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "upTo"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "upTo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/notification-settings": {
+      "get": {
+        "operationId": "getNotificationSettings",
+        "summary": "What one is notified about, and how",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "changeNotificationSettings",
+        "summary": "Change what one is notified about",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettingsChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7796,12 +8164,13 @@
               "contact",
               "company",
               "conversation",
-              "presence"
+              "presence",
+              "notification"
             ]
           },
           "id": {
             "type": "string",
-            "description": "With `presence`: the kind and the id, such as contact:123."
+            "description": "With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number."
           }
         }
       },
@@ -8159,6 +8528,7 @@
           "contacts",
           "last",
           "mentioned",
+          "notified",
           "mentions"
         ],
         "properties": {
@@ -8251,6 +8621,10 @@
           "mentioned": {
             "type": "boolean",
             "description": "A note mentions who asks, and they haven't looked at it yet."
+          },
+          "notified": {
+            "type": "boolean",
+            "description": "There are unread notifications about it for the person who asks."
           },
           "mentions": {
             "type": "array",
@@ -8572,6 +8946,158 @@
             "type": "string"
           },
           "email": {
+            "type": "string"
+          }
+        }
+      },
+      "NotificationKind": {
+        "type": "string",
+        "enum": [
+          "assignment",
+          "mention",
+          "message",
+          "unassigned"
+        ],
+        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has."
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "conversation",
+          "customer",
+          "by",
+          "count",
+          "at",
+          "read",
+          "alert"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NotificationKind"
+          },
+          "conversation": {
+            "type": "string",
+            "description": "Its id."
+          },
+          "customer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who the conversation is with, or who wrote."
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The colleague who did it, if it was one."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How often it happened since one looked."
+          },
+          "at": {
+            "type": "integer",
+            "description": "When it happened last, in seconds since 1970."
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "alert": {
+            "type": "boolean",
+            "description": "Whether the browser may show it by itself."
+          }
+        }
+      },
+      "NotificationChoice": {
+        "type": "string",
+        "enum": [
+          "all",
+          "list",
+          "off"
+        ],
+        "description": "`all`: the list, the browser and email. `list`: only the list."
+      },
+      "NotificationSettings": {
+        "type": "object",
+        "required": [
+          "choices",
+          "emails",
+          "language",
+          "canEmail"
+        ],
+        "properties": {
+          "choices": {
+            "type": "object",
+            "required": [
+              "assignment",
+              "mention",
+              "message",
+              "unassigned"
+            ],
+            "properties": {
+              "assignment": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "mention": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "message": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "unassigned": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              }
+            }
+          },
+          "emails": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of the emails. English without one."
+          },
+          "canEmail": {
+            "type": "boolean",
+            "description": "Whether this server sends emails."
+          }
+        }
+      },
+      "NotificationSettingsChange": {
+        "type": "object",
+        "description": "What isn't sent stays.",
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "type": "object",
+            "properties": {
+              "assignment": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "mention": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "message": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "unassigned": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              }
+            }
+          },
+          "emails": {
+            "type": "boolean"
+          },
+          "language": {
             "type": "string"
           }
         }

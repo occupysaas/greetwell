@@ -60,7 +60,7 @@ async function load() {
   emit('name', item.value.title || people.value)
   if (first) void showEnd(true)
   if (!full.data.read && mayWrite.value) void api.PUT('/conversations/{conversation_id}', { params: { path: { conversation_id: Number(props.id) } }, body: { read: true } }).catch(() => {})
-  if (row.data.mentioned) void api.PUT('/api/greetwell/1/inbox/{id}/mentions-seen', { params: { path: { id: props.id } } }).catch(() => {})
+  if (row.data.mentioned || row.data.notified) void api.PUT('/api/greetwell/1/inbox/{id}/seen', { params: { path: { id: props.id } } }).catch(() => {})
 }
 void load()
 useLive((change) => change.kind === 'conversation' && change.id === props.id, load)

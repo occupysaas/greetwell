@@ -129,8 +129,10 @@ type row struct {
 	Contacts     []inboxPerson `json:"contacts"`
 	Last         *lastMessage  `json:"last"`
 	// Mentioned says that a note mentions who asks, and they haven't looked yet.
-	Mentioned bool      `json:"mentioned"`
-	Mentions  []mention `json:"mentions"`
+	Mentioned bool `json:"mentioned"`
+	// Notified says that who asks has unread notifications about it.
+	Notified bool      `json:"notified"`
+	Mentions []mention `json:"mentions"`
 
 	number int64
 	key    string
@@ -150,6 +152,7 @@ func (s *Service) rows(ctx context.Context, u auth.User, condition, key, directi
 				FROM conversation_parts p WHERE p.conversation_id = c.id AND NOT p.redacted
 					AND (p.body IS NOT NULL OR p.kind IN ('source', 'comment', 'note', 'quick_reply')) ORDER BY p.created_at DESC, p.id DESC LIMIT 1),
 			EXISTS (SELECT FROM mentions m WHERE m.conversation_id = c.id AND m.person = %[5]d AND m.seen_at IS NULL),
+			EXISTS (SELECT FROM notifications n WHERE n.conversation_id = c.id AND n.person = %[5]d AND n.read_at IS NULL),
 			coalesce((SELECT jsonb_agg(jsonb_build_object('part', m.part_id::text, 'name', m.name) ORDER BY m.part_id, m.name) FROM mentions m WHERE m.conversation_id = c.id), '[]')
 		FROM picked c LEFT JOIN users u ON u.number = c.assignee LEFT JOIN teams t ON t.id = c.team
 		ORDER BY c.key %[3]s, c.id %[3]s`, condition, key, direction, most, u.Number), args...)
@@ -160,7 +163,7 @@ func (s *Service) rows(ctx context.Context, u auth.User, condition, key, directi
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
-		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Mentions)
+		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions)
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
 	})

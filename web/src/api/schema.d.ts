@@ -530,7 +530,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/greetwell/1/inbox/{id}/mentions-seen": {
+    "/api/greetwell/1/inbox/{id}/seen": {
         parameters: {
             query?: never;
             header?: never;
@@ -538,8 +538,94 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Clear one's own mentions in a conversation */
-        put: operations["seeMentions"];
+        /** Clear one's own mentions and notifications about a conversation */
+        put: operations["seeConversation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One's own notifications, newest first, 50 at a time */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/notifications/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many notifications are unread, up to 100 */
+        get: operations["countNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a notification as read or unread */
+        put: operations["markNotification"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a notification and all older ones as read */
+        post: operations["readNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What one is notified about, and how */
+        get: operations["getNotificationSettings"];
+        /** Change what one is notified about */
+        put: operations["changeNotificationSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1746,8 +1832,8 @@ export interface components {
         };
         LiveChange: {
             /** @enum {string} */
-            kind: "resync" | "contact" | "company" | "conversation" | "presence";
-            /** @description With `presence`: the kind and the id, such as contact:123. */
+            kind: "resync" | "contact" | "company" | "conversation" | "presence" | "notification";
+            /** @description With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number. */
             id?: string;
         };
         Presence: {
@@ -1865,6 +1951,8 @@ export interface components {
             last: components["schemas"]["InboxMessage"] | null;
             /** @description A note mentions who asks, and they haven't looked at it yet. */
             mentioned: boolean;
+            /** @description There are unread notifications about it for the person who asks. */
+            notified: boolean;
             /** @description The names in notes, by the id of the part. */
             mentions: {
                 part: string;
@@ -1958,6 +2046,57 @@ export interface components {
             id: string;
             name: string;
             email: string;
+        };
+        /**
+         * @description `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has.
+         * @enum {string}
+         */
+        NotificationKind: "assignment" | "mention" | "message" | "unassigned";
+        Notification: {
+            id: string;
+            kind: components["schemas"]["NotificationKind"];
+            /** @description Its id. */
+            conversation: string;
+            /** @description Who the conversation is with, or who wrote. */
+            customer: string | null;
+            /** @description The colleague who did it, if it was one. */
+            by: string | null;
+            /** @description How often it happened since one looked. */
+            count: number;
+            /** @description When it happened last, in seconds since 1970. */
+            at: number;
+            read: boolean;
+            /** @description Whether the browser may show it by itself. */
+            alert: boolean;
+        };
+        /**
+         * @description `all`: the list, the browser and email. `list`: only the list.
+         * @enum {string}
+         */
+        NotificationChoice: "all" | "list" | "off";
+        NotificationSettings: {
+            choices: {
+                assignment: components["schemas"]["NotificationChoice"];
+                mention: components["schemas"]["NotificationChoice"];
+                message: components["schemas"]["NotificationChoice"];
+                unassigned: components["schemas"]["NotificationChoice"];
+            };
+            emails: boolean;
+            /** @description Of the emails. English without one. */
+            language: string | null;
+            /** @description Whether this server sends emails. */
+            canEmail: boolean;
+        };
+        /** @description What isn't sent stays. */
+        NotificationSettingsChange: {
+            choices?: {
+                assignment?: components["schemas"]["NotificationChoice"];
+                mention?: components["schemas"]["NotificationChoice"];
+                message?: components["schemas"]["NotificationChoice"];
+                unassigned?: components["schemas"]["NotificationChoice"];
+            };
+            emails?: boolean;
+            language?: string;
         };
         addressable_list: {
             type?: string;
@@ -5669,7 +5808,7 @@ export interface operations {
             };
         };
     };
-    seeMentions: {
+    seeConversation: {
         parameters: {
             query?: never;
             header?: never;
@@ -5707,6 +5846,302 @@ export interface operations {
             };
             /** @description There is no such conversation, or this person may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                unread?: "true" | "false";
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notifications: components["schemas"]["Notification"][];
+                        /** @description The address of the next part. */
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description A part of the query needs another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    countNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unread: number;
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    markNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    read: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such notification for this person. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    upTo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

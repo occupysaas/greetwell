@@ -13,6 +13,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/notifications"
 )
 
 type colleague struct {
@@ -128,13 +129,18 @@ func (s *Service) note(w http.ResponseWriter, r *http.Request, u auth.User) erro
 		if written, err = t.add(ctx, tx, p); err != nil {
 			return err
 		}
+		var people []int64
 		for _, person := range body.Mentions {
 			number, _ := httpapi.ParseID(person)
 			if _, err := tx.Exec(ctx, "INSERT INTO mentions (part_id, conversation_id, person, name) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", written, id, number, names[person]); err != nil {
 				return err
 			}
+			people = append(people, number)
 		}
-		return t.store(ctx, tx)
+		if err := t.store(ctx, tx); err != nil {
+			return err
+		}
+		return notifications.Tell(ctx, tx, notifications.News{Conversation: id, Part: written, Kind: notifications.Mention, To: people})
 	})
 	if err != nil {
 		return err
@@ -143,13 +149,19 @@ func (s *Service) note(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	return nil
 }
 
-// sawMentions clears one's own mentions in a conversation.
-func (s *Service) sawMentions(w http.ResponseWriter, r *http.Request, u auth.User) error {
+// saw clears one's own mentions and notifications about a conversation.
+func (s *Service) saw(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	if err := s.CanSee(r.Context(), u, r.PathValue("id")); err != nil {
 		return err
 	}
 	id, _ := httpapi.ParseID(r.PathValue("id"))
-	if _, err := s.DB.Exec(r.Context(), "UPDATE mentions SET seen_at = now() WHERE conversation_id = $1 AND person = $2 AND seen_at IS NULL", id, u.Number); err != nil {
+	ctx := r.Context()
+	if err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "UPDATE mentions SET seen_at = now() WHERE conversation_id = $1 AND person = $2 AND seen_at IS NULL", id, u.Number); err != nil {
+			return err
+		}
+		return notifications.Looked(ctx, tx, u.Number, id)
+	}); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

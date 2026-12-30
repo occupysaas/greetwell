@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
+	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/replies"
 	"github.com/occupysaas/greetwell/internal/teams"
 )
@@ -32,6 +33,8 @@ type Config struct {
 	// links use the address of each request.
 	URL  string
 	OIDC auth.OIDCConfig
+	// Email says whether the server sends emails.
+	Email bool
 	// Proxies are the networks of proxies whose X-Forwarded-For is true.
 	Proxies []netip.Prefix
 }
@@ -82,6 +85,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
 	talks.Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&notifications.Service{DB: c.DB, Auth: accounts, Email: c.Email}).Routes(mux)
 	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
 		"contact":      people.CanSee,
 		"conversation": talks.CanSee,

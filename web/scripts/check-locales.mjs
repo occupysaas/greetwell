@@ -6,7 +6,8 @@ import { join } from 'node:path'
 const root = join(import.meta.dirname, '..')
 const read = (code) => JSON.parse(readFileSync(join(root, `src/locales/${code}.json`), 'utf8'))
 const english = read('en')
-const places = (text) => [...text.matchAll(/\{\w+\}/g)].map(([p]) => p).sort().join()
+// Languages have different numbers of plural forms, so a place counts once.
+const places = (text) => [...new Set([...text.matchAll(/\{\w+\}/g)].map(([p]) => p))].sort().join()
 const problems = []
 for (const { code } of read('languages')) {
   const messages = read(code)

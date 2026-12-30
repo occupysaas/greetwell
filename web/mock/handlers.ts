@@ -73,7 +73,7 @@ const showRole = (state: State, r: State['roles'][number]) => ({ ...r, people: s
 function inView(state: State, f: { state: string; assignee: string; team: string; sort: string; mentioned?: boolean }) {
   const mine = state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => team.id)
   const fits = (wanted: string, id: string | undefined, own: boolean) => wanted === 'any' || (wanted === 'none' ? !id : ['me', 'mine'].includes(wanted) ? own : wanted === id)
-  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions)).filter((c) =>
+  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions, state.notices)).filter((c) =>
     (!f.mentioned || state.mentions.some((m) => m.conversation === c.id && m.person === '1')) && c.state === f.state && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
   return shown.sort((a, b) => (f.sort === 'waiting' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
 }
@@ -306,7 +306,7 @@ export const handlers: Handlers = {
     const get = (name: string, other: string) => query.get(name) ?? other
     return { conversations: inView(state, { state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest'), mentioned: get('mentioned', '') === 'true' }), next: null }
   },
-  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions),
+  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions, state.notices),
   listInboxViews: ({ state }) => {
     const open = (assignee: string, team: string) => inView(state, { state: 'open', assignee, team, sort: 'newest' }).length
     const unseen = (wanted: string) => state.conversations.filter((c) => c.state === wanted && state.mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen)).length
@@ -338,7 +338,25 @@ export const handlers: Handlers = {
     for (const person of new Set(body.mentions)) state.mentions.push({ conversation: conversation.id, part: id!, person, name: find(admins, person).name, seen: false })
     return { id: id! }
   },
-  seeMentions: ({ state, params }) => {
+  listNotifications: ({ state, query }) => ({ notifications: state.notices.filter((n) => query.get('unread') !== 'true' || !n.read), next: null }),
+  countNotifications: ({ state }) => ({ unread: state.notices.filter((n) => !n.read).length }),
+  markNotification: ({ state, params, body }) => {
+    find(state.notices, params.id).read = body.read
+    return undefined
+  },
+  readNotifications: ({ state, body }) => {
+    const { at } = find(state.notices, body.upTo)
+    for (const n of state.notices) if (n.at <= at) n.read = true
+    return undefined
+  },
+  getNotificationSettings: ({ state }) => state.noticeSettings,
+  changeNotificationSettings: ({ state, body }) => {
+    const { choices, ...rest } = body
+    Object.assign(state.noticeSettings, rest)
+    return Object.assign(state.noticeSettings, { choices: { ...state.noticeSettings.choices, ...choices } })
+  },
+  seeConversation: ({ state, params }) => {
+    for (const n of state.notices) if (n.conversation === params.id) n.read = true
     for (const m of state.mentions) if (m.conversation === find(state.conversations, params.id).id && m.person === '1') m.seen = true
     return undefined
   },

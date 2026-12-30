@@ -25,6 +25,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/conversations"
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/mail"
+	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/server"
 	"github.com/occupysaas/greetwell/internal/store"
 	"github.com/occupysaas/greetwell/web"
@@ -192,8 +193,8 @@ func run(ctx context.Context, ready func(address string)) error {
 	if unencrypted(site) {
 		slog.Warn("GREETWELL_URL has no HTTPS, so others on the way can read passwords")
 	}
-	// Nothing sends email yet. Wrong settings should still show at the start.
-	if _, err = sender(site); err != nil {
+	post, err := sender(site)
+	if err != nil {
 		return err
 	}
 	oidc, err := provider()
@@ -225,8 +226,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	go func() { hub.Run(ctx); close(listening) }()
 	waking := make(chan struct{})
 	go func() { conversations.Wake(ctx, db); close(waking) }()
-	defer func() { stop(); <-listening; <-waking }()
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Live: hub, URL: site, OIDC: oidc, Proxies: networks})
+	telling := make(chan struct{})
+	go func() { notifications.Emails{DB: db, Mail: post, Site: site}.Run(ctx); close(telling) }()
+	defer func() { stop(); <-listening; <-waking; <-telling }()
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}
