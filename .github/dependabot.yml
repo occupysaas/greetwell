@@ -17,6 +17,13 @@ updates:
     groups:
       npm: {update-types: [minor, patch]}
 
+  - package-ecosystem: npm
+    directory: /api
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    groups:
+      api: {update-types: [minor, patch]}
+
   # Pinned to commits, which never change by themselves.
   - package-ecosystem: github-actions
     directory: /

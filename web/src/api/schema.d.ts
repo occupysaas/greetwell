@@ -1350,7 +1350,6 @@ export interface components {
             created_at?: number;
             reply_options?: {
                 text: string;
-                /** Format: uuid */
                 uuid: string;
             }[];
             attachment_urls?: string[];
@@ -1690,7 +1689,9 @@ export interface components {
             ios_os_version?: string | null;
             ios_sdk_version?: string | null;
             ios_last_seen_at?: number | null;
-            custom_attributes?: Record<string, never>;
+            custom_attributes?: {
+                [key: string]: unknown;
+            };
             avatar?: {
                 type?: string;
                 /** Format: uri */
@@ -1761,7 +1762,6 @@ export interface components {
             attachment_urls?: string[];
             reply_options?: {
                 text: string;
-                /** Format: uuid */
                 uuid: string;
             }[];
         };
@@ -1950,16 +1950,16 @@ export interface components {
             type?: string;
             id?: string;
             name?: string | null;
-            /** Format: email */
             email?: string | null;
             from_ai_agent?: boolean;
             is_ai_answer?: boolean;
         };
         conversation_part_metadata: {
             quick_reply_options?: ({
-                translations?: Record<string, never> | null;
+                translations?: {
+                    [key: string]: unknown;
+                } | null;
             } & components["schemas"]["quick_reply_option"])[];
-            /** Format: uuid */
             quick_reply_uuid?: string;
         };
         conversation_participants_response: {
@@ -2061,13 +2061,14 @@ export interface components {
             last_seen_at?: number | null;
             owner_id?: number | null;
             unsubscribed_from_emails?: boolean | null;
-            custom_attributes?: Record<string, never> | null;
-        } | unknown | unknown | unknown;
+            custom_attributes?: {
+                [key: string]: unknown;
+            } | null;
+        } & (unknown | unknown | unknown);
         create_conversation_request: {
             from: {
                 /** @enum {string} */
                 type: "lead" | "user";
-                /** Format: uuid */
                 id: string;
             };
             body: string;
@@ -2081,7 +2082,7 @@ export interface components {
             model: "contact" | "company";
             description?: string;
             messenger_writable?: boolean;
-        } & ({
+        } | {
             /** @enum {unknown} */
             data_type?: "options";
             options: {
@@ -2090,7 +2091,7 @@ export interface components {
         } | {
             /** @enum {unknown} */
             data_type?: "string" | "integer" | "float" | "boolean" | "datetime" | "date";
-        });
+        };
         create_message_request: (({
             /** @enum {string} */
             message_type?: "in_app" | "email";
@@ -2108,7 +2109,7 @@ export interface components {
             created_at?: number;
             /** @default false */
             create_conversation_without_contact_reply: boolean;
-        } | unknown | unknown) | null) | unknown | unknown;
+        } & (unknown | unknown)) | null) & (unknown | unknown);
         create_or_update_company_request: {
             name?: string;
             company_id?: string;
@@ -2212,13 +2213,19 @@ export interface components {
             type?: string;
             instances?: components["schemas"]["custom_object_instance"][];
         };
-        customer_request: (Record<string, never> | null) & ({
+        customer_request: (({
             intercom_user_id: string;
         } | {
             user_id: string;
         } | {
             email: string;
-        });
+        }) | null) | {
+            intercom_user_id: string;
+        } | {
+            user_id: string;
+        } | {
+            email: string;
+        };
         data_attribute: {
             /** @enum {string} */
             type?: "data_attribute";
@@ -2279,7 +2286,6 @@ export interface components {
         };
         error: {
             type: string;
-            /** Format: uuid */
             request_id?: string | null;
             errors: {
                 code: string;
@@ -2444,7 +2450,6 @@ export interface components {
         };
         quick_reply_option: {
             text: string;
-            /** Format: uuid */
             uuid: string;
         };
         recipient: {
@@ -2487,7 +2492,9 @@ export interface components {
             /** @enum {string} */
             type?: "segment.list";
             segments?: components["schemas"]["segment"][];
-            pages?: Record<string, never>;
+            pages?: {
+                [key: string]: unknown;
+            };
         };
         single_filter_search_request: {
             field?: string;
@@ -2653,7 +2660,6 @@ export interface components {
             type?: "admin" | "bot" | "team" | "user";
             id?: string;
             name?: string | null;
-            /** Format: email */
             email?: string;
         };
         ticket_parts: {
@@ -2728,7 +2734,9 @@ export interface components {
             name?: string;
             description?: string;
             data_type?: string;
-            input_options?: Record<string, never>;
+            input_options?: {
+                [key: string]: unknown;
+            };
             order?: number;
             /** @default false */
             required_to_create: boolean;
@@ -2799,7 +2807,9 @@ export interface components {
             last_seen_at?: number | null;
             owner_id?: number | null;
             unsubscribed_from_emails?: boolean | null;
-            custom_attributes?: Record<string, never> | null;
+            custom_attributes?: {
+                [key: string]: unknown;
+            } | null;
         };
         update_conversation_request: {
             read?: boolean;
@@ -2811,13 +2821,15 @@ export interface components {
             archived?: boolean;
             description?: string;
             messenger_writable?: boolean;
-        } & ({
+        } | {
             options: {
                 value?: string;
             }[];
-        } | unknown);
+        } | unknown;
         update_ticket_request: {
-            ticket_attributes?: Record<string, never>;
+            ticket_attributes?: {
+                [key: string]: unknown;
+            };
             ticket_state_id?: string;
             company_id?: string;
             open?: boolean;
@@ -6606,7 +6618,7 @@ export interface operations {
             content: {
                 "application/json": {
                     skip_notifications?: boolean;
-                } & (components["schemas"]["contact_reply_ticket_request"] | components["schemas"]["admin_reply_ticket_request"]);
+                } | components["schemas"]["contact_reply_ticket_request"] | components["schemas"]["admin_reply_ticket_request"];
             };
         };
         responses: {

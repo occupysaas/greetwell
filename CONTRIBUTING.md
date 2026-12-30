@@ -29,7 +29,8 @@ easiest to get wrong:
 - **Take the API description from Intercom's MIT-licensed repository,** record the
   commit and keep the notice. Its documentation site may be read, but nothing
   from it may be copied.
-- **Run only the client libraries that the policy names.** Intercom's Python
+- **Read and run only the client libraries that the policy names,** and copy
+  nothing from them. Intercom's Python
   library has no licence, so don't use it.
 - **Don't read the code of Chatwoot or Zammad.** Chatwoot may be used as a program.
 - **Don't test against Intercom.** Nobody observes an Intercom account for

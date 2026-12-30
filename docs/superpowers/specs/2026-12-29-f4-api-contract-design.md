@@ -1,6 +1,6 @@
 # F4: API contract and mock server
 
-Status: draft for maintainer approval (2026-12-29). Issue: [#4](https://github.com/occupysaas/greetwell/issues/4).
+Status: approved by the maintainer (2026-12-29). Issue: [#4](https://github.com/occupysaas/greetwell/issues/4).
 
 ## Goal
 
@@ -40,7 +40,7 @@ asked for 2.19 can see it. The known gaps list the differences.
 - **Extract what we need and merge our own operations (proposed).** As in Gidora and SereneHR. The
   tools are copied from SereneHR.
 
-A trial with the 88 operations below gave Go types that compile and TypeScript types. One Go name had
+A trial with the 88 operations below gave Go types that compile and TypeScript types. Two Go names had
 to be set by hand. It also has to turn the older way of writing "or null" (OpenAPI 3.0) into the
 newer one (3.1), which SereneHR's source didn't need.
 
@@ -99,7 +99,7 @@ schema, and refuses requests that the contract doesn't allow. It doesn't know wh
 
 Intercom-OpenAPI at `5b910908fe227659f32c6c986b3944c04043e3a8`, `descriptions/2.14` and `2.19`. The
 clients' versions, headers and types were read in their source on 2026-12-29. Nothing from them was
-copied. [CLEAN_ROOM.md](../../../CLEAN_ROOM.md) says to run them, and doesn't mention reading.
+copied. [CLEAN_ROOM.md](../../../CLEAN_ROOM.md) now allows reading them.
 
 ## Checks
 

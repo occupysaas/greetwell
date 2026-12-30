@@ -33,11 +33,23 @@ function strip(node, names = false) {
   const out = {}
   for (const [key, value] of Object.entries(node)) {
     if (!names && (prose.has(key) || key.startsWith('x-'))) continue
-    out[key] = strip(value, !names && nameMaps.has(key))
+    // The choices overlap in places, and then a valid request matches more than one.
+    out[!names && key === 'oneOf' ? 'anyOf' : key] = strip(value, !names && nameMaps.has(key))
   }
   if (names) return out
+  // Contact ids are called UUIDs but have 24 characters. In Go, a customer's mistyped address
+  // would make the whole answer fail.
+  if (['uuid', 'email'].includes(out.format)) delete out.format
   // Times are numbers here, and these formats are only defined for text.
   if (out.type === 'integer' && !['int32', 'int64'].includes(out.format)) delete out.format
+  // An object that says nothing more can have anything in it.
+  if (out.type === 'object' && !['properties', 'additionalProperties', 'allOf', 'anyOf'].some((key) => key in out)) out.additionalProperties = true
+  // Choices such as "email or role is required" have no fields of their own. Beside the
+  // fields, they would make the TypeScript type `unknown`.
+  if (out.properties && out.anyOf?.every((choice) => Object.keys(choice).join() === 'required')) {
+    out.allOf = [...(out.allOf ?? []), { anyOf: out.anyOf }]
+    delete out.anyOf
+  }
   return orNull(out)
 }
 const resolve = (ref) => ref.slice(2).split('/').reduce((node, key) => node[key], doc)

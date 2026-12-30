@@ -33,7 +33,7 @@ gh issue list -R occupysaas/greetwell --label path --state open --limit 100
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
 | [C1 Contacts and companies](c1-contacts-companies.md) | Large | F4 | yes | [#6](https://github.com/occupysaas/greetwell/issues/6) |
-| [C2 Attributes, tags and segments](c2-attributes-tags-segments.md) | Medium | C1, A1 | yes | [#7](https://github.com/occupysaas/greetwell/issues/7) |
+| [C2 Attributes, tags and segments](c2-attributes-tags-segments.md) | Medium | C1, A1, V1 | yes | [#7](https://github.com/occupysaas/greetwell/issues/7) |
 
 ### Access and privacy
 
@@ -51,7 +51,7 @@ gh issue list -R occupysaas/greetwell --label path --state open --limit 100
 | [V3 Shared inbox](v3-shared-inbox.md) | Large | V2 | yes | [#12](https://github.com/occupysaas/greetwell/issues/12) |
 | [V4 Saved replies and mentions](v4-saved-replies.md) | Medium | V3 | yes | [#13](https://github.com/occupysaas/greetwell/issues/13) |
 | [V5 Conversation search](v5-search.md) | Medium | V1, A1 | yes | [#14](https://github.com/occupysaas/greetwell/issues/14) |
-| [V6 Tickets](v6-tickets.md) | Large | V2 | yes | [#15](https://github.com/occupysaas/greetwell/issues/15) |
+| [V6 Tickets](v6-tickets.md) | Large | V2, C2 | yes | [#15](https://github.com/occupysaas/greetwell/issues/15) |
 | [V7 Office hours and response targets](v7-response-times.md) | Medium | V2, N1 | yes | [#16](https://github.com/occupysaas/greetwell/issues/16) |
 | [V8 Automatic rules](v8-rules.md) | Large | V6, C2 | later | [#17](https://github.com/occupysaas/greetwell/issues/17) |
 

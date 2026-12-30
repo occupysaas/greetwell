@@ -1272,7 +1272,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "oneOf": [
+        "anyOf": [
          {
           "$ref": "#/components/schemas/update_contact_request"
          }
@@ -2525,7 +2525,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "oneOf": [
+        "anyOf": [
          {
           "$ref": "#/components/schemas/close_conversation_request"
          },
@@ -3522,7 +3522,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "oneOf": [
+        "anyOf": [
          {
           "$ref": "#/components/schemas/create_or_update_tag_request"
          },
@@ -4344,7 +4344,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "oneOf": [
+        "anyOf": [
          {
           "$ref": "#/components/schemas/contact_reply_ticket_request"
          },
@@ -4752,8 +4752,7 @@
         "type": "string"
        },
        "uuid": {
-        "type": "string",
-        "format": "uuid"
+        "type": "string"
        }
       },
       "required": [
@@ -5426,7 +5425,7 @@
     },
     "customer": {
      "type": "object",
-     "oneOf": [
+     "anyOf": [
       {
        "properties": {
         "intercom_user_id": {
@@ -6006,7 +6005,8 @@
      ]
     },
     "custom_attributes": {
-     "type": "object"
+     "type": "object",
+     "additionalProperties": true
     },
     "avatar": {
      "type": [
@@ -6255,8 +6255,7 @@
         "type": "string"
        },
        "uuid": {
-        "type": "string",
-        "format": "uuid"
+        "type": "string"
        }
       },
       "required": [
@@ -6273,7 +6272,7 @@
    ]
   },
   "contact_reply_conversation_request": {
-   "oneOf": [
+   "anyOf": [
     {
      "$ref": "#/components/schemas/contact_reply_intercom_user_id_request"
     },
@@ -6362,7 +6361,7 @@
    ]
   },
   "contact_reply_ticket_request": {
-   "oneOf": [
+   "anyOf": [
     {
      "$ref": "#/components/schemas/contact_reply_ticket_intercom_user_id_request"
     },
@@ -7015,8 +7014,7 @@
      "type": [
       "string",
       "null"
-     ],
-     "format": "email"
+     ]
     },
     "from_ai_agent": {
      "type": "boolean"
@@ -7042,14 +7040,14 @@
         "type": [
          "object",
          "null"
-        ]
+        ],
+        "additionalProperties": true
        }
       }
      }
     },
     "quick_reply_uuid": {
-     "type": "string",
-     "format": "uuid"
+     "type": "string"
     }
    }
   },
@@ -7440,23 +7438,28 @@
      "type": [
       "object",
       "null"
-     ]
+     ],
+     "additionalProperties": true
     }
    },
-   "anyOf": [
+   "allOf": [
     {
-     "required": [
-      "email"
-     ]
-    },
-    {
-     "required": [
-      "external_id"
-     ]
-    },
-    {
-     "required": [
-      "role"
+     "anyOf": [
+      {
+       "required": [
+        "email"
+       ]
+      },
+      {
+       "required": [
+        "external_id"
+       ]
+      },
+      {
+       "required": [
+        "role"
+       ]
+      }
      ]
     }
    ]
@@ -7476,7 +7479,6 @@
       },
       "id": {
        "type": "string",
-       "format": "uuid",
        "minLength": 24,
        "maxLength": 24
       }
@@ -7534,7 +7536,7 @@
     "model",
     "data_type"
    ],
-   "oneOf": [
+   "anyOf": [
     {
      "properties": {
       "data_type": {
@@ -7615,7 +7617,7 @@
      ]
     },
     "to": {
-     "oneOf": [
+     "anyOf": [
       {
        "$ref": "#/components/schemas/recipient"
       },
@@ -7628,7 +7630,7 @@
      ]
     },
     "cc": {
-     "oneOf": [
+     "anyOf": [
       {
        "$ref": "#/components/schemas/recipient"
       },
@@ -7641,7 +7643,7 @@
      ]
     },
     "bcc": {
-     "oneOf": [
+     "anyOf": [
       {
        "$ref": "#/components/schemas/recipient"
       },
@@ -7661,23 +7663,27 @@
      "default": false
     }
    },
-   "anyOf": [
+   "allOf": [
     {
-     "required": [
-      "message_type",
-      "subject",
-      "body",
-      "template",
-      "from",
-      "to"
-     ]
-    },
-    {
-     "required": [
-      "message_type",
-      "body",
-      "from",
-      "to"
+     "anyOf": [
+      {
+       "required": [
+        "message_type",
+        "subject",
+        "body",
+        "template",
+        "from",
+        "to"
+       ]
+      },
+      {
+       "required": [
+        "message_type",
+        "body",
+        "from",
+        "to"
+       ]
+      }
      ]
     }
    ]
@@ -7744,7 +7750,7 @@
      "type": "array",
      "items": {
       "type": "object",
-      "oneOf": [
+      "anyOf": [
        {
         "properties": {
          "id": {
@@ -8037,7 +8043,7 @@
     "object",
     "null"
    ],
-   "oneOf": [
+   "anyOf": [
     {
      "properties": {
       "intercom_user_id": {
@@ -8161,7 +8167,7 @@
    }
   },
   "datetime": {
-   "oneOf": [
+   "anyOf": [
     {
      "type": "string",
      "format": "date-time"
@@ -8273,8 +8279,7 @@
      "type": [
       "string",
       "null"
-     ],
-     "format": "uuid"
+     ]
     },
     "errors": {
      "type": "array",
@@ -8677,7 +8682,7 @@
      ]
     },
     "value": {
-     "oneOf": [
+     "anyOf": [
       {
        "type": "array",
        "items": {
@@ -8850,8 +8855,7 @@
      "type": "string"
     },
     "uuid": {
-     "type": "string",
-     "format": "uuid"
+     "type": "string"
     }
    },
    "required": [
@@ -8879,7 +8883,7 @@
    ]
   },
   "redact_conversation_request": {
-   "oneOf": [
+   "anyOf": [
     {
      "type": "object",
      "properties": {
@@ -8941,7 +8945,7 @@
    }
   },
   "reply_conversation_request": {
-   "oneOf": [
+   "anyOf": [
     {
      "$ref": "#/components/schemas/contact_reply_conversation_request"
     },
@@ -8954,7 +8958,7 @@
    "type": "object",
    "properties": {
     "query": {
-     "oneOf": [
+     "anyOf": [
       {
        "$ref": "#/components/schemas/single_filter_search_request"
       },
@@ -9023,7 +9027,8 @@
      }
     },
     "pages": {
-     "type": "object"
+     "type": "object",
+     "additionalProperties": true
     }
    }
   },
@@ -9053,7 +9058,7 @@
     "value": {
      "anyOf": [
       {
-       "oneOf": [
+       "anyOf": [
         {
          "type": "string"
         },
@@ -9066,7 +9071,7 @@
         {
          "type": "array",
          "items": {
-          "oneOf": [
+          "anyOf": [
            {
             "type": "string"
            },
@@ -9634,7 +9639,7 @@
          ]
         },
         "id": {
-         "oneOf": [
+         "anyOf": [
           {
            "type": [
             "string",
@@ -9650,7 +9655,7 @@
          ]
         },
         "label": {
-         "oneOf": [
+         "anyOf": [
           {
            "type": "string"
           },
@@ -9699,8 +9704,7 @@
      ]
     },
     "email": {
-     "type": "string",
-     "format": "email"
+     "type": "string"
     }
    }
   },
@@ -9966,7 +9970,8 @@
      "type": "string"
     },
     "input_options": {
-     "type": "object"
+     "type": "object",
+     "additionalProperties": true
     },
     "order": {
      "type": "integer"
@@ -10213,7 +10218,8 @@
      "type": [
       "object",
       "null"
-     ]
+     ],
+     "additionalProperties": true
     }
    }
   },
@@ -10247,7 +10253,7 @@
      "type": "boolean"
     }
    },
-   "oneOf": [
+   "anyOf": [
     {
      "properties": {
       "options": {
@@ -10273,7 +10279,8 @@
    "type": "object",
    "properties": {
     "ticket_attributes": {
-     "type": "object"
+     "type": "object",
+     "additionalProperties": true
     },
     "ticket_state_id": {
      "type": "string"

@@ -26,10 +26,10 @@ server=postgres://postgres:local@127.0.0.1:$port
 
 check_go() {
 	test -z "$(gofmt -l cmd internal web/*.go)" || { gofmt -l cmd internal web/*.go; return 1; }
-	go vet ./... && GREETWELL_TEST_DATABASE_URL=$server/postgres go test -race ./...
+	go vet ./... && go generate ./... && git diff --exit-code internal/api && GREETWELL_TEST_DATABASE_URL=$server/postgres go test -race ./...
 }
 check_web() {
-	cd "$root/web" && npm run -s typecheck && npm run -s check:locales && npm run -s check:licenses && npm test --silent
+	cd "$root/web" && npm run -s typecheck && npm run -s check:locales && npm run -s check:licenses && npm run -s check:licenses -- ../api/package-lock.json && npm test --silent
 }
 check_browser() {
 	(cd "$root/web" && npm run -s build) && go build -o greetwell ./cmd/greetwell || return 1

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for HealthStatus.
@@ -2414,8 +2413,8 @@ type AdminReplyTicketRequest struct {
 	CrossPost      *bool                              `json:"cross_post,omitempty"`
 	MessageType    AdminReplyTicketRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type AdminReplyTicketRequestType `json:"type"`
 }
@@ -2984,8 +2983,8 @@ type ContactReplyBaseRequest struct {
 	CreatedAt      *int                               `json:"created_at,omitempty"`
 	MessageType    ContactReplyBaseRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type ContactReplyBaseRequestType `json:"type"`
 }
@@ -3010,8 +3009,8 @@ type ContactReplyEmailRequest struct {
 	Email           string                              `json:"email"`
 	MessageType     ContactReplyEmailRequestMessageType `json:"message_type"`
 	ReplyOptions    *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type ContactReplyEmailRequestType `json:"type"`
 }
@@ -3031,8 +3030,8 @@ type ContactReplyIntercomUserIdRequest struct {
 	IntercomUserId  string                                       `json:"intercom_user_id"`
 	MessageType     ContactReplyIntercomUserIdRequestMessageType `json:"message_type"`
 	ReplyOptions    *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type ContactReplyIntercomUserIdRequestType `json:"type"`
 }
@@ -3051,8 +3050,8 @@ type ContactReplyTicketEmailRequest struct {
 	Email          string                                    `json:"email"`
 	MessageType    ContactReplyTicketEmailRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type ContactReplyTicketEmailRequestType `json:"type"`
 }
@@ -3071,8 +3070,8 @@ type ContactReplyTicketIntercomUserIdRequest struct {
 	IntercomUserId string                                             `json:"intercom_user_id"`
 	MessageType    ContactReplyTicketIntercomUserIdRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type ContactReplyTicketIntercomUserIdRequestType `json:"type"`
 }
@@ -3095,8 +3094,8 @@ type ContactReplyTicketUserIdRequest struct {
 	CreatedAt      *int                                       `json:"created_at,omitempty"`
 	MessageType    ContactReplyTicketUserIdRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type   ContactReplyTicketUserIdRequestType `json:"type"`
 	UserId string                              `json:"user_id"`
@@ -3116,8 +3115,8 @@ type ContactReplyUserIdRequest struct {
 	CreatedAt       *int                                 `json:"created_at,omitempty"`
 	MessageType     ContactReplyUserIdRequestMessageType `json:"message_type"`
 	ReplyOptions    *[]struct {
-		Text string             `json:"text"`
-		Uuid openapi_types.UUID `json:"uuid"`
+		Text string `json:"text"`
+		Uuid string `json:"uuid"`
 	} `json:"reply_options,omitempty"`
 	Type   ContactReplyUserIdRequestType `json:"type"`
 	UserId string                        `json:"user_id"`
@@ -3348,22 +3347,22 @@ type ConversationPartState string
 
 // ConversationPartAuthor defines model for conversation_part_author.
 type ConversationPartAuthor struct {
-	Email       *openapi_types.Email `json:"email"`
-	FromAiAgent *bool                `json:"from_ai_agent,omitempty"`
-	Id          *string              `json:"id,omitempty"`
-	IsAiAnswer  *bool                `json:"is_ai_answer,omitempty"`
-	Name        *string              `json:"name"`
-	Type        *string              `json:"type,omitempty"`
+	Email       *string `json:"email"`
+	FromAiAgent *bool   `json:"from_ai_agent,omitempty"`
+	Id          *string `json:"id,omitempty"`
+	IsAiAnswer  *bool   `json:"is_ai_answer,omitempty"`
+	Name        *string `json:"name"`
+	Type        *string `json:"type,omitempty"`
 }
 
 // ConversationPartMetadata defines model for conversation_part_metadata.
 type ConversationPartMetadata struct {
 	QuickReplyOptions *[]struct {
-		Text         string             `json:"text"`
-		Translations *map[string]any    `json:"translations"`
-		Uuid         openapi_types.UUID `json:"uuid"`
+		Text         string          `json:"text"`
+		Translations *map[string]any `json:"translations"`
+		Uuid         string          `json:"uuid"`
 	} `json:"quick_reply_options,omitempty"`
-	QuickReplyUuid *openapi_types.UUID `json:"quick_reply_uuid,omitempty"`
+	QuickReplyUuid *string `json:"quick_reply_uuid,omitempty"`
 }
 
 // ConversationParticipantsResponse defines model for conversation_participants_response.
@@ -3511,7 +3510,7 @@ type CreateConversationRequest struct {
 	Body           string    `json:"body"`
 	CreatedAt      *int      `json:"created_at,omitempty"`
 	From           struct {
-		Id   openapi_types.UUID                `json:"id"`
+		Id   string                            `json:"id"`
 		Type CreateConversationRequestFromType `json:"type"`
 	} `json:"from"`
 	Subject *string `json:"subject,omitempty"`
@@ -3872,8 +3871,8 @@ type ErrorList struct {
 		Field   *string `json:"field"`
 		Message *string `json:"message"`
 	} `json:"errors"`
-	RequestId *openapi_types.UUID `json:"request_id"`
-	Type      string              `json:"type"`
+	RequestId *string `json:"request_id"`
+	Type      string  `json:"type"`
 }
 
 // EventDetails defines model for event_details.
@@ -4099,8 +4098,8 @@ type PartAttachment struct {
 
 // QuickReplyOption defines model for quick_reply_option.
 type QuickReplyOption struct {
-	Text string             `json:"text"`
-	Uuid openapi_types.UUID `json:"uuid"`
+	Text string `json:"text"`
+	Uuid string `json:"uuid"`
 }
 
 // Recipient defines model for recipient.
@@ -4478,7 +4477,7 @@ type TicketPartUpdatedAttributeDataValueType string
 
 // TicketPartAuthor defines model for ticket_part_author.
 type TicketPartAuthor struct {
-	Email *openapi_types.Email  `json:"email,omitempty"`
+	Email *string               `json:"email,omitempty"`
 	Id    *string               `json:"id,omitempty"`
 	Name  *string               `json:"name"`
 	Type  *TicketPartAuthorType `json:"type,omitempty"`
