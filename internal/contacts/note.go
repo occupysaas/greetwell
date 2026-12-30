@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"golang.org/x/net/html"
 )
@@ -47,7 +48,7 @@ func scanNote(row pgx.CollectableRow) (note, error) {
 
 func (s *Service) listNotes(w http.ResponseWriter, r *http.Request) error {
 	q := httpapi.ReadQuery(r)
-	p := readPart(q, 50)
+	p := compat.ReadPart(q, 50)
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -56,15 +57,15 @@ func (s *Service) listNotes(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var total, before int
-	if err := s.DB.QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE $2 > 0 AND id >= $2) FROM contact_notes WHERE contact_id = $1", id, p.after).Scan(&total, &before); err != nil {
+	if err := s.DB.QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE $2 > 0 AND id >= $2) FROM contact_notes WHERE contact_id = $1", id, p.After).Scan(&total, &before); err != nil {
 		return err
 	}
 	offset := 0
-	if p.after == 0 {
-		offset = (p.page - 1) * p.size
+	if p.After == 0 {
+		offset = (p.Page - 1) * p.Size
 		before = offset
 	}
-	rows, err := s.DB.Query(ctx, "SELECT "+noteColumns+" WHERE n.contact_id = $1 AND ($2 = 0 OR n.id < $2) ORDER BY n.id DESC LIMIT $3 OFFSET $4", id, p.after, p.size, offset)
+	rows, err := s.DB.Query(ctx, "SELECT "+noteColumns+" WHERE n.contact_id = $1 AND ($2 = 0 OR n.id < $2) ORDER BY n.id DESC LIMIT $3 OFFSET $4", id, p.After, p.Size, offset)
 	if err != nil {
 		return err
 	}
@@ -76,7 +77,7 @@ func (s *Service) listNotes(w http.ResponseWriter, r *http.Request) error {
 	if len(notes) > 0 {
 		last = notes[len(notes)-1].seq
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"type": "list", "data": append([]note{}, notes...), "total_count": total, "pages": p.pages(total, before, len(notes), last)})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"type": "list", "data": append([]note{}, notes...), "total_count": total, "pages": p.Pages(total, before, len(notes), last)})
 	return nil
 }
 
@@ -103,8 +104,7 @@ func (s *Service) oneNote(w http.ResponseWriter, r *http.Request, id int64) erro
 
 const longestNote = 10_000
 
-// createNote writes a note. Only an administrator can write one in someone
-// else's name, such as a program that copies notes from elsewhere.
+// createNote writes a note.
 func (s *Service) createNote(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Body    string `json:"body"`
@@ -120,29 +120,11 @@ func (s *Service) createNote(w http.ResponseWriter, r *http.Request, u auth.User
 	case utf8.RuneCountInString(text) > longestNote:
 		return httpapi.Invalid(map[string]string{"body": fmt.Sprintf("It can have at most %d characters.", longestNote)})
 	}
-	author := u.Number
-	switch id := body.AdminID.(type) {
-	case nil:
-	case string:
-		author, _ = httpapi.ParseID(id)
-	case float64:
-		if author = int64(id); float64(author) != id {
-			author = 0 // nobody
-		}
-	default:
-		return httpapi.Invalid(map[string]string{"admin_id": "It must be the id of a teammate."})
-	}
-	if author != u.Number && !u.Administrator {
-		return httpapi.Fail(http.StatusForbidden, "Only administrators can write notes in someone else's name.")
-	}
-	ctx := r.Context()
-	var known bool
-	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE number = $1)", author).Scan(&known); err != nil {
+	author, err := s.Auth.Acting(r.Context(), u, body.AdminID)
+	if err != nil {
 		return err
 	}
-	if !known {
-		return &httpapi.Error{Status: http.StatusNotFound, Code: "not_found", Message: "There is no such teammate."}
-	}
+	ctx := r.Context()
 	var id int64
 	err = s.DB.QueryRow(ctx, "INSERT INTO contact_notes (contact_id, author, body) SELECT id, $2, $3 FROM contacts WHERE id = $1 RETURNING id",
 		r.PathValue("contact_id"), author, text).Scan(&id)

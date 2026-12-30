@@ -2092,6 +2092,13 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
      }
     ],
     "responses": {
@@ -2621,6 +2628,13 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "display_as",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "requestBody": {
@@ -2700,6 +2714,13 @@
       "name": "conversation_id",
       "in": "path",
       "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "display_as",
+      "in": "query",
       "schema": {
        "type": "string"
       }
@@ -4784,7 +4805,10 @@
      "type": "string"
     },
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "created_at": {
      "type": "integer"
@@ -5498,10 +5522,16 @@
      ]
     },
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "assignee_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "body": {
      "type": "string"
@@ -5518,7 +5548,10 @@
    "type": "object",
    "properties": {
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "customer": {
      "type": "object",
@@ -5582,7 +5615,10 @@
      ]
     },
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "body": {
      "type": "string"
@@ -6316,7 +6352,8 @@
     "message_type": {
      "type": "string",
      "enum": [
-      "comment"
+      "comment",
+      "quick_reply"
      ]
     },
     "type": {
@@ -6359,8 +6396,7 @@
    },
    "required": [
     "message_type",
-    "type",
-    "body"
+    "type"
    ]
   },
   "contact_reply_conversation_request": {
@@ -8321,7 +8357,10 @@
   "detach_contact_from_conversation_request": {
    "properties": {
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     }
    },
    "required": [
@@ -8853,7 +8892,10 @@
      ]
     },
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     }
    },
    "required": [
@@ -9212,7 +9254,10 @@
      ]
     },
     "admin_id": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "snoozed_until": {
      "type": "integer"

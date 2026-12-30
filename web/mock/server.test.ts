@@ -46,6 +46,9 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   ListAttachedContacts: { path: { company_id: '501' } },
   addCompany: { body: { name: 'Lake Cargo' } },
   retrieveConversation: { path: { conversation_id: '101' } },
+  updateConversation: { path: { conversation_id: '101' }, body: { read: true } },
+  deleteConversation: { path: { conversation_id: '101' } },
+  manageConversation: { path: { conversation_id: '101' }, body: { message_type: 'close', type: 'admin', admin_id: '1' } },
   replyConversation: { path: { conversation_id: '101' }, body: { message_type: 'comment', type: 'admin', admin_id: '1', body: '<p>Hello</p>' } },
 }
 const redirects = new Set<OperationId>(['startSingleSignOn', 'finishSingleSignOn', 'signedOut'])
@@ -94,6 +97,14 @@ it('keeps what was written', async () => {
   expect((await call('POST', '/conversations/102/reply', reply)).status).toBe(200)
   const { conversation_parts: parts } = (await call('GET', '/conversations/102')).body.conversation_parts
   expect(parts).toMatchObject([{ body: 'Or on Saturday?', author: { type: 'lead', email: 'visitor@example.com' } }])
+})
+
+it('closes, assigns and opens again', async () => {
+  const parts = '/conversations/102/parts'
+  expect((await call('POST', parts, { message_type: 'close', type: 'admin', admin_id: '1' })).body).toMatchObject({ state: 'closed', open: false, waiting_since: null })
+  const { body } = await call('POST', parts, { message_type: 'assignment', type: 'admin', admin_id: '1', assignee_id: '2' })
+  expect(body).toMatchObject({ state: 'open', admin_assignee_id: 2 })
+  expect(body.conversation_parts.conversation_parts.at(-1)).toMatchObject({ part_type: 'assign_and_reopen', assigned_to: { type: 'admin', id: '2' } })
 })
 
 it('merges a lead into a user, and finds nobody twice', async () => {

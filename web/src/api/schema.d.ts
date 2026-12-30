@@ -250,6 +250,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file of a conversation */
+        get: operations["getFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -1448,14 +1465,14 @@ export interface components {
         };
         LiveChange: {
             /** @enum {string} */
-            kind: "resync" | "contact" | "company" | "presence";
+            kind: "resync" | "contact" | "company" | "conversation" | "presence";
             /** @description With `presence`: the kind and the id, such as contact:123. */
             id?: string;
         };
         Presence: {
             subject: {
                 /** @enum {string} */
-                kind: "contact";
+                kind: "contact" | "conversation";
                 id: string;
             };
             /** @enum {string} */
@@ -1502,7 +1519,7 @@ export interface components {
             /** @enum {string} */
             type: "admin";
             body?: string;
-            admin_id: string;
+            admin_id: string | number;
             created_at?: number;
             reply_options?: components["schemas"]["quick_reply_option"][];
             attachment_urls?: string[];
@@ -1700,12 +1717,12 @@ export interface components {
             message_type: "assignment";
             /** @enum {string} */
             type: "admin" | "team";
-            admin_id: string;
-            assignee_id: string;
+            admin_id: string | number;
+            assignee_id: string | number;
             body?: string;
         };
         attach_contact_to_conversation_request: {
-            admin_id?: string;
+            admin_id?: string | number;
             customer?: {
                 intercom_user_id: string;
                 customer?: components["schemas"]["customer_request"];
@@ -1722,7 +1739,7 @@ export interface components {
             message_type: "close";
             /** @enum {string} */
             type: "admin";
-            admin_id: string;
+            admin_id: string | number;
             body?: string;
         };
         collection: {
@@ -1917,10 +1934,10 @@ export interface components {
         };
         contact_reply_base_request: {
             /** @enum {string} */
-            message_type: "comment";
+            message_type: "comment" | "quick_reply";
             /** @enum {string} */
             type: "user";
-            body: string;
+            body?: string;
             created_at?: number;
             attachment_urls?: string[];
             reply_options?: {
@@ -2435,7 +2452,7 @@ export interface components {
             deleted?: boolean;
         };
         detach_contact_from_conversation_request: {
-            admin_id: string;
+            admin_id: string | number;
         };
         email_address_header: {
             type?: string;
@@ -2581,7 +2598,7 @@ export interface components {
         open_conversation_request: {
             /** @enum {string} */
             message_type: "open";
-            admin_id: string;
+            admin_id: string | number;
         };
         operator_workflow_event: {
             workflow?: {
@@ -2672,7 +2689,7 @@ export interface components {
         snooze_conversation_request: {
             /** @enum {string} */
             message_type: "snoozed";
-            admin_id: string;
+            admin_id: string | number;
             snoozed_until: number;
         };
         social_profile: {
@@ -3790,6 +3807,46 @@ export interface operations {
             };
             /** @description Not with an API token. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. Only pictures open in a browser. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is nothing with this id. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5240,6 +5297,7 @@ export interface operations {
             query?: {
                 per_page?: number;
                 starting_after?: string;
+                page?: number;
             };
             header?: never;
             path?: never;
@@ -5693,7 +5751,9 @@ export interface operations {
     };
     manageConversation: {
         parameters: {
-            query?: never;
+            query?: {
+                display_as?: string;
+            };
             header?: never;
             path: {
                 conversation_id: string;
@@ -5746,7 +5806,9 @@ export interface operations {
     };
     replyConversation: {
         parameters: {
-            query?: never;
+            query?: {
+                display_as?: string;
+            };
             header?: never;
             path: {
                 conversation_id: string;

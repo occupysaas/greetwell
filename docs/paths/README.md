@@ -6,9 +6,9 @@ This page splits Greetwell into items that several people and their agents can b
 
 ## Free now
 
-F1, F3, F4, F5 and C1 are done. That frees:
+F1, F3, F4, F5, C1 and V1 are done. That frees:
 
-- [V1](v1-conversations.md) Conversations
+- [E1](e1-email-channel.md) Answer by email
 - [A1](a1-roles-access.md) Roles and access
 - [W1](w1-widget-shell.md) Widget for websites
 - [L1](l1-release-pipeline.md) Release pipeline

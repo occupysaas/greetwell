@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -37,10 +38,10 @@ func scanSummary(row pgx.CollectableRow) (contactSummary, error) {
 }
 
 // words makes a condition: each word of text is in one of the columns.
-func (q *query) words(text string, columns ...string) string {
+func words(q *compat.Query, text string, columns ...string) string {
 	condition := "true"
 	for _, word := range strings.Fields(text) {
-		pattern := q.arg("%" + like(word) + "%")
+		pattern := q.Arg("%" + compat.Like(word) + "%")
 		found := make([]string, len(columns))
 		for i, column := range columns {
 			found[i] = column + " ILIKE " + pattern
@@ -71,20 +72,20 @@ func (s *Service) appContacts(w http.ResponseWriter, r *http.Request, _ auth.Use
 	if err := q.Err(); err != nil {
 		return err
 	}
-	search := &query{}
-	condition := search.words(text, "c.name", "c.email", "c.phone")
+	search := &compat.Query{}
+	condition := words(search, text, "c.name", "c.email", "c.phone")
 	if view == "archived" {
 		condition += " AND c.archived"
 	} else {
 		condition += " AND NOT c.archived"
 	}
 	if view == "users" || view == "leads" {
-		condition += " AND c.role = " + search.arg(strings.TrimSuffix(view, "s"))
+		condition += " AND c.role = " + search.Arg(strings.TrimSuffix(view, "s"))
 	}
 	if after > 0 {
-		condition += " AND c.seq < " + search.arg(after)
+		condition += " AND c.seq < " + search.Arg(after)
 	}
-	rows, err := s.DB.Query(r.Context(), fmt.Sprintf("SELECT %s FROM contacts c WHERE %s ORDER BY c.seq DESC LIMIT %d", summaryColumns, condition, appPage+1), search.args...)
+	rows, err := s.DB.Query(r.Context(), fmt.Sprintf("SELECT %s FROM contacts c WHERE %s ORDER BY c.seq DESC LIMIT %d", summaryColumns, condition, appPage+1), search.Args...)
 	if err != nil {
 		return err
 	}
@@ -146,12 +147,12 @@ func (s *Service) appCompanies(w http.ResponseWriter, r *http.Request, _ auth.Us
 	if err := q.Err(); err != nil {
 		return err
 	}
-	search := &query{}
-	condition := search.words(text, "f.name", "f.company_id")
+	search := &compat.Query{}
+	condition := words(search, text, "f.name", "f.company_id")
 	if after > 0 {
-		condition += " AND f.seq < " + search.arg(after)
+		condition += " AND f.seq < " + search.Arg(after)
 	}
-	rows, err := s.DB.Query(r.Context(), fmt.Sprintf("SELECT f.id, f.company_id, f.name, %s, f.seq FROM companies f WHERE %s ORDER BY f.seq DESC LIMIT %d", firmUsers, condition, appPage+1), search.args...)
+	rows, err := s.DB.Query(r.Context(), fmt.Sprintf("SELECT f.id, f.company_id, f.name, %s, f.seq FROM companies f WHERE %s ORDER BY f.seq DESC LIMIT %d", firmUsers, condition, appPage+1), search.Args...)
 	if err != nil {
 		return err
 	}
@@ -177,25 +178,25 @@ func (s *Service) appCompanies(w http.ResponseWriter, r *http.Request, _ auth.Us
 // types a company_id that is taken should find out.
 func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
-		Name      field[string] `json:"name"`
-		CompanyID field[string] `json:"companyId"`
-		Website   field[string] `json:"website"`
-		Industry  field[string] `json:"industry"`
-		Plan      field[string] `json:"plan"`
-		Size      field[int64]  `json:"size"`
+		Name      compat.Field[string] `json:"name"`
+		CompanyID compat.Field[string] `json:"companyId"`
+		Website   compat.Field[string] `json:"website"`
+		Industry  compat.Field[string] `json:"industry"`
+		Plan      compat.Field[string] `json:"plan"`
+		Size      compat.Field[int64]  `json:"size"`
 	}](w, r)
 	if err != nil {
 		return err
 	}
-	wrong := problems{}
-	f := firm{id: newID()}
+	wrong := compat.Problems{}
+	f := firm{id: compat.NewID()}
 	companyRequest{Name: body.Name, Website: body.Website, Industry: body.Industry, Plan: body.Plan, Size: body.Size}.apply(&f, wrong)
 	var companyID *string
-	wrong.text("companyId", body.CompanyID, shortText, &companyID)
+	wrong.Text("companyId", body.CompanyID, compat.ShortText, &companyID)
 	if f.name == nil && wrong["name"] == "" {
 		wrong["name"] = "It is missing."
 	}
-	if err := wrong.err(); err != nil {
+	if err := wrong.Err(); err != nil {
 		return err
 	}
 	if companyID == nil {

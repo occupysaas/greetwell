@@ -899,6 +899,55 @@
         }
       }
     },
+    "/api/greetwell/1/files/{id}": {
+      "get": {
+        "operationId": "getFile",
+        "summary": "A file of a conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file. Only pictures open in a browser.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -2980,8 +3029,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       },
       "get": {
         "operationId": "listConversations",
@@ -3004,6 +3052,13 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
             }
           }
         ],
@@ -3038,8 +3093,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/redact": {
@@ -3088,8 +3142,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/search": {
@@ -3118,8 +3171,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/{conversation_id}": {
@@ -3168,8 +3220,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       },
       "get": {
         "operationId": "retrieveConversation",
@@ -3242,8 +3293,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       },
       "put": {
         "operationId": "updateConversation",
@@ -3318,8 +3368,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/{conversation_id}/convert": {
@@ -3438,8 +3487,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/{conversation_id}/customers/{contact_id}": {
@@ -3526,8 +3574,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/{conversation_id}/parts": {
@@ -3540,6 +3587,13 @@
             "name": "conversation_id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display_as",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -3609,8 +3663,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/{conversation_id}/reply": {
@@ -3623,6 +3676,13 @@
             "name": "conversation_id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display_as",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -3679,8 +3739,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/conversations/{conversation_id}/tags": {
@@ -4412,8 +4471,7 @@
               }
             }
           }
-        },
-        "x-planned": "V1"
+        }
       }
     },
     "/notes/{note_id}": {
@@ -6017,6 +6075,7 @@
               "resync",
               "contact",
               "company",
+              "conversation",
               "presence"
             ]
           },
@@ -6043,7 +6102,8 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "contact"
+                  "contact",
+                  "conversation"
                 ]
               },
               "id": {
@@ -6222,7 +6282,10 @@
             "type": "string"
           },
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "created_at": {
             "type": "integer"
@@ -6936,10 +6999,16 @@
             ]
           },
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "assignee_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "body": {
             "type": "string"
@@ -6956,7 +7025,10 @@
         "type": "object",
         "properties": {
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "customer": {
             "type": "object",
@@ -7020,7 +7092,10 @@
             ]
           },
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "body": {
             "type": "string"
@@ -7754,7 +7829,8 @@
           "message_type": {
             "type": "string",
             "enum": [
-              "comment"
+              "comment",
+              "quick_reply"
             ]
           },
           "type": {
@@ -7797,8 +7873,7 @@
         },
         "required": [
           "message_type",
-          "type",
-          "body"
+          "type"
         ]
       },
       "contact_reply_conversation_request": {
@@ -9759,7 +9834,10 @@
       "detach_contact_from_conversation_request": {
         "properties": {
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           }
         },
         "required": [
@@ -10291,7 +10369,10 @@
             ]
           },
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           }
         },
         "required": [
@@ -10650,7 +10731,10 @@
             ]
           },
           "admin_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "snoozed_until": {
             "type": "integer"
