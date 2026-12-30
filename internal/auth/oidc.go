@@ -57,7 +57,7 @@ func (s *Service) OIDCRoutes(mux *http.ServeMux, origin string, c OIDCConfig) er
 
 func oidcFailure(w http.ResponseWriter, r *http.Request, code, reason string) error {
 	slog.Warn("OpenID sign-in failed", "reason", reason)
-	http.Redirect(w, r, "/sign-in?error=oidc-"+code, http.StatusFound)
+	http.Redirect(w, r, AppPath+"/sign-in?error=oidc-"+code, http.StatusFound)
 	return nil
 }
 
@@ -83,7 +83,7 @@ func (s *Service) startOIDC(w http.ResponseWriter, r *http.Request) error {
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	dest := q.Get("return")
 	if !q.Has("return") {
-		dest = "/"
+		dest = AppPath + "/"
 	}
 	if err != nil || len(q["return"]) > 1 || !localReturn(dest) {
 		return oidcFailure(w, r, "refused", "invalid return path")

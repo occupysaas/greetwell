@@ -41,7 +41,7 @@ func TestSignOutAtProvider(t *testing.T) {
 
 	// Neither a GET nor another site can do it.
 	c.want(200, "GET", sessionPath, "")
-	lands(t, c, signedOut, "/sign-in")
+	lands(t, c, signedOut, "/app/sign-in")
 	c.header.Set("Sec-Fetch-Site", "cross-site")
 	c.want(403, "DELETE", sessionPath, "")
 	c.header.Del("Sec-Fetch-Site")
@@ -67,28 +67,28 @@ func TestSignOutAtProvider(t *testing.T) {
 
 	// Each way back uses up the cookie, so put it in by hand.
 	for _, tc := range []struct{ query, want string }{
-		{"?state=" + state, "/sign-in?signed-out"},
-		{"?state=x" + state, "/sign-in"},
-		{"?state=" + state + "&state=" + state, "/sign-in"},
-		{"?state=", "/sign-in"},
-		{"", "/sign-in"},
-		{"?state=" + state + "&return=https://example.org&post_logout_redirect_uri=https://example.org", "/sign-in?signed-out"},
+		{"?state=" + state, "/app/sign-in?signed-out"},
+		{"?state=x" + state, "/app/sign-in"},
+		{"?state=" + state + "&state=" + state, "/app/sign-in"},
+		{"?state=", "/app/sign-in"},
+		{"", "/app/sign-in"},
+		{"?state=" + state + "&return=https://example.org&post_logout_redirect_uri=https://example.org", "/app/sign-in?signed-out"},
 	} {
 		back := s.signIn("mei@example.com")
 		back.header.Set("Cookie", "greetwell_signed_out="+state)
 		lands(t, back, signedOut+tc.query, tc.want)
 		equal(t, "session", back.who(), "mei@example.com") // a session that began meanwhile stays
 	}
-	lands(t, s.anonymous(), signedOut+"?state="+state, "/sign-in")
+	lands(t, s.anonymous(), signedOut+"?state="+state, "/app/sign-in")
 
 	// The browser's own cookie works once.
 	c = p.signIn(t, s)
 	u, _ = url.Parse(c.want(200, "DELETE", sessionPath, "").at("url").(string))
 	path := signedOut + "?state=" + u.Query().Get("state")
 	res := redirect(t, c, path)
-	equal(t, "back", res.Header.Get("Location"), "/sign-in?signed-out")
+	equal(t, "back", res.Header.Get("Location"), "/app/sign-in?signed-out")
 	equal(t, "cookie", res.Cookies()[0].HttpOnly && res.Cookies()[0].SameSite == http.SameSiteLaxMode && res.Cookies()[0].Path == signedOut, true)
-	lands(t, c, path, "/sign-in")
+	lands(t, c, path, "/app/sign-in")
 	equal(t, "nothing left", c.want(200, "DELETE", sessionPath, "").at("url"), "")
 }
 

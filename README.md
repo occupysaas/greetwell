@@ -1,9 +1,9 @@
 # Greetwell
 
-An open-source HR system for US companies with about 20 to 200 people: employee
-records, time off and reviews. It is made to work with programs written for
-BambooHR. It is an independent clean-room project, not affiliated with Bamboo HR
-LLC: see [CLEAN_ROOM.md](CLEAN_ROOM.md).
+An open-source customer support product that you run yourself: a chat widget for websites, a
+shared inbox, email, tickets and a help center. It is made to work with programs written for
+Intercom. It is an independent clean-room project, not affiliated with Intercom, Inc.: see
+[CLEAN_ROOM.md](CLEAN_ROOM.md).
 
 **Status:** just started. You can sign in and see an empty app. The
 [roadmap](docs/paths/README.md) says what comes next, and you can
@@ -18,8 +18,15 @@ docker compose up -d --build
 docker compose run --rm greetwell add-user -email you@example.com -name "Your name" -admin
 ```
 
-Then open <http://127.0.0.1:8080>. `docker compose run --rm greetwell help` lists the settings,
-including single sign-on and email.
+Then open <http://127.0.0.1:8080>. If that port is taken, put `GREETWELL_PORT=8090` in front of
+the first command. `docker compose run --rm greetwell help` lists the settings, including single
+sign-on and email.
+
+When someone leaves the support team, lock them out:
+
+```bash
+docker compose run --rm greetwell deactivate-user -email them@example.com
+```
 
 ## Take part
 

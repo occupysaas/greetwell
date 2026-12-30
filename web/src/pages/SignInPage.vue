@@ -74,7 +74,7 @@ async function submit() {
       </div>
       <AppButton type="submit" variant="primary" class="w-full" :aria-busy="busy">{{ t(busy ? 'state.loading' : 'signIn.submit') }}</AppButton>
     </form>
-    <AppButton v-if="provider !== undefined" class="mt-3 w-full text-center" :href="`/api/greetwell/1/oidc/start?return=${encodeURIComponent(destination)}`">
+    <AppButton v-if="provider !== undefined" class="mt-3 w-full text-center" :href="`/api/greetwell/1/oidc/start?return=${encodeURIComponent(router.resolve(destination).href)}`">
       <i18n-t keypath="oidc.signIn" tag="span" class="min-w-0"><template #name><bdi>{{ provider || t('signIn.other') }}</bdi></template></i18n-t>
     </AppButton>
   </div>

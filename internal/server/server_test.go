@@ -36,15 +36,22 @@ func TestRoutes(t *testing.T) {
 		status             int
 		body, cache        string
 	}{
-		{"home", "GET", "/", 200, "the app", "no-cache"},
-		{"index by name", "GET", "/index.html", 200, "the app", "no-cache"},
-		{"app route", "GET", "/some/page", 200, "the app", "no-cache"},
-		{"asset", "GET", "/assets/app-1a.js", 200, "run()", "public, max-age=31536000, immutable"},
-		{"missing asset", "GET", "/assets/old.js", 404, "", ""},
-		{"asset directory", "GET", "/assets/", 200, "the app", "no-cache"},
+		{"home", "GET", "/app/", 200, "the app", "no-cache"},
+		{"index by name", "GET", "/app/index.html", 200, "the app", "no-cache"},
+		{"app route", "GET", "/app/some/page", 200, "the app", "no-cache"},
+		{"asset", "GET", "/app/assets/app-1a.js", 200, "run()", "public, max-age=31536000, immutable"},
+		{"missing asset", "GET", "/app/assets/old.js", 404, "", ""},
+		{"asset directory", "GET", "/app/assets/", 200, "the app", "no-cache"},
+		// These belong to the compatible API, the widget and the help center.
+		{"compatible API", "GET", "/contacts", 404, `"error"`, "no-store"},
+		{"compatible API by POST", "POST", "/conversations", 404, `"error"`, "no-store"},
+		{"widget", "GET", "/widget/x.js", 404, `"error"`, "no-store"},
+		{"help center", "GET", "/help/x", 404, `"error"`, "no-store"},
+		{"asset at the root", "GET", "/assets/app-1a.js", 404, `"error"`, "no-store"},
+		{"almost the app", "GET", "/application", 404, `"error"`, "no-store"},
 		{"missing API path", "GET", "/api/v1/nothing", 404, `"error"`, "no-store"},
 		{"missing API path by POST", "POST", "/api/v1/nothing", 404, `"error"`, "no-store"},
-		{"page by POST", "POST", "/", 405, "", ""},
+		{"page by POST", "POST", "/app/", 405, "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,6 +73,16 @@ func TestRoutes(t *testing.T) {
 	}
 }
 
+func TestRootLeadsToTheApp(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"/", "/app"} {
+		rec := get(t, fstest.MapFS{"index.html": {}}, "GET", path)
+		if rec.Code/100 != 3 || rec.Header().Get("Location") != "/app/" {
+			t.Errorf("%s: %d to %q, want a redirect to /app/", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
 func TestSecureHeaders(t *testing.T) {
 	t.Parallel()
 	for site, want := range map[string]string{"": "", "http://127.0.0.1:8080": "", "https://greetwell.example.com": "max-age=31536000"} {
@@ -74,7 +91,7 @@ func TestSecureHeaders(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Also on errors and API answers.
-		for _, path := range []string{"/", "/assets/missing.js", "/api/v1/nothing"} {
+		for _, path := range []string{"/", "/app/", "/app/assets/missing.js", "/api/v1/nothing"} {
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 			if got := rec.Header().Get("Strict-Transport-Security"); got != want {
@@ -91,7 +108,7 @@ func TestSecureHeaders(t *testing.T) {
 
 func TestWebAppNotBuilt(t *testing.T) {
 	t.Parallel()
-	rec := get(t, fstest.MapFS{".gitkeep": {}}, "GET", "/")
+	rec := get(t, fstest.MapFS{".gitkeep": {}}, "GET", "/app/")
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "npm run build") {
 		t.Errorf("got %d %q, want 503 that says how to build", rec.Code, rec.Body)
 	}

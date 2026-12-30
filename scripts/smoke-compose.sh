@@ -34,7 +34,7 @@ printf '%s\n' "$password" |
 	docker compose run --rm -T greetwell add-user -email ada@example.com -name "Ada Bello" -admin
 [ "$(sign_in "$password")" = 200 ]
 [ "$(sign_in wrong)" = 401 ]
-curl -sS --fail "$site/" | grep -q '<div id="app"'
+curl -sS --fail --location "$site/" | grep -q '<div id="app"'
 
 echo "Stopping keeps the data"
 docker compose down

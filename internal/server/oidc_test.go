@@ -25,9 +25,9 @@ import (
 const (
 	oidcPath = "/api/greetwell/1/oidc"
 	callback = oidcPath + "/callback"
-	oidcDest = "/some/page?x=1#top"
+	oidcDest = "/app/some/page?x=1#top"
 	waysPath = "/api/greetwell/1/sign-in"
-	refused  = "/sign-in?error=oidc-"
+	refused  = "/app/sign-in?error=oidc-"
 )
 
 func TestOIDCSettings(t *testing.T) {
@@ -433,7 +433,7 @@ func TestOIDCConfidentialClient(t *testing.T) {
 	equal(t, "secure attempt", attempt.Secure, true)
 	code := q.Get("nonce") + "." + q.Get("code_challenge") + ".private"
 	res := get(callback+"?"+url.Values{"state": {q.Get("state")}, "code": {code}}.Encode(), attempt)
-	equal(t, "default return", res.Header.Get("Location"), "/")
+	equal(t, "default return", res.Header.Get("Location"), "/app/")
 	if len(res.Cookies()) != 2 || !res.Cookies()[1].Secure || res.Cookies()[1].Name != "greetwell_session" {
 		t.Error("missing secure session")
 	}

@@ -16,6 +16,10 @@ import (
 // Path is where the operations of Greetwell's own API start.
 const Path = "/api/greetwell/1"
 
+// AppPath is where the web app is. The compatible API needs addresses such as /contacts at
+// the root, where pages of the same name would be in its way.
+const AppPath = "/app"
+
 // Routes adds the sign-in and token operations.
 func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+Path+"/session", httpapi.Handle(s.getSession))

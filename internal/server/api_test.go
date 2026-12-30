@@ -203,12 +203,36 @@ func TestSessionsEnd(t *testing.T) {
 	}
 	s := newSite(t)
 	c := s.signIn("mei@example.com")
-	if err := auth.SetPassword(t.Context(), s.db, "MEI@example.com", "a new long password"); err != nil {
+	if _, err := auth.SetPassword(t.Context(), s.db, "MEI@example.com", "a new long password", false); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "new password", c.who(), "")
 	c.want(401, "POST", sessionPath, details("mei@example.com", password))
 	c.want(200, "POST", sessionPath, details("mei@example.com", "a new long password"))
+}
+
+func TestDeactivated(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	browser := s.signIn("mei@example.com")
+	program := s.withToken("mei@example.com", browser.want(201, "POST", tokensPath, `{"name":"Script"}`).at("token").(string))
+	setActive := func(active bool) {
+		t.Helper()
+		if err := auth.SetActive(t.Context(), s.db, "mei@example.com", active); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setActive(false)
+	equal(t, "session", browser.who(), "")
+	program.want(401, "GET", sessionPath, "")
+	browser.want(401, "POST", sessionPath, details("mei@example.com", password))
+
+	// Neither comes back with the account.
+	setActive(true)
+	equal(t, "old session", browser.who(), "")
+	program.want(401, "GET", sessionPath, "")
+	browser.want(200, "POST", sessionPath, details("mei@example.com", password))
+	equal(t, "signed in again", browser.who(), "mei@example.com")
 }
 
 func TestOtherSites(t *testing.T) {

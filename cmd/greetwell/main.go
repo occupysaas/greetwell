@@ -35,9 +35,14 @@ var version = "dev"
 const usage = `Usage:
   greetwell                                      run the server
   greetwell add-user -email ADDRESS -name NAME [-admin] [-no-password]
-                                                 add an account; asks for the password.
-                                                 -no-password is for single sign-on only
-  greetwell set-password -email ADDRESS          replace a password, and sign the person out everywhere
+                                                 add an account for someone on the support team; asks
+                                                 for the password. -no-password is for single sign-on only
+  greetwell set-password -email ADDRESS [-revoke-tokens]
+                                                 replace a password, and sign the person out everywhere.
+                                                 -revoke-tokens also ends their API tokens
+  greetwell deactivate-user -email ADDRESS       lock someone out who leaves: ends their sessions and API
+                                                 tokens. What they wrote stays
+  greetwell activate-user -email ADDRESS         let them sign in again
   greetwell test-email -to ADDRESS               send a message, to check the settings for email
   greetwell version                              print the version
   greetwell help                                 print this text
@@ -78,6 +83,8 @@ func main() {
 		err = addUser(ctx, args[1:], os.Stdin, os.Stdout)
 	case args[0] == "set-password":
 		err = setPassword(ctx, args[1:], os.Stdin, os.Stdout)
+	case args[0] == "deactivate-user", args[0] == "activate-user":
+		err = setActive(ctx, args[0], args[1:], os.Stdout)
 	case args[0] == "test-email":
 		err = testEmail(ctx, args[1:], os.Stdout)
 	case args[0] == "version":
@@ -281,6 +288,7 @@ func addUser(ctx context.Context, args []string, in *os.File, out io.Writer) err
 func setPassword(ctx context.Context, args []string, in *os.File, out io.Writer) error {
 	flags := flag.NewFlagSet("set-password", flag.ContinueOnError)
 	email := flags.String("email", "", "email address of the account")
+	revoke := flags.Bool("revoke-tokens", false, "also end the API tokens of the account")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
@@ -293,10 +301,36 @@ func setPassword(ctx context.Context, args []string, in *os.File, out io.Writer)
 		return err
 	}
 	defer db.Close()
-	if err := auth.SetPassword(ctx, db, *email, password); err != nil {
+	tokens, err := auth.SetPassword(ctx, db, *email, password, *revoke)
+	if err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(out, "The password was changed.")
+	if tokens > 0 {
+		_, err = fmt.Fprintf(out, "%d API tokens of this account still work. If someone else knew the password, end them with -revoke-tokens.\n", tokens)
+	}
+	return err
+}
+
+func setActive(ctx context.Context, command string, args []string, out io.Writer) error {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	email := flags.String("email", "", "email address of the account")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	db, err := openStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	active, done := command == "activate-user", "They can't sign in any more, and their sessions and API tokens have ended."
+	if active {
+		done = "They can sign in again. They need new API tokens."
+	}
+	if err := auth.SetActive(ctx, db, *email, active); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, done)
 	return err
 }
 

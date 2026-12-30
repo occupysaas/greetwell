@@ -54,7 +54,7 @@ unknown.
 - **Every path that shows customer data checks access,** and is tested with
   someone who isn't allowed.
 - **The full test suite runs in GitHub Actions.** Locally, run only the tests
-  of what you change. F3 adds the workflow.
+  of what you change. Merge when `gate` is green.
 - **Never add a required test that measures time.**
 - **Wait for a CI run with a blocking command** such as `gh run watch`, not by
   polling it repeatedly.

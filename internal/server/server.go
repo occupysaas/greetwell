@@ -67,18 +67,18 @@ func routes(c Config) (*http.ServeMux, error) {
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
-	// API paths never fall back to the web app: a program that asks for a
-	// missing operation must not get a page with status 200.
-	// Programs written for BambooHR call paths under /api too.
-	missing := httpapi.Handle(func(http.ResponseWriter, *http.Request) error {
+	mux.Handle("/{$}", http.RedirectHandler(auth.AppPath+"/", http.StatusFound))
+	mux.Handle(auth.AppPath+"/", http.StripPrefix(auth.AppPath, webApp(c.App)))
+	// Everything else never falls back to the web app: a program that asks for a missing
+	// operation must not get a page with status 200. The compatible API (F4), the widget
+	// (W1) and the help center (H1) get their addresses here.
+	mux.HandleFunc("/", httpapi.Handle(func(http.ResponseWriter, *http.Request) error {
 		return httpapi.Fail(http.StatusNotFound, "There is nothing at this address.")
-	})
-	mux.HandleFunc("/api/", missing)
-	mux.Handle("/", webApp(c.App))
+	}))
 	return mux, nil
 }
 
-// webApp serves the built files. Any other path gets index.html, because the
+// webApp serves the built files, below auth.AppPath. Any other path gets index.html, because the
 // web app does its own routing.
 func webApp(app fs.FS) http.Handler {
 	files := http.FileServerFS(app)

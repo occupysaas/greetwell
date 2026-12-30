@@ -60,7 +60,7 @@ func (p *provider) signOutAddress(w http.ResponseWriter, issuer string) string {
 func (p *provider) signedOut(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "no-store")
 	p.setSignedOutCookie(w, "", -1)
-	page := "/sign-in"
+	page := AppPath + "/sign-in"
 	state := r.URL.Query()["state"]
 	if cookie, err := r.Cookie(signedOutCookie); err == nil && len(state) == 1 && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(state[0])) == 1 {
 		page += "?signed-out"

@@ -20,7 +20,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
 ]
 
 export const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     ...navigation,
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },
