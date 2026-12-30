@@ -67,6 +67,12 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /conversations/{conversation_id}/customers/{contact_id}", s.may(edit, s.removeContact))
 	mux.HandleFunc("POST /messages", s.may(edit, s.message))
 	mux.HandleFunc("GET "+auth.Path+"/files/{id}", s.may(see, s.file))
+	mux.HandleFunc("GET "+auth.Path+"/inbox", s.may(see, s.inbox))
+	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}", s.may(see, s.inboxOne))
+	mux.HandleFunc("GET "+auth.Path+"/inbox-views", s.may(see, s.views))
+	mux.HandleFunc("POST "+auth.Path+"/inbox-views", s.may(see, s.saveView))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox-views/{id}", s.may(see, s.saveView))
+	mux.HandleFunc("DELETE "+auth.Path+"/inbox-views/{id}", s.may(see, s.deleteView))
 }
 
 var (
@@ -102,6 +108,8 @@ type talk struct {
 	team         *int64
 	// queued waits until someone in the team is free.
 	queued bool
+	// wrote is when something was written last, if that is new.
+	wrote *time.Time
 	// changed is set by everything that has to be stored.
 	changed bool
 }
@@ -121,8 +129,8 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	if !t.changed {
 		return nil
 	}
-	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, updated_at = now() WHERE id = $1",
-		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open")
+	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, active_at = greatest(active_at, $10), updated_at = now() WHERE id = $1",
+		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote)
 	return err
 }
 
@@ -164,11 +172,15 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 		options = p.options
 	}
 	var id int64
+	var at time.Time
 	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, assigned_team, unassigned, state, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now())) RETURNING id`,
-		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at).Scan(&id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now())) RETURNING id, created_at`,
+		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at).Scan(&id, &at)
 	if err != nil {
 		return 0, err
+	}
+	if (p.body != nil || len(p.files) > 0 || len(p.options) > 0) && (t.wrote == nil || at.After(*t.wrote)) {
+		t.wrote = &at
 	}
 	for i, f := range p.files {
 		if _, err := tx.Exec(ctx, `INSERT INTO conversation_files (id, part_id, position, name, content_type, width, height, data) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,

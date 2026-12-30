@@ -1,22 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { expect, test, type Browser, type Page } from '@playwright/test'
-import { checkPage, open } from './helpers'
-import { password } from './setup'
+import { expect, test, type Page } from '@playwright/test'
+import { add, checkPage, colleague, open, unique } from './helpers'
 
-const unique = () => Math.random().toString(36).slice(2, 10)
-/** A colleague with a browser of their own. */
-async function colleague(browser: Browser, baseURL: string) {
-  const email = `mei-${unique()}@example.com`
-  execFileSync('../greetwell', ['add-user', '-email', email, '-name', 'Mei Tanaka'], { input: password })
-  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
-  expect((await context.request.post('/api/greetwell/1/session', { data: { email, password } })).ok()).toBe(true)
-  return context.newPage()
-}
-async function add(page: Page, path: string, data: object) {
-  const reply = await page.request.post(path, { data })
-  expect(reply.ok(), await reply.text()).toBe(true)
-  return (await reply.json()).id as string
-}
 /** Fails if the page is loaded again. */
 const mark = (page: Page) => page.evaluate(() => void ((window as { same?: boolean }).same = true))
 const unchanged = (page: Page) => page.evaluate(() => (window as { same?: boolean }).same)

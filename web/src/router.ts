@@ -14,12 +14,15 @@ declare module 'vue-router' {
     administrators?: boolean
     /** Only for people with this permission. */
     needs?: Schemas['Permission']
+    /** Only for people who see conversations. */
+    conversations?: boolean
   }
 }
 
 /** Pages in the navigation, in order. */
 export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
+  { path: '/inbox', meta: { title: 'nav.inbox', conversations: true }, component: () => import('./inbox/InboxPage.vue') },
   { path: '/contacts', meta: { title: 'nav.contacts', needs: 'see_contacts' }, component: () => import('./contacts/ContactsPage.vue') },
   { path: '/companies', meta: { title: 'nav.companies', needs: 'see_contacts' }, component: () => import('./contacts/CompaniesPage.vue') },
   { path: '/team', meta: { title: 'team.title', administrators: true }, component: () => import('./admin/TeamPage.vue') },
@@ -39,7 +42,7 @@ export const router = createRouter({
 /** Whether to show a page. The server checks every request itself. */
 export function mayOpen(meta: RouteMeta) {
   const session = useSessionStore()
-  return (!meta.administrators || !!session.user?.administrator) && (!meta.needs || session.may(meta.needs))
+  return (!meta.administrators || !!session.user?.administrator) && (!meta.needs || session.may(meta.needs)) && (!meta.conversations || session.user?.access.conversations !== 'none')
 }
 
 /** The page to open after signing in: the `to` in the address, if it is one of ours. */

@@ -1,0 +1,21 @@
+import type { LocationQuery } from 'vue-router'
+import type { Schemas } from '../api/client'
+
+/** What a view shows. It is in the address, so a view is only a link. */
+export type Filter = Omit<Schemas['InboxViewChange'], 'name'>
+export const states = ['open', 'snoozed', 'closed'] as const
+export const sorts = ['newest', 'waiting'] as const
+export const standard: Filter = { state: 'open', assignee: 'me', team: 'any', sort: 'newest' }
+
+const oneOf = <T extends string>(all: readonly T[], value: unknown, other: T) => (all.includes(value as T) ? (value as T) : other)
+const idOr = (words: string[], value: unknown, other: string) => (typeof value === 'string' && (words.includes(value) || /^[1-9]\d{0,17}$/.test(value)) ? value : other)
+
+export const readFilter = (query: LocationQuery): Filter => ({
+  state: oneOf(states, query.state, standard.state),
+  assignee: idOr(['any', 'me', 'none'], query.assignee, standard.assignee),
+  team: idOr(['any', 'mine', 'none'], query.team, standard.team),
+  sort: oneOf(sorts, query.sort, standard.sort),
+})
+/** The query of an address, without what is standard. */
+export const writeFilter = (f: Filter) => Object.fromEntries((Object.keys(standard) as (keyof Filter)[]).filter((k) => f[k] !== standard[k]).map((k) => [k, f[k]]))
+export const sameFilter = (a: Filter, b: Filter) => (Object.keys(standard) as (keyof Filter)[]).every((k) => a[k] === b[k])
