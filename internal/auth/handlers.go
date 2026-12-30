@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -190,8 +191,13 @@ func (s *Service) createToken(w http.ResponseWriter, r *http.Request, u User) er
 	if t.Name == "" || utf8.RuneCountInString(t.Name) > 100 {
 		return httpapi.Invalid(map[string]string{"name": "Enter a name of up to 100 characters."})
 	}
-	err = s.DB.QueryRow(r.Context(), "INSERT INTO api_tokens (user_id, name, token_hash) VALUES ($1, $2, $3) RETURNING id::text, created_at",
-		u.ID, t.Name, hashSecret(t.Token)).Scan(&t.ID, &t.Created)
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(r.Context(), "INSERT INTO api_tokens (user_id, name, token_hash) VALUES ($1, $2, $3) RETURNING id::text, created_at",
+			u.ID, t.Name, hashSecret(t.Token)).Scan(&t.ID, &t.Created); err != nil {
+			return err
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.TokenCreated, Subject: t.ID, Label: t.Name})
+	})
 	if err != nil {
 		return err
 	}
@@ -204,12 +210,14 @@ func (s *Service) deleteToken(w http.ResponseWriter, r *http.Request, u User) er
 	if err != nil {
 		id = 0 // no token has it
 	}
-	done, err := s.DB.Exec(r.Context(), "DELETE FROM api_tokens WHERE id = $1 AND user_id = $2", id, u.ID)
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		return deleteTokens(r.Context(), tx, u.Actor(), "t.id = $1 AND t.user_id = $2", id, u.ID)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return httpapi.Fail(http.StatusNotFound, "The API token was not found.")
+	}
 	if err != nil {
 		return err
-	}
-	if done.RowsAffected() == 0 {
-		return httpapi.Fail(http.StatusNotFound, "The API token was not found.")
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

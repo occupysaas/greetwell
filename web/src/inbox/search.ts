@@ -6,7 +6,7 @@ export type Search = { q: string; state: Filter['state'] | 'any'; assignee: stri
 export const everything: Search = { q: '', state: 'any', assignee: 'any', team: 'any', from: '', to: '' }
 
 /** The first moment of a day here, or of one after it. */
-function begins(day: string, later = 0) {
+export function begins(day: string, later = 0) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day)) return undefined
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
   const date = new Date(y, m - 1, d)

@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
@@ -380,7 +382,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, p *person, do f
 }
 
 // mergeContact moves everything of a lead to a user, and removes the lead.
-func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
 		From string `json:"from"`
 		Into string `json:"into"`
@@ -447,7 +449,12 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, _ auth.Us
 		}
 		// Whoever said no to email once must not get it again.
 		into.unsubscribed = into.unsubscribed || from.unsubscribed
-		return store(ctx, tx, &into)
+		if err := store(ctx, tx, &into); err != nil {
+			return err
+		}
+		e := audit.Entry{Action: audit.ContactMerged, Subject: into.id}
+		e.Changes.Text("merged", from.id, "")
+		return audit.Record(ctx, tx, u.Actor(), e)
 	})
 }
 
@@ -492,11 +499,12 @@ func (s *Service) mark(column string, on bool) handler {
 // lockConversations locks the conversations of contacts. A reply also locks the
 // conversation before the contact, so neither waits for the other in a circle.
 func lockConversations(ctx context.Context, tx pgx.Tx, contacts ...string) error {
-	_, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = ANY ($1)) ORDER BY id FOR UPDATE", contacts)
+	_, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = ANY ($1) UNION SELECT conversation_id FROM conversation_parts WHERE contact_id = ANY ($1)) ORDER BY id FOR UPDATE", contacts)
 	return err
 }
 
-func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+// deleteContact deletes everything of a contact. A trigger takes care of the conversations.
+func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	yes := true
 	out := reference{Type: "contact", Deleted: &yes}
 	id := r.PathValue("contact_id")
@@ -504,7 +512,10 @@ func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, _ auth.U
 		if err := lockConversations(r.Context(), tx, id); err != nil {
 			return err
 		}
-		return tx.QueryRow(r.Context(), "DELETE FROM contacts WHERE id = $1 RETURNING id, external_id", id).Scan(&out.ID, &out.ExternalID)
+		if err := tx.QueryRow(r.Context(), "DELETE FROM contacts WHERE id = $1 RETURNING id, external_id", id).Scan(&out.ID, &out.ExternalID); err != nil {
+			return err
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.ContactDeleted, Subject: id})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errContact
@@ -512,6 +523,8 @@ func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, _ auth.U
 	if err != nil {
 		return err
 	}
+	// Whoever restores a backup needs these ids: see docs/privacy.md.
+	slog.Info("a contact was deleted", "contact", id)
 	httpapi.JSON(w, http.StatusOK, out)
 	return nil
 }

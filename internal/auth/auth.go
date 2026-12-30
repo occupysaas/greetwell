@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/access"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -39,7 +40,12 @@ type User struct {
 	Number        int64  `json:"-"` // the id in the compatible API
 	// Access is what this person may do. For an administrator that is everything.
 	Access access.Rights `json:"access"`
+	// token is the hash of the API token that was sent, if it wasn't a session.
+	token []byte
 }
+
+// Actor is this person in the log.
+func (u User) Actor() audit.Actor { return audit.Actor{Person: u.Number, Token: u.token} }
 
 // Service signs people in and checks requests.
 type Service struct {
@@ -117,6 +123,7 @@ func (s *Service) userByToken(ctx context.Context, email, token string) (User, b
 	if err != nil || !ok {
 		return user, ok, err
 	}
+	user.token = hash
 	// Once a minute is exact enough, and saves a write on most requests.
 	_, err = s.DB.Exec(ctx, `UPDATE api_tokens SET last_used_at = now()
 		WHERE token_hash = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`, hash)
@@ -181,8 +188,15 @@ func AddUser(ctx context.Context, db *pgxpool.Pool, u User, password string) (st
 		hash = hashPassword(password)
 	}
 	var id string
-	err := db.QueryRow(ctx, `INSERT INTO users (email, name, password_hash, administrator, role)
-		VALUES (lower($1), $2, $3, $4, (SELECT id FROM roles WHERE standard AND NOT $4)) RETURNING replace(id::text, '-', '')`, u.Email, u.Name, hash, u.Administrator).Scan(&id)
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		var number int64
+		err := tx.QueryRow(ctx, `INSERT INTO users (email, name, password_hash, administrator, role)
+		VALUES (lower($1), $2, $3, $4, (SELECT id FROM roles WHERE standard AND NOT $4)) RETURNING replace(id::text, '-', ''), number`, u.Email, u.Name, hash, u.Administrator).Scan(&id, &number)
+		if err != nil {
+			return err
+		}
+		return recordPerson(ctx, tx, audit.Command, number, standing{}, false)
+	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "users_email_key" {
 		return "", errors.New("another account uses this email address")
@@ -198,18 +212,22 @@ func SetPassword(ctx context.Context, db *pgxpool.Pool, email, password string, 
 	}
 	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		var id string
-		err := tx.QueryRow(ctx, "UPDATE users SET password_hash = $2 WHERE email = lower($1) RETURNING id::text", email, hashPassword(password)).Scan(&id)
+		var number int64
+		err := tx.QueryRow(ctx, "UPDATE users SET password_hash = $2 WHERE email = lower($1) RETURNING id::text, number", email, hashPassword(password)).Scan(&id, &number)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errors.New("no account has this email address")
 		}
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", id); err != nil {
+		now, err := standingOf(ctx, tx, number)
+		if err != nil {
 			return err
 		}
-		if revoke {
-			_, err = tx.Exec(ctx, "DELETE FROM api_tokens WHERE user_id = $1", id)
+		if err := recordPerson(ctx, tx, audit.Command, number, now, true); err != nil {
+			return err
+		}
+		if err := signOutEverywhere(ctx, tx, audit.Command, id, revoke); err != nil || revoke {
 			return err
 		}
 		return tx.QueryRow(ctx, "SELECT count(*) FROM api_tokens WHERE user_id = $1", id).Scan(&tokens)
@@ -225,17 +243,28 @@ func SetActive(ctx context.Context, db *pgxpool.Pool, email string, active bool)
 			return err
 		}
 		var id string
-		err := tx.QueryRow(ctx, "UPDATE users SET active = $2 WHERE email = lower($1) RETURNING id::text", email, active).Scan(&id)
+		var number int64
+		err := tx.QueryRow(ctx, "SELECT id::text, number FROM users WHERE email = lower($1)", email).Scan(&id, &number)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errors.New("no account has this email address")
 		}
-		if err != nil || active {
+		if err != nil {
+			return err
+		}
+		before, err := standingOf(ctx, tx, number)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "UPDATE users SET active = $2 WHERE number = $1", number, active); err != nil {
+			return err
+		}
+		if err := recordPerson(ctx, tx, audit.Command, number, before, false); err != nil || active {
 			return err
 		}
 		if err := administrated(ctx, tx); err != nil {
 			return err
 		}
-		return signOutEverywhere(ctx, tx, id, true)
+		return signOutEverywhere(ctx, tx, audit.Command, id, true)
 	})
 }
 

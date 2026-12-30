@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/occupysaas/greetwell/internal/access"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -122,7 +123,7 @@ func personName(name string, wrong map[string]string) string {
 	return name
 }
 
-func (s *Service) addPerson(w http.ResponseWriter, r *http.Request, _ User) error {
+func (s *Service) addPerson(w http.ResponseWriter, r *http.Request, u User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Name  string `json:"name"`
 		Email string `json:"email"`
@@ -155,8 +156,11 @@ func (s *Service) addPerson(w http.ResponseWriter, r *http.Request, _ User) erro
 		if len(wrong) > 0 {
 			return httpapi.Invalid(wrong)
 		}
-		return tx.QueryRow(r.Context(), "INSERT INTO users (email, name, password_hash, administrator, role) VALUES (lower($1), $2, $3, $4, $5) RETURNING number",
-			email, name, hash, body.Administrator, role).Scan(&number)
+		if err := tx.QueryRow(r.Context(), "INSERT INTO users (email, name, password_hash, administrator, role) VALUES (lower($1), $2, $3, $4, $5) RETURNING number",
+			email, name, hash, body.Administrator, role).Scan(&number); err != nil {
+			return err
+		}
+		return recordPerson(r.Context(), tx, u.Actor(), number, standing{}, false)
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "users_email_key" {
@@ -170,7 +174,7 @@ func (s *Service) addPerson(w http.ResponseWriter, r *http.Request, _ User) erro
 
 var errPerson = &httpapi.Error{Status: http.StatusNotFound, Code: "admin_not_found", Message: "There is no such teammate."}
 
-func (s *Service) changePerson(w http.ResponseWriter, r *http.Request, _ User) error {
+func (s *Service) changePerson(w http.ResponseWriter, r *http.Request, u User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Name string `json:"name"`
 		rank
@@ -204,13 +208,20 @@ func (s *Service) changePerson(w http.ResponseWriter, r *http.Request, _ User) e
 		if len(wrong) > 0 {
 			return httpapi.Invalid(wrong)
 		}
-		var id string
-		err = tx.QueryRow(ctx, "UPDATE users SET name = $2, administrator = $3, role = $4, active = $5, password_hash = CASE WHEN $6 = '' THEN password_hash ELSE $6 END WHERE number = $1 RETURNING id::text",
-			number, name, body.Administrator, role, body.Active, hash).Scan(&id)
+		before, err := standingOf(ctx, tx, number)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errPerson
 		}
 		if err != nil {
+			return err
+		}
+		var id string
+		err = tx.QueryRow(ctx, "UPDATE users SET name = $2, administrator = $3, role = $4, active = $5, password_hash = CASE WHEN $6 = '' THEN password_hash ELSE $6 END WHERE number = $1 RETURNING id::text",
+			number, name, body.Administrator, role, body.Active, hash).Scan(&id)
+		if err != nil {
+			return err
+		}
+		if err := recordPerson(ctx, tx, u.Actor(), number, before, hash != ""); err != nil {
 			return err
 		}
 		if err := administrated(ctx, tx); errors.Is(err, errLast) {
@@ -219,10 +230,10 @@ func (s *Service) changePerson(w http.ResponseWriter, r *http.Request, _ User) e
 			return err
 		}
 		if !body.Active {
-			return signOutEverywhere(ctx, tx, id, true)
+			return signOutEverywhere(ctx, tx, u.Actor(), id, true)
 		}
 		if hash != "" {
-			return signOutEverywhere(ctx, tx, id, false)
+			return signOutEverywhere(ctx, tx, u.Actor(), id, false)
 		}
 		return nil
 	})
@@ -251,12 +262,55 @@ func administrated(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-func signOutEverywhere(ctx context.Context, tx pgx.Tx, id string, tokens bool) error {
+// standing is what the log compares of a person.
+type standing struct {
+	name, email, role     string
+	administrator, active bool
+}
+
+func standingOf(ctx context.Context, tx pgx.Tx, number int64) (p standing, err error) {
+	err = tx.QueryRow(ctx, "SELECT u.name, u.email, coalesce(r.name, ''), u.administrator, u.active FROM users u LEFT JOIN roles r ON r.id = u.role WHERE u.number = $1", number).
+		Scan(&p.name, &p.email, &p.role, &p.administrator, &p.active)
+	return p, err
+}
+
+// recordPerson writes what is different from before. Without anything before, the person is new.
+func recordPerson(ctx context.Context, tx pgx.Tx, by audit.Actor, number int64, before standing, password bool) error {
+	now, err := standingOf(ctx, tx, number)
+	if err != nil {
+		return err
+	}
+	e := audit.Entry{Action: audit.PersonChanged, Subject: strconv.FormatInt(number, 10), Label: now.name}
+	e.Changes.Text("name", before.name, now.name)
+	e.Changes.Text("email", before.email, now.email)
+	e.Changes.Text("role", before.role, now.role)
+	if before == (standing{}) {
+		e.Action = audit.PersonAdded
+		if now.administrator {
+			e.Changes.Flag("administrator", false, true)
+		}
+	} else {
+		e.Changes.Flag("administrator", before.administrator, now.administrator)
+		e.Changes.Flag("active", before.active, now.active)
+	}
+	if password {
+		// Only that it changed.
+		e.Changes = append(e.Changes, audit.Change{Field: "password"})
+	}
+	if len(e.Changes) == 0 {
+		return nil
+	}
+	return audit.Record(ctx, tx, by, e)
+}
+
+func signOutEverywhere(ctx context.Context, tx pgx.Tx, by audit.Actor, id string, tokens bool) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", id); err != nil || !tokens {
 		return err
 	}
-	_, err := tx.Exec(ctx, "DELETE FROM api_tokens WHERE user_id = $1", id)
-	return err
+	if err := deleteTokens(ctx, tx, by, "t.user_id = $1", id); !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	return nil // there were none
 }
 
 type role struct {
@@ -292,7 +346,7 @@ func (s *Service) listRoles(w http.ResponseWriter, r *http.Request, _ User) erro
 }
 
 // saveRole creates a role, or changes the one in the path.
-func (s *Service) saveRole(w http.ResponseWriter, r *http.Request, _ User) error {
+func (s *Service) saveRole(w http.ResponseWriter, r *http.Request, u User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Name string `json:"name"`
 		access.Rights
@@ -307,13 +361,35 @@ func (s *Service) saveRole(w http.ResponseWriter, r *http.Request, _ User) error
 	}
 	id, status := int64(0), http.StatusCreated
 	permissions := append([]access.Permission{}, body.Permissions...)
-	if r.PathValue("id") == "" {
-		err = s.DB.QueryRow(r.Context(), "INSERT INTO roles (name, conversations, permissions) VALUES ($1, $2, $3) RETURNING id", name, body.Conversations, permissions).Scan(&id)
-	} else {
-		status = http.StatusOK
-		number, _ := httpapi.ParseID(r.PathValue("id"))
-		err = s.DB.QueryRow(r.Context(), "UPDATE roles SET name = $2, conversations = $3, permissions = $4 WHERE id = $1 RETURNING id", number, name, body.Conversations, permissions).Scan(&id)
-	}
+	ctx := r.Context()
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		e := audit.Entry{Action: audit.RoleAdded, Label: name}
+		var before role
+		if r.PathValue("id") == "" {
+			err = tx.QueryRow(ctx, "INSERT INTO roles (name, conversations, permissions) VALUES ($1, $2, $3) RETURNING id", name, body.Conversations, permissions).Scan(&id)
+		} else {
+			status = http.StatusOK
+			number, _ := httpapi.ParseID(r.PathValue("id"))
+			e.Action = audit.RoleChanged
+			if err = tx.QueryRow(ctx, "SELECT name, conversations, permissions FROM roles WHERE id = $1 FOR UPDATE", number).Scan(&before.Name, &before.Conversations, &before.Permissions); err != nil {
+				return err
+			}
+			err = tx.QueryRow(ctx, "UPDATE roles SET name = $2, conversations = $3, permissions = $4 WHERE id = $1 RETURNING id", number, name, body.Conversations, permissions).Scan(&id)
+		}
+		if err != nil {
+			return err
+		}
+		e.Subject = strconv.FormatInt(id, 10)
+		if before.Name != "" {
+			e.Changes.Text("name", before.Name, name)
+		}
+		e.Changes.Text("conversations", before.Conversations, body.Conversations)
+		e.Changes.Members("permissions", words(before.Permissions), words(permissions))
+		if len(e.Changes) == 0 {
+			return nil
+		}
+		return audit.Record(ctx, tx, u.Actor(), e)
+	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "roles_name" {
 		return httpapi.Fail(http.StatusConflict, "Another role has this name.")
@@ -337,17 +413,20 @@ func (s *Service) saveRole(w http.ResponseWriter, r *http.Request, _ User) error
 
 var errRole = httpapi.Fail(http.StatusNotFound, "There is no such role.")
 
-func (s *Service) deleteRole(w http.ResponseWriter, r *http.Request, _ User) error {
+func (s *Service) deleteRole(w http.ResponseWriter, r *http.Request, u User) error {
 	id, _ := httpapi.ParseID(r.PathValue("id"))
-	tag, err := s.DB.Exec(r.Context(), "DELETE FROM roles WHERE id = $1 AND NOT standard", id)
+	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		var name string
+		if err := tx.QueryRow(r.Context(), "DELETE FROM roles WHERE id = $1 AND NOT standard RETURNING name", id).Scan(&name); err != nil {
+			return err
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.RoleDeleted, Subject: strconv.FormatInt(id, 10), Label: name})
+	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "users_role_fkey" {
 		return httpapi.Fail(http.StatusConflict, "Someone still has this role.")
 	}
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
+	if errors.Is(err, pgx.ErrNoRows) {
 		found, err := s.roles(r.Context(), id)
 		if err != nil {
 			return err
@@ -357,6 +436,41 @@ func (s *Service) deleteRole(w http.ResponseWriter, r *http.Request, _ User) err
 		}
 		return errRole
 	}
+	if err != nil {
+		return err
+	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func words(permissions []access.Permission) []string {
+	list := make([]string, len(permissions))
+	for i, p := range permissions {
+		list[i] = string(p)
+	}
+	return list
+}
+
+// deleteTokens ends API tokens, with an entry in the log for each.
+func deleteTokens(ctx context.Context, tx pgx.Tx, by audit.Actor, which string, args ...any) error {
+	rows, err := tx.Query(ctx, "DELETE FROM api_tokens t USING users u WHERE u.id = t.user_id AND "+which+" RETURNING t.id::text, t.name, u.name", args...)
+	if err != nil {
+		return err
+	}
+	type ended struct{ ID, Name, Owner string }
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ended])
+	if err != nil {
+		return err
+	}
+	if len(all) == 0 {
+		return pgx.ErrNoRows
+	}
+	for _, t := range all {
+		e := audit.Entry{Action: audit.TokenDeleted, Subject: t.ID, Label: t.Name}
+		e.Changes.Text("owner", t.Owner, "")
+		if err := audit.Record(ctx, tx, by, e); err != nil {
+			return err
+		}
+	}
 	return nil
 }

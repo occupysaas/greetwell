@@ -26,6 +26,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/mail"
 	"github.com/occupysaas/greetwell/internal/notifications"
+	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/server"
 	"github.com/occupysaas/greetwell/internal/store"
 	"github.com/occupysaas/greetwell/web"
@@ -228,7 +229,9 @@ func run(ctx context.Context, ready func(address string)) error {
 	go func() { conversations.Wake(ctx, db); close(waking) }()
 	telling := make(chan struct{})
 	go func() { notifications.Emails{DB: db, Mail: post, Site: site}.Run(ctx); close(telling) }()
-	defer func() { stop(); <-listening; <-waking; <-telling }()
+	cleaning := make(chan struct{})
+	go func() { retention.Run(ctx, db); close(cleaning) }()
+	defer func() { stop(); <-listening; <-waking; <-telling; <-cleaning }()
 	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err

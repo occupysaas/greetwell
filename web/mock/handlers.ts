@@ -205,6 +205,17 @@ export const handlers: Handlers = {
     }
     return contact
   },
+  /** Filters by person only. */
+  listLog: ({ state, query }) => ({ entries: state.log.filter((e) => !query.get('person') || e.person?.id === query.get('person')), next: null }),
+  getRetention: ({ state }) => ({ days: state.retention, starts: state.retention === null ? null : now() + 86400 }),
+  changeRetention: ({ state, body }) => {
+    state.retention = body.days
+    return { days: body.days, starts: body.days === null ? null : now() + 86400 }
+  },
+  previewContactDeletion: ({ state, params }) => {
+    const contact = find(state.contacts, params.id)
+    return { conversations: state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id === contact.id)).length, shared: 0 }
+  },
   DeleteContact: ({ state, params }) => {
     const contact = find(state.contacts, params.contact_id)
     forget(state, contact.id)

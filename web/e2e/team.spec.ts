@@ -98,7 +98,7 @@ for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']]
     await expect(page.getByRole('dialog')).toBeVisible()
     await checkPage(page)
     await page.keyboard.press('Escape')
-    await page.getByRole('tab').last().click()
+    await page.getByRole('tab').nth(3).click()
     await page.locator('main li button:visible').first().click()
     await expect(page.getByRole('dialog').locator('fieldset')).toBeVisible()
     await checkPage(page)

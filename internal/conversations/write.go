@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/files"
@@ -740,12 +741,18 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 
 func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id := pathID(r)
-	tag, err := s.DB.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), id)
+	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), id)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errConversation
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.ConversationDeleted, Subject: strconv.FormatInt(id, 10)})
+	})
 	if err != nil {
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return errConversation
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"id": strconv.FormatInt(id, 10), "object": "conversation", "deleted": true})
 	return nil
@@ -802,7 +809,10 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 		}
 		t.changed = true
 		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, u.Actor(), audit.Entry{Action: audit.TextRedacted, Subject: strconv.FormatInt(id, 10)})
 	})
 	if errors.Is(err, errConversation) {
 		return missing

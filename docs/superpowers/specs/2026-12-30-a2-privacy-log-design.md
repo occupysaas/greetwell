@@ -1,7 +1,7 @@
 # A2: Log, export and deletion, design
 
 - **Issue:** [#9](https://github.com/occupysaas/greetwell/issues/9)
-- **Status:** For the maintainer to review. Nothing is built yet.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below.
 - **Source:** Our own pages and our own API. The page of the log follows SereneHR's `internal/audit` at `eafd08c`. NOTICE
   records what is copied. `DELETE /contacts/{contact_id}` is compatible and keeps its answer.
 
@@ -13,7 +13,7 @@ themselves, if the company wants that.
 
 This isn't legal advice. Which rules apply, and what must be kept, is for each company to find out.
 
-## For the maintainer to decide
+## Decided by the maintainer
 
 1. **How long are conversations kept at first?** (The brief's question.) Proposed: forever, until an administrator chooses a
    time. An update that deletes conversations because nobody changed a setting can't be undone. The cost: whoever never

@@ -28,6 +28,7 @@ async function go() {
 <template>
   <AppDialog v-model:open="open" :title="title">
     <p class="wrap-anywhere">{{ text }}</p>
+    <slot />
     <div role="alert"><p v-if="failed" class="mt-4 font-bold text-accent">{{ t('error.connection') }}</p></div>
     <template #footer>
       <AppButton @click="open = false">{{ t('action.cancel') }}</AppButton>
