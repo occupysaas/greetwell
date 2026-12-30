@@ -36,11 +36,6 @@
       "listHelpCenters",
       "retrieveHelpCenter"
     ],
-    "V2": [
-      "setAwayAdmin",
-      "listTeams",
-      "retrieveTeam"
-    ],
     "V6": [
       "convertConversationToTicket",
       "listTicketTypes",
@@ -106,6 +101,11 @@
     "A1": [
       "retrieveAdmin",
       "identifyAdmin"
+    ],
+    "V2": [
+      "setAwayAdmin",
+      "listTeams",
+      "retrieveTeam"
     ]
   }
 }

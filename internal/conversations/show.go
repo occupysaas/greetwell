@@ -155,19 +155,20 @@ type viewer struct {
 
 const partColumns = `p.id, p.conversation_id, p.kind, CASE WHEN $2 THEN p.body_text ELSE p.body END, p.state, p.author_type, p.contact_id, p.admin,
 	coalesce(u.name, CASE WHEN c.archived THEN NULL ELSE c.name END), coalesce(u.email, CASE WHEN c.archived THEN NULL ELSE c.email END),
-	p.options, p.choice, p.assigned_to, p.redacted, p.created_at, p.updated_at
+	p.options, p.choice, p.assigned_to, p.assigned_team, p.unassigned, p.redacted, p.created_at, p.updated_at
 	FROM conversation_parts p LEFT JOIN users u ON u.number = p.admin LEFT JOIN contacts c ON c.id = p.contact_id`
 
 func scanPart(row pgx.CollectableRow) (shownPart, error) {
 	p := shownPart{Type: "conversation_part", Attachments: []attachment{}, Tags: []string{}}
 	var id int64
 	var contact *string
-	var admin, assigned *int64
+	var admin, assigned, team *int64
+	var unassigned bool
 	var options []option
 	var choice *string
 	var updated time.Time
 	if err := row.Scan(&id, &p.conversation, &p.PartType, &p.Body, &p.State, &p.Author.Type, &contact, &admin, &p.Author.Name, &p.Author.Email,
-		&options, &choice, &assigned, &p.Redacted, &p.at, &updated); err != nil {
+		&options, &choice, &assigned, &team, &unassigned, &p.Redacted, &p.at, &updated); err != nil {
 		return p, err
 	}
 	p.ID, p.CreatedAt, p.UpdatedAt, p.NotifiedAt = strconv.FormatInt(id, 10), p.at.Unix(), updated.Unix(), p.at.Unix()
@@ -180,12 +181,15 @@ func scanPart(row pgx.CollectableRow) (shownPart, error) {
 		name := "Greetwell"
 		p.Author.ID, p.Author.Name = "0", &name
 	}
-	if p.PartType == "assignment" || p.PartType == "assign_and_reopen" {
+	switch {
+	case unassigned:
 		p.AssignedTo = &reference{Type: "nobody_admin"}
-		if assigned != nil {
-			to := strconv.FormatInt(*assigned, 10)
-			p.AssignedTo = &reference{"admin", &to}
-		}
+	case assigned != nil:
+		to := strconv.FormatInt(*assigned, 10)
+		p.AssignedTo = &reference{"admin", &to}
+	case team != nil:
+		to := strconv.FormatInt(*team, 10)
+		p.AssignedTo = &reference{"team", &to}
 	}
 	if len(options) > 0 || choice != nil {
 		p.Metadata = &metadata{options, choice}
@@ -219,7 +223,7 @@ func (v viewer) attach(ctx context.Context, parts []shownPart) error {
 
 // items returns conversations in the order of ids.
 func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
-	rows, err := v.db.Query(ctx, `SELECT c.id, c.title, c.created_at, c.updated_at, c.waiting_since, c.snoozed_until, c.state, c.read, c.priority, c.assignee, c.subject, c.delivered_as,
+	rows, err := v.db.Query(ctx, `SELECT c.id, c.title, c.created_at, c.updated_at, c.waiting_since, c.snoozed_until, c.state, c.read, c.priority, c.assignee, c.team, c.subject, c.delivered_as,
 			ARRAY(SELECT DISTINCT p.admin FROM conversation_parts p WHERE p.conversation_id = c.id AND p.admin IS NOT NULL ORDER BY p.admin),
 			(SELECT min(p.created_at) FROM conversation_parts p WHERE p.conversation_id = c.id AND p.author_type IN ('user', 'lead'))
 		FROM conversations c WHERE c.id = ANY ($1) ORDER BY array_position($1, c.id)`, ids)
@@ -233,7 +237,7 @@ func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
 		var waiting, snoozed, first *time.Time
 		var priority bool
 		var teammates []int64
-		err := row.Scan(&c.number, &c.Title, &created, &updated, &waiting, &snoozed, &c.State, &c.Read, &priority, &c.AdminAssigneeID, &c.Source.Subject, &c.Source.DeliveredAs, &teammates, &first)
+		err := row.Scan(&c.number, &c.Title, &created, &updated, &waiting, &snoozed, &c.State, &c.Read, &priority, &c.AdminAssigneeID, &c.TeamAssigneeID, &c.Source.Subject, &c.Source.DeliveredAs, &teammates, &first)
 		c.ID, c.CreatedAt, c.UpdatedAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), created.Unix(), updated.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		c.Open = c.State == "open"
 		if priority {
@@ -398,8 +402,8 @@ const (
 	byTeammates = "EXISTS (SELECT FROM conversation_parts t WHERE t.conversation_id = c.id AND t.admin IS NOT NULL AND %s)"
 )
 
-// searchable are the fields that a search can use. Tags (C2), teams (V2) and statistics
-// (R1) are refused until we have them.
+// searchable are the fields that a search can use. Tags (C2) and statistics (R1)
+// are refused until we have them.
 var searchable = map[string]compat.SearchField{
 	"id":                  {Column: "c.id", Kind: compat.Number},
 	"created_at":          {Column: "c.created_at", Kind: compat.Date},
@@ -418,6 +422,7 @@ var searchable = map[string]compat.SearchField{
 	"contact_ids":         {Column: "l.contact_id", Kind: compat.Text, Lower: true, Within: inContacts},
 	"teammate_ids":        {Column: "t.admin::text", Kind: compat.Text, Lower: true, Within: byTeammates},
 	"admin_assignee_id":   {Column: "c.assignee", Kind: compat.Number},
+	"team_assignee_id":    {Column: "c.team", Kind: compat.Number},
 	"open":                {Column: "(c.state = 'open')", Kind: compat.Boolean},
 	"read":                {Column: "c.read", Kind: compat.Boolean},
 	"state":               {Column: "c.state", Kind: compat.Text, Lower: true},

@@ -4,28 +4,15 @@ import "testing"
 
 func TestRights(t *testing.T) {
 	t.Parallel()
-	me, other := int64(1), int64(2)
-	for _, c := range []struct {
-		sees            string
-		mine, his, free bool
-		sql             string
-	}{
-		{All, true, true, true, "true"},
-		{Own, true, false, true, "(c.assignee IS NULL OR c.assignee = 1)"},
-		{None, false, false, false, "false"},
-		{"", false, false, false, "false"},
-		{"typo", false, false, false, "false"},
-	} {
-		r := Rights{Conversations: c.sees}
-		if r.SeesConversation(me, &me) != c.mine || r.SeesConversation(me, &other) != c.his || r.SeesConversation(me, nil) != c.free || r.ConversationsSQL("c", me) != c.sql {
-			t.Errorf("%q sees the wrong conversations", c.sees)
-		}
-		if (r.NeedConversations() == nil) != c.free {
-			t.Errorf("%q: NeedConversations is wrong", c.sees)
+	// What each sees is tested with a database, in internal/server.
+	for sees, some := range map[string]bool{All: true, Team: true, Own: true, None: false, "": false, "typo": false} {
+		r := Rights{Conversations: sees}
+		if (r.NeedConversations() == nil) != some || (r.ConversationsSQL("c", 1) == "false") == some || (r.ConversationsSQL("c", 1) == "true") != (sees == All) {
+			t.Errorf("%q sees the wrong conversations", sees)
 		}
 		for _, p := range Permissions {
 			if r.Need(p) == nil {
-				t.Errorf("%q allows %s", c.sees, p)
+				t.Errorf("%q allows %s", sees, p)
 			}
 		}
 	}

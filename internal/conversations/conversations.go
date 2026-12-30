@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/teams"
 )
 
 // Service answers the operations about conversations.
@@ -98,15 +99,18 @@ type talk struct {
 	read         bool
 	title        *string
 	assignee     *int64
+	team         *int64
+	// queued waits until someone in the team is free.
+	queued bool
 	// changed is set by everything that has to be stored.
 	changed bool
 }
 
-// open reads and locks a conversation.
-func open(ctx context.Context, tx pgx.Tx, id int64) (*talk, error) {
+// open reads and locks a conversation, if the condition sees allows it.
+func open(ctx context.Context, tx pgx.Tx, id int64, sees string) (*talk, error) {
 	t := &talk{id: id}
-	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee FROM conversations WHERE id = $1 FOR UPDATE", id).
-		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee)
+	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee, team, queued FROM conversations c WHERE id = $1 AND "+sees+" FOR UPDATE", id).
+		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.queued)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errConversation
 	}
@@ -117,8 +121,8 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	if !t.changed {
 		return nil
 	}
-	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, updated_at = now() WHERE id = $1",
-		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee)
+	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, updated_at = now() WHERE id = $1",
+		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open")
 	return err
 }
 
@@ -145,8 +149,11 @@ type part struct {
 	options    []option
 	choice     *string
 	assignedTo *int64
-	files      []files.File
-	at         *time.Time // now without one
+	// assignedTeam is instead of assignedTo, and unassigned if it is neither.
+	assignedTeam *int64
+	unassigned   bool
+	files        []files.File
+	at           *time.Time // now without one
 }
 
 // add writes a part, with the state that the conversation has now, and returns its id.
@@ -157,9 +164,9 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 		options = p.options
 	}
 	var id int64
-	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, state, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, coalesce($13, now())) RETURNING id`,
-		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, t.state, p.at).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, assigned_team, unassigned, state, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now())) RETURNING id`,
+		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -172,14 +179,17 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	return id, nil
 }
 
-// Wake opens snoozed conversations when their time comes, until ctx ends. Every server
-// does this: each conversation still opens once.
+// Wake opens snoozed conversations when their time comes, and gives those that wait in a
+// team to whoever is free, until ctx ends. Every server does this: each happens once.
 func Wake(ctx context.Context, db *pgxpool.Pool) {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for {
 		if err := WakeDue(ctx, db); err != nil && ctx.Err() == nil {
 			slog.Warn("snoozed conversations can't be opened", "error", err)
+		}
+		if err := ShareOut(ctx, db); err != nil && ctx.Err() == nil {
+			slog.Warn("waiting conversations can't be shared out", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -204,12 +214,15 @@ func WakeDue(ctx context.Context, db *pgxpool.Pool) error {
 			}
 			n = len(due)
 			for _, id := range due {
-				t, err := open(ctx, tx, id)
+				t, err := open(ctx, tx, id, "true")
 				if err != nil {
 					return err
 				}
 				t.become("open", nil)
 				if _, err := t.add(ctx, tx, part{kind: "open", author: author{kind: "bot"}}); err != nil {
+					return err
+				}
+				if err := t.reopened(ctx, tx); err != nil {
 					return err
 				}
 				if err := t.store(ctx, tx); err != nil {
@@ -222,4 +235,87 @@ func WakeDue(ctx context.Context, db *pgxpool.Pool) error {
 			return err
 		}
 	}
+}
+
+// ShareOut gives the conversations that wait in a team to whoever is free, oldest first.
+func ShareOut(ctx context.Context, db *pgxpool.Pool) error {
+	rows, err := db.Query(ctx, "SELECT DISTINCT team FROM conversations WHERE queued AND team IS NOT NULL")
+	if err != nil {
+		return err
+	}
+	waiting, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	for _, team := range waiting {
+		for given := true; given; {
+			given = false
+			err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+				var id int64
+				err := tx.QueryRow(ctx, "SELECT id FROM conversations WHERE queued AND team = $1 ORDER BY coalesce(waiting_since, created_at), id LIMIT 1 FOR UPDATE SKIP LOCKED", team).Scan(&id)
+				if errors.Is(err, pgx.ErrNoRows) {
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				t, err := open(ctx, tx, id, "true")
+				if err != nil {
+					return err
+				}
+				if err := t.share(ctx, tx); err != nil {
+					return err
+				}
+				given = !t.queued
+				return t.store(ctx, tx)
+			})
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// share gives the conversation to the next person in its team. If nobody is free it
+// waits.
+func (t *talk) share(ctx context.Context, tx pgx.Tx) error {
+	person, wait, err := teams.Next(ctx, tx, *t.team)
+	if err != nil {
+		return err
+	}
+	if t.queued != wait {
+		t.queued, t.changed = wait, true
+	}
+	if person == nil {
+		return nil
+	}
+	t.assignee = person
+	_, err = t.add(ctx, tx, part{kind: "assignment", author: author{kind: "bot"}, assignedTo: person})
+	return err
+}
+
+// reopened shares out a conversation that opened again and that nobody in its team has.
+func (t *talk) reopened(ctx context.Context, tx pgx.Tx) error {
+	if t.assignee != nil || t.team == nil {
+		return nil
+	}
+	return t.share(ctx, tx)
+}
+
+// handOver takes the conversation from someone who is gone, or away and wanted that, when
+// the contact writes. Its team shares it out again.
+func (t *talk) handOver(ctx context.Context, tx pgx.Tx) error {
+	if t.assignee == nil {
+		return nil
+	}
+	var gone bool
+	if err := tx.QueryRow(ctx, "SELECT NOT active OR (away AND hands_over) FROM users WHERE number = $1", *t.assignee).Scan(&gone); err != nil || !gone {
+		return err
+	}
+	t.assignee = nil
+	if _, err := t.add(ctx, tx, part{kind: "assignment", author: author{kind: "bot"}, unassigned: true}); err != nil || t.team == nil {
+		return err
+	}
+	return t.share(ctx, tx)
 }

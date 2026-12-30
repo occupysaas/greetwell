@@ -30,7 +30,7 @@ watch(open, (shown) => {
   problem.value = ''
 }, { immediate: true })
 const dirty = computed(() => JSON.stringify(values) !== before)
-const sees = computed(() => (['all', 'own', 'none'] as const).map((value) => ({ value, label: t(`sees.${value}`) })))
+const sees = computed(() => (['all', 'team', 'own', 'none'] as const).map((value) => ({ value, label: t(`sees.${value}`) })))
 /** Without seeing something, nobody can change it. */
 const possible = (p: Permission) => (p.endsWith('_conversations') ? values.conversations !== 'none' : p === 'see_contacts' || values.chosen.see_contacts)
 

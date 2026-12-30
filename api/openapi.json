@@ -1439,6 +1439,211 @@
         }
       }
     },
+    "/api/greetwell/1/teams": {
+      "post": {
+        "operationId": "addTeam",
+        "summary": "Add a team",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can do this, in the web app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another team has this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/teams/{id}": {
+      "put": {
+        "operationId": "changeTeam",
+        "summary": "Change a team",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can do this, in the web app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another team has this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTeam",
+        "summary": "Delete a team. Its conversations stay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can do this, in the web app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -1610,8 +1815,7 @@
               }
             }
           }
-        },
-        "x-planned": "V2"
+        }
       }
     },
     "/articles": {
@@ -5330,8 +5534,7 @@
               }
             }
           }
-        },
-        "x-planned": "V2"
+        }
       }
     },
     "/teams/{team_id}": {
@@ -5380,8 +5583,7 @@
               }
             }
           }
-        },
-        "x-planned": "V2"
+        }
       }
     },
     "/ticket_states": {
@@ -6651,10 +6853,11 @@
         "type": "string",
         "enum": [
           "all",
+          "team",
           "own",
           "none"
         ],
-        "description": "Which conversations someone sees. `own` includes those that nobody has."
+        "description": "Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in."
       },
       "Permission": {
         "type": "string",
@@ -6845,6 +7048,42 @@
             "items": {
               "$ref": "#/components/schemas/Permission"
             }
+          }
+        }
+      },
+      "TeamChange": {
+        "type": "object",
+        "required": [
+          "name",
+          "distribution",
+          "members"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "distribution": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "round_robin",
+              "load_balanced"
+            ],
+            "description": "How conversations are shared out: by hand, in turn, or to whoever has the fewest open ones."
+          },
+          "most": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Only for load_balanced: how many open conversations each person has at most. Null for any number."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of teammates."
           }
         }
       },

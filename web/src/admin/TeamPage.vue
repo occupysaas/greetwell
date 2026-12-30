@@ -18,12 +18,13 @@ import { useCursorList } from '../ui/cursorList'
 import { useTabs } from '../ui/tabs'
 import PersonForm from './PersonForm.vue'
 import RoleForm from './RoleForm.vue'
+import TeamForm from './TeamForm.vue'
 
-// Who works here, and what each role may do. Only for administrators.
+// Who works here, in which teams, and what each role may do. Only for administrators.
 const { t } = useI18n()
 const session = useSessionStore()
 const tab = ref<string>('people')
-useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'roles', label: t('team.roles') }], tab)
+useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }], tab)
 
 const typed = ref('')
 const search = useDelayed(typed)
@@ -34,21 +35,26 @@ const people = useCursorList<Schemas['Person']>(async (cursor) => {
 watch(search, people.restart, { immediate: true })
 
 const roles = shallowRef<Schemas['Role'][]>([])
+const teams = shallowRef<Schemas['team'][]>([])
 const state = ref<'loading' | 'failed' | 'done'>('loading')
-async function loadRoles() {
-  const { data } = await api.GET('/api/greetwell/1/roles').catch(() => ({ data: undefined }))
-  roles.value = data?.roles ?? []
-  state.value = data ? 'done' : 'failed'
+async function loadRest() {
+  const replies = await Promise.all([api.GET('/api/greetwell/1/roles'), api.GET('/teams')]).catch(() => undefined)
+  roles.value = replies?.[0].data?.roles ?? []
+  teams.value = replies?.[1].data?.teams ?? []
+  state.value = replies?.every((r) => r.data) ? 'done' : 'failed'
 }
-onMounted(loadRoles)
+onMounted(loadRest)
 async function changed() {
-  await Promise.all([people.reload(), loadRoles()])
+  await Promise.all([people.reload(), loadRest()])
   // It can be oneself.
   await session.check()
 }
 
 const person = shallowRef<Schemas['Person']>()
 const role = shallowRef<Schemas['Role']>()
+const team = shallowRef<Schemas['team']>()
+const editingTeam = ref(false)
+const deletingTeam = ref(false)
 const editingPerson = ref(false)
 const editingRole = ref(false)
 const deleting = ref(false)
@@ -64,12 +70,22 @@ function askDelete(one: Schemas['Role']) {
   role.value = one
   deleting.value = true
 }
+function editTeam(one?: Schemas['team']) {
+  team.value = one
+  editingTeam.value = true
+}
+function askDeleteTeam(one: Schemas['team']) {
+  team.value = one
+  deletingTeam.value = true
+}
+const removeTeam = () => api.DELETE('/api/greetwell/1/teams/{id}', { params: { path: { id: team.value!.id! } } })
 const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path: { id: role.value!.id } } })
 </script>
 
 <template>
   <PageHeader :title="t('team.title')">
     <AppButton v-if="tab === 'people'" variant="primary" :disabled="state !== 'done'" @click="editPerson()">{{ t('team.addPerson') }}</AppButton>
+    <AppButton v-else-if="tab === 'teams'" variant="primary" @click="editTeam()">{{ t('team.addTeam') }}</AppButton>
     <AppButton v-else variant="primary" @click="editRole()">{{ t('team.addRole') }}</AppButton>
   </PageHeader>
   <TabList :label="t('team.title')" />
@@ -93,10 +109,25 @@ const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path:
     </ul>
     <ListPager :list="people" />
   </TabPanel>
+  <TabPanel tab="teams" class="pt-4">
+    <LoadingSpinner v-if="state === 'loading'" />
+    <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="loadRest">{{ t('error.retry') }}</AppButton></EmptyState>
+    <EmptyState v-else-if="!teams.length" :title="t('team.noTeams')" :text="t('team.noTeamsText')" />
+    <ul v-else class="divide-y divide-hair border-y border-hair">
+      <li v-for="one in teams" :key="one.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2">
+        <div class="min-w-0 grow">
+          <p class="font-bold wrap-anywhere"><bdi>{{ one.name }}</bdi></p>
+          <p class="text-muted">{{ t(`shares.${one.distribution_method}`) }} · {{ t('team.count', { count: one.admin_ids?.length ?? 0 }) }}</p>
+        </div>
+        <AppButton :aria-label="`${t('action.edit')}: ${one.name}`" @click="editTeam(one)">{{ t('action.edit') }}</AppButton>
+        <AppButton variant="danger" :aria-label="`${t('action.delete')}: ${one.name}`" @click="askDeleteTeam(one)">{{ t('action.delete') }}</AppButton>
+      </li>
+    </ul>
+  </TabPanel>
   <TabPanel tab="roles" class="pt-4">
     <p class="mb-4 max-w-prose text-muted">{{ t('team.rolesText') }}</p>
     <LoadingSpinner v-if="state === 'loading'" />
-    <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="loadRoles">{{ t('error.retry') }}</AppButton></EmptyState>
+    <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="loadRest">{{ t('error.retry') }}</AppButton></EmptyState>
     <ul v-else class="divide-y divide-hair border-y border-hair">
       <li v-for="r in roles" :key="r.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2">
         <div class="min-w-0 grow">
@@ -110,6 +141,8 @@ const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path:
     </ul>
   </TabPanel>
   <PersonForm v-model:open="editingPerson" :person="person" :roles="roles" @saved="changed" />
+  <TeamForm v-model:open="editingTeam" :team="team" @saved="changed" />
+  <ConfirmDialog v-model:open="deletingTeam" :title="t('team.deleteTeamTitle')" :text="t('team.deleteTeamText', { name: team?.name ?? '' })" :action="t('action.delete')" :act="removeTeam" @done="changed" />
   <RoleForm v-model:open="editingRole" :role="role" @saved="changed" />
   <ConfirmDialog v-model:open="deleting" :title="t('team.deleteTitle')" :text="t('team.deleteText', { name: role?.name ?? '' })" :action="t('action.delete')" :act="remove" @done="changed" />
 </template>

@@ -91,6 +91,10 @@ export const seed = () => {
       { id: '1', name: 'Member', standard: true, conversations: 'all', permissions: ['write_conversations', 'see_contacts', 'write_contacts'] },
       { id: '2', name: 'Mechanic', standard: false, conversations: 'own', permissions: ['write_conversations'] },
     ] as Omit<Schemas['Role'], 'people'>[],
+    teams: [
+      { type: 'team', id: '11', name: 'Front desk', admin_ids: [1], distribution_method: 'manual' },
+      { type: 'team', id: '12', name: 'Workshop', admin_ids: [2, 3], distribution_method: 'load_balanced', assignment_limit: 10 },
+    ] as (Schemas['team'] & { id: string })[],
     nextId: 1000,
   }
 }

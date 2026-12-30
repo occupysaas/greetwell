@@ -52,6 +52,43 @@ test('a role decides what someone sees', async ({ page, browser, baseURL }) => {
   await context.close()
 })
 
+test('a team, and being away', async ({ page }) => {
+  const word = unique()
+  await open(page, '/app/team')
+  await page.getByRole('tab', { name: 'Teams' }).click()
+  await page.getByRole('button', { name: 'Add a team' }).click()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Name', { exact: true }).fill(`Desk ${word}`)
+  await form.getByLabel('How conversations are shared out').selectOption('load_balanced')
+  await form.getByLabel('Most open conversations').fill('0')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByText('Enter a number from 1 to 1000.')).toBeVisible()
+  await form.getByLabel('Most open conversations').fill('5')
+  await form.getByRole('combobox', { name: 'Members' }).fill(process.env.E2E_EMAIL!)
+  await form.getByRole('listbox', { name: 'Members' }).getByRole('option').first().click()
+  await checkPage(page)
+  await form.getByRole('button', { name: 'Save' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: `Desk ${word}` })
+  await expect(row).toContainText('To whoever has the fewest · People: 1')
+  await row.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(row).toHaveCount(0)
+
+  await open(page, '/app/account')
+  const handsOver = page.getByLabel('Hand over when customers answer')
+  const was = await handsOver.isChecked()
+  await handsOver.click()
+  await expect(handsOver).toBeEnabled()
+  await page.reload()
+  await expect(handsOver).toBeChecked({ checked: !was })
+
+  // What couldn't be saved doesn't look saved.
+  await page.route('**/admins/*/away', (route) => route.abort())
+  await handsOver.click()
+  await expect(page.getByText('Something went wrong.')).toBeVisible()
+  await expect(handsOver).toBeChecked({ checked: !was })
+})
+
 for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']] as const) {
   test(`the team in ${locale}, ${theme}`, async ({ page }) => {
     await open(page, '/app/team', locale, theme)

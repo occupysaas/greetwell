@@ -33,19 +33,22 @@ func (e ContactSummaryRole) Valid() bool {
 
 // Defines values for Conversations.
 const (
-	All  Conversations = "all"
-	None Conversations = "none"
-	Own  Conversations = "own"
+	ConversationsAll  Conversations = "all"
+	ConversationsNone Conversations = "none"
+	ConversationsOwn  Conversations = "own"
+	ConversationsTeam Conversations = "team"
 )
 
 // Valid indicates whether the value is a known member of the Conversations enum.
 func (e Conversations) Valid() bool {
 	switch e {
-	case All:
+	case ConversationsAll:
 		return true
-	case None:
+	case ConversationsNone:
 		return true
-	case Own:
+	case ConversationsOwn:
+		return true
+	case ConversationsTeam:
 		return true
 	default:
 		return false
@@ -169,6 +172,27 @@ func (e PresentPeoplePeopleDoing) Valid() bool {
 	case PresentPeoplePeopleDoingReading:
 		return true
 	case PresentPeoplePeopleDoingWriting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TeamChangeDistribution.
+const (
+	LoadBalanced TeamChangeDistribution = "load_balanced"
+	Manual       TeamChangeDistribution = "manual"
+	RoundRobin   TeamChangeDistribution = "round_robin"
+)
+
+// Valid indicates whether the value is a known member of the TeamChangeDistribution enum.
+func (e TeamChangeDistribution) Valid() bool {
+	switch e {
+	case LoadBalanced:
+		return true
+	case Manual:
+		return true
+	case RoundRobin:
 		return true
 	default:
 		return false
@@ -2489,7 +2513,7 @@ type ContactSummary struct {
 // ContactSummaryRole defines model for ContactSummary.Role.
 type ContactSummaryRole string
 
-// Conversations Which conversations someone sees. `own` includes those that nobody has.
+// Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 type Conversations string
 
 // Credentials defines model for Credentials.
@@ -2639,14 +2663,14 @@ type PresentPeoplePeopleDoing string
 
 // Rights defines model for Rights.
 type Rights struct {
-	// Conversations Which conversations someone sees. `own` includes those that nobody has.
+	// Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 	Conversations Conversations `json:"conversations"`
 	Permissions   []Permission  `json:"permissions"`
 }
 
 // Role defines model for Role.
 type Role struct {
-	// Conversations Which conversations someone sees. `own` includes those that nobody has.
+	// Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 	Conversations Conversations `json:"conversations"`
 	Id            string        `json:"id"`
 	Name          string        `json:"name"`
@@ -2661,7 +2685,7 @@ type Role struct {
 
 // RoleChange defines model for RoleChange.
 type RoleChange struct {
-	// Conversations Which conversations someone sees. `own` includes those that nobody has.
+	// Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 	Conversations Conversations `json:"conversations"`
 	Name          string        `json:"name"`
 	Permissions   []Permission  `json:"permissions"`
@@ -2684,6 +2708,22 @@ type SignedOut struct {
 	// Url Where to go on to sign out at the provider too, or empty.
 	Url string `json:"url"`
 }
+
+// TeamChange defines model for TeamChange.
+type TeamChange struct {
+	// Distribution How conversations are shared out: by hand, in turn, or to whoever has the fewest open ones.
+	Distribution TeamChangeDistribution `json:"distribution"`
+
+	// Members Ids of teammates.
+	Members []string `json:"members"`
+
+	// Most Only for load_balanced: how many open conversations each person has at most. Null for any number.
+	Most *int   `json:"most"`
+	Name string `json:"name"`
+}
+
+// TeamChangeDistribution How conversations are shared out: by hand, in turn, or to whoever has the fewest open ones.
+type TeamChangeDistribution string
 
 // Token defines model for Token.
 type Token struct {
@@ -5423,6 +5463,12 @@ type ChangeRoleJSONRequestBody = RoleChange
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials
+
+// AddTeamJSONRequestBody defines body for AddTeam for application/json ContentType.
+type AddTeamJSONRequestBody = TeamChange
+
+// ChangeTeamJSONRequestBody defines body for ChangeTeam for application/json ContentType.
+type ChangeTeamJSONRequestBody = TeamChange
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

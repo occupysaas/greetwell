@@ -18,6 +18,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/richtext"
+	"github.com/occupysaas/greetwell/internal/teams"
 )
 
 const (
@@ -332,12 +333,9 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User, id
 	ctx := r.Context()
 	var c *conversation
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		t, err := open(ctx, tx, id)
+		t, err := open(ctx, tx, id, u.Access.ConversationsSQL("c", u.Number))
 		if err != nil {
 			return err
-		}
-		if !u.Access.SeesConversation(u.Number, t.assignee) {
-			return errConversation
 		}
 		if err := do(ctx, tx, t); err != nil {
 			return err
@@ -457,8 +455,15 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 			at := time.Now()
 			t.waitingSince = cmp.Or(p.at, &at)
 		}
-		_, err = t.add(ctx, tx, p)
-		return err
+		if _, err = t.add(ctx, tx, p); err != nil {
+			return err
+		}
+		if p.kind == "open" {
+			if err := t.reopened(ctx, tx); err != nil {
+				return err
+			}
+		}
+		return t.handOver(ctx, tx)
 	})
 }
 
@@ -549,9 +554,7 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 	}
 	assignee, ok := party{ID: body.AssigneeID}.assignee()
 	if assigning && !ok {
-		wrong["assignee_id"] = "It must be the id of a teammate, or 0 for nobody."
-	} else if assigning && body.Type == "team" && assignee != 0 {
-		wrong["type"] = "Teams aren't supported yet."
+		wrong["assignee_id"] = "It must be the id of a teammate or team, or 0 for nobody."
 	} else if !assigning && body.AssigneeID != nil {
 		wrong["assignee_id"] = "This field isn't supported here."
 	}
@@ -595,20 +598,20 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 			p.kind = "snoozed"
 		case "assignment":
 			if body.Type == "team" {
-				return nil // no conversation has a team yet
+				return t.toTeam(ctx, tx, assignee, p)
 			}
 			p.kind = "assignment"
 			if assignee == 0 {
 				if t.assignee == nil && p.body == nil {
 					return nil
 				}
-				t.assignee = nil
+				t.assignee, t.queued, p.unassigned = nil, false, true
 				break
 			}
-			if known, err := active(ctx, tx, assignee); err != nil {
+			if able, err := canTake(ctx, tx, assignee); err != nil {
 				return err
-			} else if !known {
-				return httpapi.Invalid(map[string]string{"assignee_id": "There is no such teammate."})
+			} else if !able {
+				return httpapi.Invalid(map[string]string{"assignee_id": "There is no such teammate, or they don't see conversations."})
 			}
 			if t.assignee != nil && *t.assignee == assignee && t.state == "open" && p.body == nil {
 				return nil
@@ -632,8 +635,48 @@ func (p party) assignee() (int64, bool) {
 	return httpapi.ParseID(p.text())
 }
 
-func active(ctx context.Context, tx pgx.Tx, number int64) (known bool, err error) {
-	err = tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE number = $1 AND active)", number).Scan(&known)
+// toTeam gives a conversation to a team, or with 0 to none. Whoever has it keeps it only
+// if they are in that team.
+func (t *talk) toTeam(ctx context.Context, tx pgx.Tx, team int64, p part) error {
+	p.kind = "assignment"
+	if team == 0 {
+		if t.team == nil && p.body == nil {
+			return nil
+		}
+		t.team, t.queued, p.unassigned = nil, false, true
+		_, err := t.add(ctx, tx, p)
+		return err
+	}
+	if known, err := teams.Known(ctx, tx, team); err != nil {
+		return err
+	} else if !known {
+		return httpapi.Invalid(map[string]string{"assignee_id": "There is no such team."})
+	}
+	if t.team != nil && *t.team == team && t.state == "open" && p.body == nil && (t.assignee != nil || t.queued) {
+		return nil
+	}
+	if t.assignee != nil {
+		if stays, err := teams.HasMember(ctx, tx, team, *t.assignee); err != nil {
+			return err
+		} else if !stays {
+			t.assignee = nil
+		}
+	}
+	t.team, p.assignedTeam = &team, &team
+	if t.state != "open" {
+		t.become("open", nil)
+		p.kind = "assign_and_reopen"
+	}
+	if _, err := t.add(ctx, tx, p); err != nil || t.assignee != nil {
+		return err
+	}
+	return t.share(ctx, tx)
+}
+
+// canTake says whether a conversation can be given to someone: not if they would never
+// see it.
+func canTake(ctx context.Context, tx pgx.Tx, number int64) (able bool, err error) {
+	err = tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users u LEFT JOIN roles r ON r.id = u.role WHERE u.number = $1 AND u.active AND (u.administrator OR r.conversations <> 'none'))", number).Scan(&able)
 	return
 }
 
@@ -642,7 +685,7 @@ func (t *talk) takeOn(ctx context.Context, tx pgx.Tx, number int64) error {
 	if t.assignee != nil {
 		return nil
 	}
-	known, err := active(ctx, tx, number)
+	known, err := canTake(ctx, tx, number)
 	if err == nil && known {
 		t.assignee = &number
 	}

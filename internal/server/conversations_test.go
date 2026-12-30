@@ -449,11 +449,12 @@ func TestConversationLists(t *testing.T) {
 	find("teammate_ids", "!=", `null`, a)
 	find("admin_assignee_id", "=", `2`, a)
 	find("open", "=", `true`, c, b)
+	find("team_assignee_id", "=", `null`, c, b, a)
 	find("state", "=", `"closed"`, a)
 	find("source.author.email", "=", `"Rosa@example.com"`, b, a)
 	find("source.author.name", "^", `"ro"`, b, a)
 	find("waiting_since", "=", `null`, a)
-	for _, field := range []string{"tag_ids", "team_assignee_id", "statistics.count_reopens", "x"} {
+	for _, field := range []string{"tag_ids", "statistics.count_reopens", "x"} {
 		mei.want(400, "POST", "/conversations/search", fmt.Sprintf(`{"query":{"field":%q,"operator":"=","value":"1"}}`, field))
 	}
 	mei.want(400, "POST", "/conversations/search", `{"query":{"field":"contact_ids","operator":">","value":"1"}}`)
