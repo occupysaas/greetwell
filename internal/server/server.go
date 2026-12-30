@@ -44,7 +44,7 @@ func New(c Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return secureHeaders(inTime(crossOrigin.Handler(mux), grace), strings.HasPrefix(c.URL, "https://")), nil
+	return secureHeaders(inTime(httpapi.Compatible(crossOrigin.Handler(mux)), grace), strings.HasPrefix(c.URL, "https://")), nil
 }
 
 func routes(c Config) (*http.ServeMux, error) {
@@ -70,8 +70,8 @@ func routes(c Config) (*http.ServeMux, error) {
 	mux.Handle("/{$}", http.RedirectHandler(auth.AppPath+"/", http.StatusFound))
 	mux.Handle(auth.AppPath+"/", http.StripPrefix(auth.AppPath, webApp(c.App)))
 	// Everything else never falls back to the web app: a program that asks for a missing
-	// operation must not get a page with status 200. The compatible API (F4), the widget
-	// (W1) and the help center (H1) get their addresses here.
+	// operation must not get a page with status 200. The compatible API has the root.
+	// The widget (W1) and the help center (H1) get addresses of their own.
 	mux.HandleFunc("/", httpapi.Handle(func(http.ResponseWriter, *http.Request) error {
 		return httpapi.Fail(http.StatusNotFound, "There is nothing at this address.")
 	}))
