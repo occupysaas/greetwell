@@ -157,9 +157,17 @@ func start(ctx context.Context, tx pgx.Tx, with writer, p part, state, subject s
 		return
 	}
 	p.kind, p.public, p.at = "source", true, &at
-	t := &talk{id: id, state: state}
+	t := &talk{id: id, state: state, waitingSince: waiting}
 	if message, err = t.add(ctx, tx, p); err != nil {
 		return
+	}
+	if err = t.follow(ctx, tx); err != nil {
+		return
+	}
+	if t.due != nil {
+		if _, err = tx.Exec(ctx, "UPDATE conversations SET due_at = $2 WHERE id = $1", id, t.due); err != nil {
+			return
+		}
 	}
 	err = t.tell(ctx, tx)
 	return

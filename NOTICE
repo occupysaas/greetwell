@@ -16,7 +16,8 @@ Copyright 2026 The Gidora, Servidora, Sophidora and SereneHR Authors, Apache-2.0
   SereneHR's skeleton came from it at 27fe6fd and 77225d05afbbfbdaa375d28a09ca4beb685da385
 - which copied Servidora, https://github.com/occupysaas/servidora
   at af3b5e9e706ef4a7d9b579605fd4cca0c76185c5
-  and web/src/ui/FileInput.vue at 42a6550ac0c128283675f06326807caec4eb1d1f
+  and web/src/ui/FileInput.vue and the calculation with office hours
+  (internal/sla/schedule.go) at 42a6550ac0c128283675f06326807caec4eb1d1f
 - which copied Gidora, https://github.com/occupysaas/gidora
   at 8fbdf5e2f5da44d9308af10e8fd3e19bff8441af
   and the way notifications are kept, claimed and sent by email (internal/notifications)

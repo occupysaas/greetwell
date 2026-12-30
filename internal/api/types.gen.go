@@ -93,16 +93,19 @@ func (e InboxMessageFrom) Valid() bool {
 
 // Defines values for InboxSort.
 const (
-	Newest  InboxSort = "newest"
-	Waiting InboxSort = "waiting"
+	InboxSortDue     InboxSort = "due"
+	InboxSortNewest  InboxSort = "newest"
+	InboxSortWaiting InboxSort = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the InboxSort enum.
 func (e InboxSort) Valid() bool {
 	switch e {
-	case Newest:
+	case InboxSortDue:
 		return true
-	case Waiting:
+	case InboxSortNewest:
+		return true
+	case InboxSortWaiting:
 		return true
 	default:
 		return false
@@ -184,6 +187,7 @@ func (e NotificationChoice) Valid() bool {
 // Defines values for NotificationKind.
 const (
 	NotificationKindAssignment NotificationKind = "assignment"
+	NotificationKindDue        NotificationKind = "due"
 	NotificationKindMention    NotificationKind = "mention"
 	NotificationKindMessage    NotificationKind = "message"
 	NotificationKindUnassigned NotificationKind = "unassigned"
@@ -193,6 +197,8 @@ const (
 func (e NotificationKind) Valid() bool {
 	switch e {
 	case NotificationKindAssignment:
+		return true
+	case NotificationKindDue:
 		return true
 	case NotificationKindMention:
 		return true
@@ -283,6 +289,51 @@ func (e PresentPeoplePeopleDoing) Valid() bool {
 	case PresentPeoplePeopleDoingReading:
 		return true
 	case PresentPeoplePeopleDoingWriting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResponseClockKind.
+const (
+	Closing    ResponseClockKind = "closing"
+	FirstReply ResponseClockKind = "first_reply"
+	NextReply  ResponseClockKind = "next_reply"
+)
+
+// Valid indicates whether the value is a known member of the ResponseClockKind enum.
+func (e ResponseClockKind) Valid() bool {
+	switch e {
+	case Closing:
+		return true
+	case FirstReply:
+		return true
+	case NextReply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResponseClockResult.
+const (
+	ResponseClockResultCancelled   ResponseClockResult = "cancelled"
+	ResponseClockResultLessThannil ResponseClockResult = "<nil>"
+	ResponseClockResultMet         ResponseClockResult = "met"
+	ResponseClockResultMissed      ResponseClockResult = "missed"
+)
+
+// Valid indicates whether the value is a known member of the ResponseClockResult enum.
+func (e ResponseClockResult) Valid() bool {
+	switch e {
+	case ResponseClockResultCancelled:
+		return true
+	case ResponseClockResultLessThannil:
+		return true
+	case ResponseClockResultMet:
+		return true
+	case ResponseClockResultMissed:
 		return true
 	default:
 		return false
@@ -2088,22 +2139,22 @@ func (e SingleFilterSearchRequestOperator) Valid() bool {
 
 // Defines values for SlaAppliedSlaStatus.
 const (
-	Active    SlaAppliedSlaStatus = "active"
-	Cancelled SlaAppliedSlaStatus = "cancelled"
-	Hit       SlaAppliedSlaStatus = "hit"
-	Missed    SlaAppliedSlaStatus = "missed"
+	SlaAppliedSlaStatusActive    SlaAppliedSlaStatus = "active"
+	SlaAppliedSlaStatusCancelled SlaAppliedSlaStatus = "cancelled"
+	SlaAppliedSlaStatusHit       SlaAppliedSlaStatus = "hit"
+	SlaAppliedSlaStatusMissed    SlaAppliedSlaStatus = "missed"
 )
 
 // Valid indicates whether the value is a known member of the SlaAppliedSlaStatus enum.
 func (e SlaAppliedSlaStatus) Valid() bool {
 	switch e {
-	case Active:
+	case SlaAppliedSlaStatusActive:
 		return true
-	case Cancelled:
+	case SlaAppliedSlaStatusCancelled:
 		return true
-	case Hit:
+	case SlaAppliedSlaStatusHit:
 		return true
-	case Missed:
+	case SlaAppliedSlaStatusMissed:
 		return true
 	default:
 		return false
@@ -2718,11 +2769,24 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// Holiday defines model for Holiday.
+type Holiday struct {
+	// Annual On this day every year.
+	Annual bool `json:"annual"`
+
+	// Date Such as 2026-12-25.
+	Date string `json:"date"`
+	Name string `json:"name"`
+}
+
 // InboxItem defines model for InboxItem.
 type InboxItem struct {
 	// ActiveAt When the last message or note was written, in seconds.
 	ActiveAt int        `json:"activeAt"`
 	Assignee *InboxName `json:"assignee"`
+
+	// Clocks Its response targets, the newest of each kind.
+	Clocks   []ResponseClock `json:"clocks"`
 	Contacts []struct {
 		Email *string `json:"email"`
 		Id    string  `json:"id"`
@@ -2771,7 +2835,7 @@ type InboxName struct {
 	Name string `json:"name"`
 }
 
-// InboxSort `newest` has the last message first, and `waiting` who has waited longest.
+// InboxSort `newest` has the last message first, `waiting` who has waited longest, and `due` the response target that is due first.
 type InboxSort string
 
 // InboxState defines model for InboxState.
@@ -2787,7 +2851,7 @@ type InboxView struct {
 	// Open How many conversations it has now.
 	Open int `json:"open"`
 
-	// Sort `newest` has the last message first, and `waiting` who has waited longest.
+	// Sort `newest` has the last message first, `waiting` who has waited longest, and `due` the response target that is due first.
 	Sort  InboxSort  `json:"sort"`
 	State InboxState `json:"state"`
 
@@ -2801,7 +2865,7 @@ type InboxViewChange struct {
 	Assignee string `json:"assignee"`
 	Name     string `json:"name"`
 
-	// Sort `newest` has the last message first, and `waiting` who has waited longest.
+	// Sort `newest` has the last message first, `waiting` who has waited longest, and `due` the response target that is due first.
 	Sort  InboxSort  `json:"sort"`
 	State InboxState `json:"state"`
 
@@ -2913,7 +2977,7 @@ type Notification struct {
 	Customer *string `json:"customer"`
 	Id       string  `json:"id"`
 
-	// Kind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has.
+	// Kind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon.
 	Kind NotificationKind `json:"kind"`
 	Read bool             `json:"read"`
 }
@@ -2921,7 +2985,7 @@ type Notification struct {
 // NotificationChoice `all`: the list, the browser and email. `list`: only the list.
 type NotificationChoice string
 
-// NotificationKind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has.
+// NotificationKind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon.
 type NotificationKind string
 
 // NotificationSettings defines model for NotificationSettings.
@@ -2931,6 +2995,9 @@ type NotificationSettings struct {
 	Choices  struct {
 		// Assignment `all`: the list, the browser and email. `list`: only the list.
 		Assignment NotificationChoice `json:"assignment"`
+
+		// Due `all`: the list, the browser and email. `list`: only the list.
+		Due NotificationChoice `json:"due"`
 
 		// Mention `all`: the list, the browser and email. `list`: only the list.
 		Mention NotificationChoice `json:"mention"`
@@ -2953,6 +3020,9 @@ type NotificationSettingsChange struct {
 		// Assignment `all`: the list, the browser and email. `list`: only the list.
 		Assignment *NotificationChoice `json:"assignment,omitempty"`
 
+		// Due `all`: the list, the browser and email. `list`: only the list.
+		Due *NotificationChoice `json:"due,omitempty"`
+
 		// Mention `all`: the list, the browser and email. `list`: only the list.
 		Mention *NotificationChoice `json:"mention,omitempty"`
 
@@ -2964,6 +3034,16 @@ type NotificationSettingsChange struct {
 	} `json:"choices,omitempty"`
 	Emails   *bool   `json:"emails,omitempty"`
 	Language *string `json:"language,omitempty"`
+}
+
+// OfficeHours defines model for OfficeHours.
+type OfficeHours struct {
+	// Day 0 is Sunday.
+	Day int `json:"day"`
+
+	// From In minutes after midnight.
+	From int `json:"from"`
+	To   int `json:"to"`
 }
 
 // Permission defines model for Permission.
@@ -3024,6 +3104,48 @@ type PresentPeople struct {
 
 // PresentPeoplePeopleDoing defines model for PresentPeople.People.Doing.
 type PresentPeoplePeopleDoing string
+
+// ResponseClock defines model for ResponseClock.
+type ResponseClock struct {
+	// DueAt In seconds. Null while it is paused, and after its end.
+	DueAt  *int              `json:"dueAt"`
+	Kind   ResponseClockKind `json:"kind"`
+	Missed bool              `json:"missed"`
+
+	// OpensAt When office hours begin again, if it stands still because of them.
+	OpensAt *int `json:"opensAt"`
+
+	// Paused It stands still because the conversation is snoozed or waits for the customer.
+	Paused bool `json:"paused"`
+
+	// Result How it ended. Null while it runs or is paused.
+	Result *ResponseClockResult `json:"result"`
+}
+
+// ResponseClockKind defines model for ResponseClock.Kind.
+type ResponseClockKind string
+
+// ResponseClockResult How it ended. Null while it runs or is paused.
+type ResponseClockResult string
+
+// ResponseTimes defines model for ResponseTimes.
+type ResponseTimes struct {
+	// Closing For closing it. In minutes of office time. Null for no target.
+	Closing *int `json:"closing"`
+
+	// FirstReply For the first answer in a conversation. In minutes of office time. Null for no target.
+	FirstReply *int      `json:"firstReply"`
+	Holidays   []Holiday `json:"holidays"`
+
+	// Hours The office hours of each week. Empty if every hour counts.
+	Hours []OfficeHours `json:"hours"`
+
+	// NextReply For each later answer. In minutes of office time. Null for no target.
+	NextReply *int `json:"nextReply"`
+
+	// Zone An IANA time zone such as Europe/Berlin.
+	Zone string `json:"zone"`
+}
 
 // Rights defines model for Rights.
 type Rights struct {
@@ -5643,6 +5765,28 @@ type ListPeopleParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// TryResponseTimesJSONBody defines body for TryResponseTimes for application/json ContentType.
+type TryResponseTimesJSONBody struct {
+	// At When the customer writes, as a time in the zone of the office hours, such as 2026-12-30T16:00.
+	At string `json:"at"`
+
+	// Closing For closing it. In minutes of office time. Null for no target.
+	Closing *int `json:"closing"`
+
+	// FirstReply For the first answer in a conversation. In minutes of office time. Null for no target.
+	FirstReply *int      `json:"firstReply"`
+	Holidays   []Holiday `json:"holidays"`
+
+	// Hours The office hours of each week. Empty if every hour counts.
+	Hours []OfficeHours `json:"hours"`
+
+	// NextReply For each later answer. In minutes of office time. Null for no target.
+	NextReply *int `json:"nextReply"`
+
+	// Zone An IANA time zone such as Europe/Berlin.
+	Zone string `json:"zone"`
+}
+
 // ListSavedRepliesParams defines parameters for ListSavedReplies.
 type ListSavedRepliesParams struct {
 	Kind   *ListSavedRepliesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -5901,6 +6045,12 @@ type ChangePersonJSONRequestBody = PersonChange
 
 // EnterJSONRequestBody defines body for Enter for application/json ContentType.
 type EnterJSONRequestBody = Presence
+
+// TryResponseTimesJSONRequestBody defines body for TryResponseTimes for application/json ContentType.
+type TryResponseTimesJSONRequestBody TryResponseTimesJSONBody
+
+// SaveResponseTimesJSONRequestBody defines body for SaveResponseTimes for application/json ContentType.
+type SaveResponseTimesJSONRequestBody = ResponseTimes
 
 // AddRoleJSONRequestBody defines body for AddRole for application/json ContentType.
 type AddRoleJSONRequestBody = RoleChange

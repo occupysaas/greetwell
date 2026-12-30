@@ -16,6 +16,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/sla"
 )
 
 // newID is the id of a file.
@@ -132,6 +133,7 @@ type item struct {
 	LinkedObjects   linkedObjects `json:"linked_objects"`
 	AgentTookPart   bool          `json:"ai_agent_participated"`
 	Agent           *string       `json:"ai_agent"`
+	SLA             *sla.Applied  `json:"sla_applied"`
 
 	number int64
 }
@@ -279,8 +281,13 @@ func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
 	if err := v.attach(ctx, sources); err != nil {
 		return nil, err
 	}
+	applied, err := sla.Status(ctx, v.db, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i := range all {
 		c := &all[i]
+		c.SLA = applied[c.number]
 		c.Contacts = map[string]any{"type": "contact.list", "contacts": append([]contactReference{}, people[c.number]...)}
 		for _, p := range sources {
 			if p.conversation != c.number {

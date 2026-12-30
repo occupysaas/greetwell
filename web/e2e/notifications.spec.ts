@@ -168,7 +168,7 @@ for (const [locale, theme] of [['en', 'dark'], ['he', 'light']] as const) {
     await checkPage(mei)
     if (process.env.SHOTS) await mei.screenshot({ path: `${process.env.SHOTS}/notices-${locale}-${test.info().project.name}.png` })
     await mei.goto('/app/account')
-    await expect(mei.locator('main select')).toHaveCount(4)
+    await expect(mei.locator('main select')).toHaveCount(5)
     await checkPage(mei)
     if (process.env.SHOTS) await mei.screenshot({ fullPage: true, path: `${process.env.SHOTS}/settings-${locale}-${test.info().project.name}.png` })
     await mei.context().close()

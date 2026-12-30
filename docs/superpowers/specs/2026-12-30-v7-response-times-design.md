@@ -1,9 +1,10 @@
 # V7: Office hours and response targets, design
 
 - **Issue:** [#16](https://github.com/occupysaas/greetwell/issues/16)
-- **Status:** For the maintainer to review. Nothing is built yet.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below.
 - **Source:** Our own pages and our own API. Version 2.14 of Intercom's description has only the result, `sla_applied`
-  with a name and `hit`, `missed`, `cancelled` or `active`. It doesn't say how that is worked out, so that is ours.
+  with a name and `hit`, `missed`, `cancelled` or `active`, and says what each means. (Corrected while building: this
+  spec said that the description doesn't.) How the time is counted is ours.
   Calculating with working hours comes from Servidora's `internal/sla/schedule.go`, seen at `42a6550`. NOTICE records it.
 
 ## Goal
@@ -11,7 +12,7 @@
 A team promises to answer within, say, four working hours. Everyone sees which conversation is due next, and
 somebody hears of it while there is still time. A night, a weekend or a holiday doesn't count against them.
 
-## For the maintainer to decide
+## Decided by the maintainer
 
 1. **What pauses a clock?** Proposed:
 
@@ -95,8 +96,9 @@ Our own, under `/api/greetwell/1`:
 | `POST /response-times/example` | When a message at a given time would be due, for the form before it is saved |
 
 `GET /inbox` gets `sort=due` and the clocks in each row. In the compatible API, conversations get `sla_applied`: its
-name is the team's, or "Standard". It is `missed` if a clock since the last closing was missed, else `active` if one
-runs, else `hit`, or `cancelled` if all were. `statistics` stays empty until R1.
+name is the team's, or "Standard". As the description says, it is `missed` if any clock ended too late, else `hit` if any
+was met, else `active` if one runs, and `cancelled` if all were. One that is overdue becomes `missed` only when a teammate
+answers. (Corrected while building. The app shows it at once.) `statistics` stays empty until R1.
 
 ## Storage
 

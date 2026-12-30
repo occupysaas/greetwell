@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/sla"
 )
 
 const (
@@ -37,7 +38,7 @@ type filter struct {
 
 var (
 	states = []string{"open", "snoozed", "closed"}
-	sorts  = []string{"newest", "waiting"}
+	sorts  = []string{"newest", "waiting", "due"}
 )
 
 func idOr(text string, words ...string) bool {
@@ -51,7 +52,7 @@ func (f filter) check(wrong map[string]string) {
 		wrong["state"] = "It must be one of: open, snoozed, closed."
 	}
 	if !slices.Contains(sorts, f.Sort) {
-		wrong["sort"] = "It must be one of: newest, waiting."
+		wrong["sort"] = "It must be one of: newest, waiting, due."
 	}
 	if !idOr(f.Assignee, "any", "me", "none") {
 		wrong["assignee"] = "It must be any, me, none or the id of a teammate."
@@ -133,6 +134,8 @@ type row struct {
 	// Notified says that who asks has unread notifications about it.
 	Notified bool      `json:"notified"`
 	Mentions []mention `json:"mentions"`
+	// Clocks are about the response targets: the newest of each kind.
+	Clocks []sla.Shown `json:"clocks"`
 
 	number int64
 	key    string
@@ -159,7 +162,7 @@ func (s *Service) rows(ctx context.Context, u auth.User, condition, key, directi
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(found, func(r pgx.CollectableRow) (row, error) {
+	all, err := pgx.CollectRows(found, func(r pgx.CollectableRow) (row, error) {
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
@@ -167,6 +170,18 @@ func (s *Service) rows(ctx context.Context, u auth.User, condition, key, directi
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(all))
+	for i := range all {
+		ids[i] = all[i].number
+	}
+	clocks, err := sla.Show(ctx, s.DB, ids, time.Now())
+	for i := range all {
+		all[i].Clocks = append([]sla.Shown{}, clocks[all[i].number]...)
+	}
+	return all, err
 }
 
 // keyTime is how PostgreSQL writes the time that a list is sorted by.
@@ -193,8 +208,11 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 		return err
 	}
 	key, direction, sign := "c.active_at", "DESC", "<"
-	if f.Sort == "waiting" {
+	switch f.Sort {
+	case "waiting":
 		key, direction, sign = "coalesce(c.waiting_since, 'infinity')", "ASC", ">"
+	case "due":
+		key, direction, sign = "coalesce(c.due_at, 'infinity')", "ASC", ">"
 	}
 	args := &compat.Query{}
 	condition := u.Access.ConversationsSQL("c", u.Number) + " AND " + f.sql(u, args)

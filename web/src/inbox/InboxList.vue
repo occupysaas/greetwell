@@ -10,6 +10,7 @@ import EmptyState from '../ui/EmptyState.vue'
 import ListPager from '../ui/ListPager.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import { useCursorList } from '../ui/cursorList'
+import { dueText, firstDue, isLate, useNow } from './clocks'
 import { writeFilter, type Filter } from './filter'
 
 type Item = Schemas['InboxItem']
@@ -22,6 +23,8 @@ const list = useCursorList<Item>(async (cursor) => {
 watch(() => JSON.stringify(props.filter), list.restart, { immediate: true })
 useLive((change) => change.kind === 'conversation', list.refresh)
 
+const now = useNow()
+const due = (c: Item) => firstDue(c.clocks)
 const people = (c: Item) => c.contacts.map(nameOf).join(', ') || t('contacts.unnamed')
 const link = (c: Item) => ({ path: '/inbox', query: { ...writeFilter(props.filter), conversation: c.id } })
 const today = (seconds: number) => new Date(seconds * 1000).toDateString() === new Date().toDateString()
@@ -61,6 +64,7 @@ defineExpose({ move, beside, refresh: list.refresh })
         <p v-if="c.title" class="truncate font-bold"><bdi>{{ c.title }}</bdi></p>
         <p v-if="message(c)" class="flex gap-2 text-muted"><span v-if="c.last?.note" class="shrink-0 font-bold">{{ t('inbox.note') }}:</span><span class="min-w-0 truncate"><bdi>{{ message(c) }}</bdi></span></p>
         <p class="flex flex-wrap gap-x-3 text-sm text-muted">
+          <span v-if="due(c)" data-due class="font-bold" :class="isLate(due(c)!, now) ? 'text-accent' : 'text-ink'">{{ dueText(due(c)!, now) }}</span>
           <span v-if="c.snoozedUntil">{{ t('inbox.until', { time: showTime(c.snoozedUntil) }) }}</span>
           <span v-else-if="c.waitingSince">{{ t('inbox.waiting', { time: when(c.waitingSince) }) }}</span>
           <span v-if="c.assignee || c.team" class="wrap-anywhere"><bdi>{{ [c.assignee?.name, c.team?.name].filter(Boolean).join(' · ') }}</bdi></span>
