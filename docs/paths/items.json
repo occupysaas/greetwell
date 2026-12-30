@@ -1,0 +1,506 @@
+[
+ {
+  "id": "F1",
+  "title": "F1: Source policy and project rules",
+  "slug": "f1-source-policy",
+  "needs": [],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "F2",
+  "title": "F2: Talk to support teams",
+  "slug": "f2-interviews",
+  "needs": [],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "F3",
+  "title": "F3: Server and app skeleton from Gidora",
+  "slug": "f3-skeleton-from-gidora",
+  "needs": [
+   "F1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "F4",
+  "title": "F4: API contract and mock server",
+  "slug": "f4-api-contract",
+  "needs": [
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "F5",
+  "title": "F5: Live updates",
+  "slug": "f5-live-updates",
+  "needs": [
+   "F4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "C1",
+  "title": "C1: Contacts and companies",
+  "slug": "c1-contacts-companies",
+  "needs": [
+   "F4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "C2",
+  "title": "C2: Attributes, tags and segments",
+  "slug": "c2-attributes-tags-segments",
+  "needs": [
+   "C1",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A1",
+  "title": "A1: Roles and access",
+  "slug": "a1-roles-access",
+  "needs": [
+   "C1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A2",
+  "title": "A2: Log, export and deletion",
+  "slug": "a2-privacy-log",
+  "needs": [
+   "A1",
+   "V1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V1",
+  "title": "V1: Conversations",
+  "slug": "v1-conversations",
+  "needs": [
+   "C1",
+   "F5"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V2",
+  "title": "V2: Teams and assignment",
+  "slug": "v2-teams-assignment",
+  "needs": [
+   "V1",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V3",
+  "title": "V3: Shared inbox",
+  "slug": "v3-shared-inbox",
+  "needs": [
+   "V2",
+   "F2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V4",
+  "title": "V4: Saved replies and mentions",
+  "slug": "v4-saved-replies",
+  "needs": [
+   "V3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V5",
+  "title": "V5: Conversation search",
+  "slug": "v5-search",
+  "needs": [
+   "V1",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V6",
+  "title": "V6: Tickets",
+  "slug": "v6-tickets",
+  "needs": [
+   "V2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V7",
+  "title": "V7: Office hours and response targets",
+  "slug": "v7-response-times",
+  "needs": [
+   "V2",
+   "N1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "V8",
+  "title": "V8: Automatic rules",
+  "slug": "v8-rules",
+  "needs": [
+   "V6",
+   "C2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "W1",
+  "title": "W1: Widget for websites",
+  "slug": "w1-widget-shell",
+  "needs": [
+   "F4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "W2",
+  "title": "W2: Visitor identity",
+  "slug": "w2-visitor-identity",
+  "needs": [
+   "C1",
+   "W1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "W3",
+  "title": "W3: Live chat in the widget",
+  "slug": "w3-widget-conversations",
+  "needs": [
+   "V1",
+   "W2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "W4",
+  "title": "W4: Limits and spam checks",
+  "slug": "w4-widget-abuse",
+  "needs": [
+   "W3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "W5",
+  "title": "W5: Widget for phone apps",
+  "slug": "w5-phone-widgets",
+  "needs": [
+   "W3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E1",
+  "title": "E1: Answer by email",
+  "slug": "e1-email-channel",
+  "needs": [
+   "V1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E2",
+  "title": "E2: Send from the customer's own domain",
+  "slug": "e2-sending-domains",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H1",
+  "title": "H1: Help center",
+  "slug": "h1-help-center",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H2",
+  "title": "H2: Publish articles from Sophidora",
+  "slug": "h2-articles-from-sophidora",
+  "needs": [
+   "H1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H3",
+  "title": "H3: Articles in several languages",
+  "slug": "h3-help-languages",
+  "needs": [
+   "H1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "Y1",
+  "title": "Y1: Answers from your own model",
+  "slug": "y1-ai-answers",
+  "needs": [
+   "H1",
+   "W3",
+   "A2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "Y2",
+  "title": "Y2: Help for support staff",
+  "slug": "y2-ai-assist",
+  "needs": [
+   "Y1",
+   "V3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "N1",
+  "title": "N1: Notifications",
+  "slug": "n1-notifications",
+  "needs": [
+   "V1",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R1",
+  "title": "R1: Reports",
+  "slug": "r1-reports",
+  "needs": [
+   "V2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R2",
+  "title": "R2: Customer ratings",
+  "slug": "r2-satisfaction",
+  "needs": [
+   "V3",
+   "R1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "S1",
+  "title": "S1: Turn a conversation into a Gidora issue",
+  "slug": "s1-gidora-issues",
+  "needs": [
+   "V3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "S2",
+  "title": "S2: Contacts from SalesCompel",
+  "slug": "s2-salescompel-contacts",
+  "needs": [
+   "C2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "S3",
+  "title": "S3: Discuss a conversation in Whisperwell",
+  "slug": "s3-whisperwell-chat",
+  "needs": [
+   "V3",
+   "P2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I1",
+  "title": "I1: Import from an Intercom account",
+  "slug": "i1-import-intercom",
+  "needs": [
+   "C2",
+   "V6",
+   "H1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I2",
+  "title": "I2: Try a real move, and a guide",
+  "slug": "i2-real-import-check",
+  "needs": [
+   "I1",
+   "E2",
+   "W4"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "P1",
+  "title": "P1: Check with Intercom's own client libraries",
+  "slug": "p1-client-checks",
+  "needs": [
+   "V6",
+   "H1",
+   "C2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P2",
+  "title": "P2: Webhooks",
+  "slug": "p2-webhooks",
+  "needs": [
+   "V1",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P3",
+  "title": "P3: The rest of the API",
+  "slug": "p3-rest-of-api",
+  "needs": [
+   "P1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "L1",
+  "title": "L1: Release pipeline",
+  "slug": "l1-release-pipeline",
+  "needs": [
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "L2",
+  "title": "L2: Security review",
+  "slug": "l2-security-review",
+  "needs": [
+   "I2",
+   "P1",
+   "V4",
+   "V5",
+   "V7",
+   "R1",
+   "A2"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "L3",
+  "title": "L3: Release 0.1.0",
+  "slug": "l3-release-0-1-0",
+  "needs": [
+   "L1",
+   "L2"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ }
+]
