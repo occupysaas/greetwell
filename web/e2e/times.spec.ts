@@ -117,7 +117,7 @@ for (const [locale, theme] of [['he', 'dark'], ['de', 'light']] as const) {
     await checkPage(page)
     await shot('talk')
     await open(page, '/app/team', locale, theme)
-    await page.getByRole('tab').last().click()
+    await page.getByRole('tab').nth(3).click()
     await page.getByRole('listitem').filter({ hasText: `Desk ${word}` }).getByRole('button').first().click()
     const form = page.getByRole('dialog')
     await form.getByRole('checkbox').first().uncheck()

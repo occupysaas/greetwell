@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { checkPage, open } from './helpers'
+import { checkPage, colleague, open } from './helpers'
 import { password } from './setup'
 
 const unique = () => Math.random().toString(36).slice(2, 10)
@@ -52,7 +52,7 @@ test('a role decides what someone sees', async ({ page, browser, baseURL }) => {
   await context.close()
 })
 
-test('a team, and being away', async ({ page }) => {
+test('a team, and being away', async ({ page, browser, baseURL }) => {
   const word = unique()
   await open(page, '/app/team')
   await page.getByRole('tab', { name: 'Teams' }).click()
@@ -74,19 +74,22 @@ test('a team, and being away', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(row).toHaveCount(0)
 
-  await open(page, '/app/account')
-  const handsOver = page.getByLabel('Hand over when customers answer')
+  // The setting belongs to an account, and tests run at the same time.
+  const theirs = await colleague(browser, baseURL!)
+  await open(theirs, '/app/account')
+  const handsOver = theirs.getByLabel('Hand over when customers answer')
   const was = await handsOver.isChecked()
   await handsOver.click()
   await expect(handsOver).toBeEnabled()
-  await page.reload()
+  await theirs.reload()
   await expect(handsOver).toBeChecked({ checked: !was })
 
   // What couldn't be saved doesn't look saved.
-  await page.route('**/admins/*/away', (route) => route.abort())
+  await theirs.route('**/admins/*/away', (route) => route.abort())
   await handsOver.click()
-  await expect(page.getByText('Something went wrong.')).toBeVisible()
+  await expect(theirs.getByText('Something went wrong.')).toBeVisible()
   await expect(handsOver).toBeChecked({ checked: !was })
+  await theirs.context().close()
 })
 
 for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']] as const) {
