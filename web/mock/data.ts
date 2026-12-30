@@ -1,0 +1,77 @@
+// The made-up data that the mock server starts with: the support desk of a bicycle shop.
+import type { components } from '../src/api/schema'
+
+type Schemas = components['schemas']
+export type Contact = Schemas['contact'] & { id: string }
+export type Company = Schemas['company'] & { id: string }
+export type Conversation = Schemas['conversation'] & { id: string; conversation_parts: { conversation_parts: Schemas['conversation_part'][] } }
+
+export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true }
+
+const start = Date.UTC(2026, 11, 28, 9) / 1000
+const minutes = (n: number) => start + n * 60
+const admin = (id: number, name: string, job_title: string, team_ids: number[]) => ({
+  type: 'admin', id: String(id), name, email: `${name.split(' ')[0]!.toLowerCase()}@example.com`, job_title,
+  away_mode_enabled: false, away_mode_reassign: false, has_inbox_seat: true, team_ids, avatar: null,
+})
+export const admins = [admin(1, 'Ada Bello', 'Owner', [11]), admin(2, 'Mei Tanaka', 'Workshop lead', [12]), admin(3, 'Jonas Weber', 'Mechanic', [12])]
+
+export const contactId = (n: number) => String(n).padStart(24, '0')
+export function newContact(n: number, role: string, name: string | null, email: string, more: Partial<Contact> = {}): Contact {
+  return {
+    type: 'contact', id: contactId(n), external_id: null, workspace_id: 'greetwell', role, email, phone: null, name, owner_id: null,
+    has_hard_bounced: false, marked_email_as_spam: false, unsubscribed_from_emails: false,
+    created_at: start, updated_at: start, signed_up_at: null, last_seen_at: null, custom_attributes: {}, ...more,
+  }
+}
+const contacts = () => [
+  newContact(1, 'user', 'Rosa Almeida', 'rosa@example.com', { external_id: 'customer-1', owner_id: 1, signed_up_at: start, custom_attributes: { bicycle: 'Tourer 3' } }),
+  newContact(2, 'user', 'Noa Levi', 'noa@example.com', { external_id: 'customer-2', signed_up_at: start }),
+  newContact(3, 'user', 'Tomasz Zielinski', 'tomasz@example.com', { external_id: 'customer-3', signed_up_at: start }),
+  newContact(4, 'lead', null, 'visitor@example.com'),
+]
+export function newCompany(id: string, company_id: string, name: string): Company {
+  return { type: 'company', id, company_id, name, app_id: 'greetwell', created_at: start, updated_at: start, session_count: 0, user_count: 0, custom_attributes: {} }
+}
+const companies = () => [newCompany('501', 'hill-couriers', 'Hill Couriers'), newCompany('502', 'river-tours', 'River Tours')]
+
+export type Author = Schemas['conversation_part_author']
+export const fromContact = (c: Contact): Author => ({ type: c.role, id: c.id, name: c.name, email: c.email })
+export const fromAdmin = (id: string | undefined): Author => {
+  const found = admins.find((a) => a.id === id) ?? admins[0]!
+  return { type: 'admin', id: found.id, name: found.name, email: found.email }
+}
+export function newPart(id: number, part_type: string, body: string | null, author: Author, at: number): Schemas['conversation_part'] {
+  return { type: 'conversation_part', id: String(id), part_type, body, created_at: at, updated_at: at, notified_at: at, assigned_to: null, author, attachments: [], external_id: null, redacted: false }
+}
+function conversation(id: number, from: Contact, title: string, body: string, assignee: number | null, at: number, parts: Schemas['conversation_part'][], state: 'open' | 'closed' = 'open'): Conversation {
+  return {
+    type: 'conversation', id: String(id), title, created_at: minutes(at), updated_at: parts.at(-1)?.created_at ?? minutes(at),
+    waiting_since: parts.length ? null : minutes(at), snoozed_until: null, open: state === 'open', state, read: parts.length > 0, priority: 'not_priority',
+    admin_assignee_id: assignee, team_assignee_id: 12, tags: { type: 'tag.list', tags: [] },
+    source: { type: 'conversation', id: `${id}0`, delivered_as: 'customer_initiated', subject: '', body: `<p>${body}</p>`, author: fromContact(from), attachments: [], url: null, redacted: false },
+    contacts: { type: 'contact.list', contacts: [{ type: 'contact', id: from.id, external_id: from.external_id }] },
+    conversation_parts: { type: 'conversation_part.list', conversation_parts: parts, total_count: parts.length },
+  }
+}
+export const seed = () => {
+  const people = contacts()
+  return {
+    user: ada as Schemas['User'] | null,
+    tokens: [] as Schemas['Token'][],
+    contacts: people,
+    companies: companies(),
+    conversations: [
+      conversation(101, people[0]!, 'Squeaking brakes', 'My brakes squeak since the last service.', 3, 0, [
+        newPart(1011, 'comment', '<p>Does it also happen when they are dry?</p>', fromAdmin('3'), minutes(12)),
+        // Only teammates may see this one.
+        newPart(1012, 'note', '<p>We used the old pads here. Offer a free exchange.</p>', fromAdmin('2'), minutes(15)),
+        newPart(1013, 'comment', '<p>Yes, all the time.</p>', fromContact(people[0]!), minutes(40)),
+      ]),
+      conversation(102, people[3]!, 'Opening hours', 'Are you open on Sunday?', null, 60, []),
+      conversation(103, people[1]!, 'Invoice', 'Can I get the invoice again?', 1, -300, [newPart(1031, 'comment', '<p>I have sent it to you.</p>', fromAdmin('1'), minutes(-280))], 'closed'),
+    ],
+    nextId: 1000,
+  }
+}
+export type State = ReturnType<typeof seed>

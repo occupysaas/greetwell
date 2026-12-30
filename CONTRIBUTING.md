@@ -29,7 +29,8 @@ easiest to get wrong:
 - **Take the API description from Intercom's MIT-licensed repository,** record the
   commit and keep the notice. Its documentation site may be read, but nothing
   from it may be copied.
-- **Run only the client libraries that the policy names.** Intercom's Python
+- **Read and run only the client libraries that the policy names,** and copy
+  nothing from them. Intercom's Python
   library has no licence, so don't use it.
 - **Don't read the code of Chatwoot or Zammad.** Chatwoot may be used as a program.
 - **Don't test against Intercom.** Nobody observes an Intercom account for
@@ -102,10 +103,24 @@ shouldn't be the one that reviews it.
 | `/app/` | The web app, in `web/`. `/` leads there |
 | `/api/greetwell/1/` | Greetwell's own API, described in `api/openapi.json` |
 | `/widget/`, `/help/` | Kept free for the widget and the help center |
-| Everything else | 404 in JSON, until the compatible API comes |
+| Everything else | The compatible API, such as `/contacts`. 404 in JSON until an operation is built |
 
 A fix to code that came from a sibling project may be needed there too: [NOTICE](NOTICE) lists
 them. Say so in the pull request.
+
+## The API contract
+
+`api/openapi.json` says what the server answers. It is made from `api/own.json`, which is written by
+hand, and from the operations of Intercom's that `api/operations.json` lists. Don't edit it, or the Go
+and TypeScript types, by hand.
+
+- **Building an operation of Intercom's:** move it from `planned` to `built` in `operations.json`, and
+  add its route.
+- **Adding one of our own:** describe it in `own.json`.
+- **Then,** in `api/`: `npm ci` once, and `npm run generate`. After adding an operation of Intercom's
+  that wasn't listed, run `npm run extract` first.
+
+`npm run dev:mock` in `web/` runs the web app without a server, with the made-up data in `web/mock/`.
 
 ## Running a part of the tests
 

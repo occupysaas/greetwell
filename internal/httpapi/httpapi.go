@@ -42,10 +42,11 @@ func Handle(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 	}
 }
 
-// WriteError answers with err.
+// WriteError answers with err, in the form of the API that was asked.
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	var known *Error
 	var pg *pgconn.PgError
+	id := newRequestID()
 	switch {
 	case errors.As(err, &known):
 	case errors.As(err, &pg) && (pg.Code == "22021" || pg.Code == "22P05"):
@@ -56,9 +57,13 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		known = Fail(http.StatusConflict, "Someone else changed this at the same moment. Try again.")
 	default:
 		if r.Context().Err() == nil {
-			slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+			slog.Error("request failed", "request_id", id, "method", r.Method, "path", r.URL.Path, "error", err)
 		}
 		known = Fail(http.StatusInternalServerError, "Something went wrong on the server.")
+	}
+	if IsCompatible(r.URL.Path) {
+		JSON(w, known.Status, known.list(id))
+		return
 	}
 	JSON(w, known.Status, problem{detail{known.Message, known.Fields}})
 }

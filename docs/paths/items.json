@@ -59,7 +59,8 @@
   "slug": "c2-attributes-tags-segments",
   "needs": [
    "C1",
-   "A1"
+   "A1",
+   "V1"
   ],
   "labels": [
    "path"
@@ -151,7 +152,8 @@
   "title": "V6: Tickets",
   "slug": "v6-tickets",
   "needs": [
-   "V2"
+   "V2",
+   "C2"
   ],
   "labels": [
    "path"

@@ -12,7 +12,7 @@ Issue: [#4](https://github.com/occupysaas/greetwell/issues/4)
 
 If this seems to need more, raise it on the issue rather than widening the item.
 
-- Take the operations that 0.1.0 needs from Intercom's MIT-licensed `descriptions/2.19/api.intercom.io.yaml`, with a script as in Gidora.
+- Take the operations that 0.1.0 needs from Intercom's MIT-licensed `descriptions/2.14/api.intercom.io.yaml`, with a script as in Gidora.
 - Record the commit, the source of each operation, and the MIT notice.
 - Answer to the version header that clients send.
 - Our own operations under a path of our own, for the widget and for administration.
