@@ -224,11 +224,7 @@ func (e *export) json(name string, value any) error {
 	if err != nil {
 		return err
 	}
-	return encode(w, value, "")
-}
-
-func encode(w io.Writer, value any, prefix string) error {
-	data, err := json.MarshalIndent(value, prefix, "  ")
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -262,12 +258,15 @@ type talk struct {
 	State   string    `json:"state"`
 	Created time.Time `json:"createdAt"`
 	// LeftOut is how many messages of other customers aren't here.
-	LeftOut  int       `json:"messagesOfOthersLeftOut"`
-	Messages []message `json:"messages"`
+	LeftOut int `json:"messagesOfOthersLeftOut"`
 }
 
-// each calls do for every conversation, with what the customer can see.
-func (e *export) each(ctx context.Context, do func(talk) error) error {
+// said is true for the parts p that have something to read. Others only say what happened.
+const said = "(p.body_text <> '' OR p.redacted OR p.kind IN ('source', 'comment', 'quick_reply') OR EXISTS (SELECT FROM customer_files f WHERE f.part_id = p.id))"
+
+// each goes through the conversations, with what the customer can see. It keeps only one
+// message in memory, because a conversation can be very long.
+func (e *export) each(ctx context.Context, begin func(talk) error, do func(message) error, end func() error) error {
 	rows, err := e.tx.Query(ctx, "SELECT id FROM conversations WHERE id IN "+theirs+" ORDER BY created_at, id", e.id)
 	if err != nil {
 		return err
@@ -277,49 +276,109 @@ func (e *export) each(ctx context.Context, do func(talk) error) error {
 		return err
 	}
 	for _, id := range ids {
-		t := talk{ID: strconv.FormatInt(id, 10), Messages: []message{}}
+		t := talk{ID: strconv.FormatInt(id, 10)}
 		// The subject belongs to the first message.
 		if err := e.tx.QueryRow(ctx, `SELECT coalesce((SELECT c.subject FROM customer_parts p WHERE p.conversation_id = c.id AND p.kind = 'source' AND `+readable+`), ''), c.state, c.created_at,
-				(SELECT count(*) FROM customer_parts p WHERE p.conversation_id = c.id AND p.author_type IN ('user', 'lead') AND p.contact_id IS DISTINCT FROM $1 AND p.kind IN ('source', 'comment', 'quick_reply'))
+				(SELECT count(*) FROM customer_parts p WHERE p.conversation_id = c.id AND p.author_type IN ('user', 'lead') AND p.contact_id IS DISTINCT FROM $1 AND `+said+`)
 			FROM conversations c WHERE c.id = $2`, e.id, id).Scan(&t.Subject, &t.State, &t.Created, &t.LeftOut); err != nil {
+			return err
+		}
+		if err := begin(t); err != nil {
 			return err
 		}
 		rows, err := e.tx.Query(ctx, `SELECT p.id, p.created_at, p.author_type, p.admin_name, coalesce(p.body_text, ''), p.options, p.redacted,
 				ARRAY(SELECT f.name FROM customer_files f WHERE f.part_id = p.id ORDER BY f.position), ARRAY(SELECT f.position FROM customer_files f WHERE f.part_id = p.id ORDER BY f.position)
-			FROM customer_parts p WHERE p.conversation_id = $2 AND `+readable+` AND (p.body_text <> '' OR p.redacted OR p.kind IN ('source', 'comment', 'quick_reply')) ORDER BY p.created_at, p.id`, e.id, id)
+			FROM customer_parts p WHERE p.conversation_id = $2 AND `+readable+` AND `+said+` ORDER BY p.created_at, p.id`, e.id, id)
 		if err != nil {
 			return err
 		}
-		if t.Messages, err = pgx.AppendRows(t.Messages, rows, func(row pgx.CollectableRow) (m message, err error) {
-			var part int64
-			var author string
-			var options []struct {
-				Text string `json:"text"`
-			}
-			var names []string
-			var positions []int
-			err = row.Scan(&part, &m.At, &author, &m.Name, &m.Text, &options, &m.Removed, &names, &positions)
-			switch author {
-			case "user", "lead":
-				m.From = "customer"
-			case "admin":
-				m.From = "team"
-			default:
-				m.From = "automatic"
-			}
-			for _, o := range options {
-				m.Choices = append(m.Choices, o.Text)
-			}
-			m.Files = attachments("", part, positions, names)
-			return m, err
-		}); err != nil {
+		if err := stream(e, rows, readMessage, do); err != nil {
 			return err
 		}
-		if err := do(t); err != nil {
+		if err := end(); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func readMessage(row pgx.CollectableRow) (m message, err error) {
+	var part int64
+	var author string
+	var options []struct {
+		Text string `json:"text"`
+	}
+	var names []string
+	var positions []int
+	err = row.Scan(&part, &m.At, &author, &m.Name, &m.Text, &options, &m.Removed, &names, &positions)
+	switch author {
+	case "user", "lead":
+		m.From = "customer"
+	case "admin":
+		m.From = "team"
+	default:
+		m.From = "automatic"
+	}
+	for _, o := range options {
+		m.Choices = append(m.Choices, o.Text)
+	}
+	m.Files = attachments("", part, positions, names)
+	return m, err
+}
+
+// stream writes each row before it reads the next.
+func stream[T any](e *export, rows pgx.Rows, read pgx.RowToFunc[T], do func(T) error) error {
+	defer rows.Close()
+	for rows.Next() {
+		one, err := read(rows)
+		if err != nil {
+			return err
+		}
+		_ = e.conn.SetWriteDeadline(time.Now().Add(pause))
+		if err := do(one); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+// array writes a JSON list, one element at a time.
+type array struct {
+	w      io.Writer
+	indent string
+	more   bool
+}
+
+// next writes what stands before an element.
+func (a *array) next() error {
+	before := "[\n"
+	if a.more {
+		before = ",\n"
+	}
+	a.more = true
+	_, err := io.WriteString(a.w, before+a.indent)
+	return err
+}
+
+func (a *array) add(value any) error {
+	if err := a.next(); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(value, a.indent, "  ")
+	if err != nil {
+		return err
+	}
+	_, err = a.w.Write(data)
+	return err
+}
+
+func (a *array) end() error {
+	text := "[]"
+	if a.more {
+		text = "\n" + strings.TrimSuffix(a.indent, "  ") + "]"
+	}
+	_, err := io.WriteString(a.w, text)
+	return err
 }
 
 func attachments(folder string, part int64, positions []int, names []string) []attached {
@@ -335,23 +394,30 @@ func (e *export) talks(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	before := "[\n  "
+	all := array{w: w, indent: "  "}
+	var messages array
 	if err := e.each(ctx, func(t talk) error {
-		if _, err := io.WriteString(w, before); err != nil {
+		if err := all.next(); err != nil {
 			return err
 		}
-		before = "  ,"
-		_ = e.conn.SetWriteDeadline(time.Now().Add(pause))
-		return encode(w, t, "  ")
+		head, err := json.MarshalIndent(t, "  ", "  ")
+		if err != nil {
+			return err
+		}
+		// The messages come into the same object, so its end has to wait.
+		_, err = fmt.Fprintf(w, "%s,\n    \"messages\": ", strings.TrimSuffix(string(head), "\n  }"))
+		messages = array{w: w, indent: "      "}
+		return err
+	}, func(m message) error { return messages.add(m) }, func() error {
+		if err := messages.end(); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, "\n  }")
+		return err
 	}); err != nil {
 		return err
 	}
-	if before == "[\n  " {
-		_, err = io.WriteString(w, "[]\n")
-	} else {
-		_, err = io.WriteString(w, "]\n")
-	}
-	return err
+	return all.end()
 }
 
 // files writes the files that sql finds, one at a time.
@@ -422,14 +488,19 @@ type note struct {
 
 // private writes what only teammates see.
 func (e *export) private(ctx context.Context) error {
+	w, err := e.create("private/notes.json", zip.Deflate)
+	if err != nil {
+		return err
+	}
+	list := array{w: w, indent: "  "}
+	add := func(n note) error { return list.add(n) }
 	rows, err := e.tx.Query(ctx, "SELECT n.created_at, u.name, n.body FROM contact_notes n LEFT JOIN users u ON u.number = n.author WHERE n.contact_id = $1 ORDER BY n.created_at, n.id", e.id)
 	if err != nil {
 		return err
 	}
-	list, err := pgx.AppendRows([]note{}, rows, func(row pgx.CollectableRow) (n note, err error) {
+	if err := stream(e, rows, func(row pgx.CollectableRow) (n note, err error) {
 		return n, row.Scan(&n.At, &n.Author, &n.Text)
-	})
-	if err != nil {
+	}, add); err != nil {
 		return err
 	}
 	rows, err = e.tx.Query(ctx, `SELECT p.id, p.conversation_id::text, p.created_at, u.name, coalesce(p.body_text, ''), ARRAY(SELECT f.name FROM conversation_files f WHERE f.part_id = p.id ORDER BY f.position),
@@ -438,17 +509,17 @@ func (e *export) private(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if list, err = pgx.AppendRows(list, rows, func(row pgx.CollectableRow) (n note, err error) {
+	if err := stream(e, rows, func(row pgx.CollectableRow) (n note, err error) {
 		var part int64
 		var names []string
 		var positions []int
 		err = row.Scan(&part, &n.Conversation, &n.At, &n.Author, &n.Text, &names, &positions)
 		n.Files = attachments("private/", part, positions, names)
 		return n, err
-	}); err != nil {
+	}, add); err != nil {
 		return err
 	}
-	if err := e.json("private/notes.json", list); err != nil {
+	if err := list.end(); err != nil {
 		return err
 	}
 	return e.files(ctx, `SELECT f.id, f.part_id, f.position, f.name, f.content_type FROM conversation_files f JOIN conversation_parts p ON p.id = f.part_id

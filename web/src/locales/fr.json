@@ -387,6 +387,7 @@
   "picker.remove": "Retirer {name}",
   "picker.suggested": "Suggestions : {count}. Utilisez les flèches pour choisir.",
   "privacy.choice": "Conserver les conversations fermées",
+  "privacy.countFirst": "Regardez combien seraient supprimées, puis enregistrez.",
   "privacy.days": "Jours après le dernier message",
   "privacy.daysHint": "De 30 à 3650. Une année en compte 365.",
   "privacy.daysWrong": "Saisissez un nombre de 30 à 3650.",

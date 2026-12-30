@@ -387,6 +387,7 @@
   "picker.remove": "הוצאת {name}",
   "picker.suggested": "הצעות: {count}. לבחירה השתמשו במקשי החיצים.",
   "privacy.choice": "שמירת שיחות סגורות",
+  "privacy.countFirst": "יש לבדוק כמה יימחקו, ואז לשמור.",
   "privacy.days": "ימים אחרי ההודעה האחרונה",
   "privacy.daysHint": "מ־30 עד 3650. בשנה יש 365.",
   "privacy.daysWrong": "יש להזין מספר מ־30 עד 3650.",

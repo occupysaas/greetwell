@@ -387,6 +387,7 @@
   "picker.remove": "{name} herausnehmen",
   "picker.suggested": "Vorschläge: {count}. Wählen Sie mit den Pfeiltasten.",
   "privacy.choice": "Geschlossene Unterhaltungen behalten",
+  "privacy.countFirst": "Sieh dir an, wie viele gelöscht würden, und speichere dann.",
   "privacy.days": "Tage nach der letzten Nachricht",
   "privacy.daysHint": "Von 30 bis 3650. Ein Jahr hat 365.",
   "privacy.daysWrong": "Gib eine Zahl von 30 bis 3650 ein.",

@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -289,6 +291,11 @@ func TestExport(t *testing.T) {
 	ada.talk(200, id, "customers", fmt.Sprintf(`{"admin_id":"1","customer":{"intercom_user_id":%q}}`, kim))
 	ada.writes(id, kim, "OTHERS secret")
 	ada.begin(kim, "OTHERS own")
+	// A reply that opens the conversation again is a part of another kind. It can be only a file.
+	for i, who := range []string{kim, rosa} {
+		ada.talk(200, id, "parts", `{"message_type":"close","type":"admin","admin_id":"1"}`)
+		ada.talk(200, id, "reply", fmt.Sprintf(`{"message_type":"comment","type":"user","intercom_user_id":%q,"attachment_files":[{"name":%q,"content_type":"text/plain","data":"b25seQ=="}]}`, who, []string{"OTHERS.txt", "only.txt"}[i]))
+	}
 
 	files := ada.export(rosa, "language=de")
 	all := everything(files)
@@ -302,7 +309,7 @@ func TestExport(t *testing.T) {
 			t.Errorf("the export has %q", wrong)
 		}
 	}
-	if len(files) != 5 {
+	if len(files) != 6 {
 		t.Errorf("the export has %d files", len(files))
 	}
 	if page := files["conversations.html"]; strings.Contains(page, "<script") || !strings.Contains(page, `lang="de"`) || !strings.Contains(page, "default-src 'none'") {
@@ -324,8 +331,9 @@ func TestExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "conversations", len(talks), 1)
-	equal(t, "of others", talks[0].MessagesOfOthersLeftOut, 1)
-	equal(t, "messages", len(talks[0].Messages), 2)
+	equal(t, "of others", talks[0].MessagesOfOthersLeftOut, 2)
+	equal(t, "messages", len(talks[0].Messages), 3)
+	equal(t, "only a file", files[talks[0].Messages[2].Files[0].Path], "only")
 	equal(t, "from", talks[0].Messages[0].From+talks[0].Messages[1].From, "customerteam")
 	for i, want := range []string{"label", "second"} {
 		equal(t, "file", files[talks[0].Messages[1].Files[i].Path], want)
@@ -353,7 +361,7 @@ func TestExport(t *testing.T) {
 		t.Error("after leaving, the export isn't only what they wrote")
 	}
 	// Someone without any conversation.
-	equal(t, "none", ada.export(ada.contact(`{"email":"x@example.com"}`), "")["conversations.json"], "[]\n")
+	equal(t, "none", ada.export(ada.contact(`{"email":"x@example.com"}`), "")["conversations.json"], "[]")
 }
 
 func TestWhoMayExport(t *testing.T) {
@@ -396,6 +404,17 @@ func TestDeletingAContactLeavesNothing(t *testing.T) {
 	ada.writes(shared, kim, "Kim stays")
 	ada.talk(200, shared, "reply", fmt.Sprintf(`{"message_type":"comment","type":"user","intercom_user_id":%q,"body":"zebra again","attachment_files":[{"name":"zebra.txt","content_type":"text/plain","data":"emVicmE="}]}`, rosa))
 	ada.writes(left, rosa, "zebra visited")
+	// Something redacted before leaves nothing either, not even which answer they chose.
+	ada.talk(200, shared, "reply", `{"message_type":"quick_reply","type":"admin","admin_id":"1","reply_options":[{"text":"Yes","uuid":"zebra-choice"}]}`)
+	c := ada.talk(200, shared, "reply", fmt.Sprintf(`{"message_type":"quick_reply","type":"user","intercom_user_id":%q,"reply_options":[{"text":"Yes","uuid":"zebra-choice"}]}`, rosa))
+	parts := c.at("conversation_parts", "conversation_parts").([]any)
+	chosen := fmt.Sprintf(`{"type":"conversation_part","conversation_id":%q,"conversation_part_id":%q}`, shared, parts[len(parts)-1].(map[string]any)["id"])
+	before := s.entries()
+	ada.want(200, "POST", "/conversations/redact", chosen)
+	ada.want(200, "POST", "/conversations/redact", chosen)
+	equal(t, "entries for redacting twice", s.entries(), before+1)
+	// The offer is what the team wrote, and stays.
+	s.exec("UPDATE conversation_parts SET options = NULL WHERE author_type = 'admin'")
 	ada.want(200, "DELETE", "/conversations/"+left+"/customers/"+rosa, `{"admin_id":"1"}`)
 	r := ada.want(200, "GET", own+"/contacts/"+rosa+"/deletion", "")
 	equal(t, "goes", r.at("conversations"), 1.0)
@@ -427,6 +446,41 @@ func TestDeletingAContactLeavesNothing(t *testing.T) {
 	}
 	same(t, "search", ada.find("zebra"))
 	same(t, "search for the others", ada.find("kim stays"), shared)
+}
+
+// output keeps what the server writes. Tests run at the same time, so it holds a lock.
+type output struct {
+	sync.Mutex
+	strings.Builder
+}
+
+func (o *output) Write(p []byte) (int, error) {
+	o.Lock()
+	defer o.Unlock()
+	return o.Builder.Write(p)
+}
+
+// Whoever restores a backup needs the ids of all that would come back, also of those that were
+// merged when the backup was older.
+func TestDeletedIdsAreInTheOutput(t *testing.T) {
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	first, second, rosa := ada.contact(`{"role":"lead"}`), ada.contact(`{"role":"lead"}`), ada.contact(`{"email":"rosa@example.com"}`)
+	for _, lead := range []string{first, second} {
+		ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, lead, rosa))
+	}
+	var out output
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	defer slog.SetDefault(old)
+	ada.want(200, "DELETE", "/contacts/"+rosa, "")
+	out.Lock()
+	defer out.Unlock()
+	for _, id := range []string{first, second, rosa} {
+		if !strings.Contains(out.String(), `msg="a contact was deleted" contact=`+id) {
+			t.Errorf("%s isn't in %s", id, out.String())
+		}
+	}
 }
 
 func TestRetention(t *testing.T) {

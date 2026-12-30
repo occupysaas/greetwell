@@ -35,12 +35,11 @@ article { border: 1px solid #767676; border-radius: 4px; padding: .5rem 1rem; ma
 {{end}}{{define "talk"}}<section>
 <h2>{{day .Talk.Created}}{{with .Talk.Subject}} · <bdi>{{.}}</bdi>{{end}}</h2>
 {{with .Others}}<p class="muted">{{.}}</p>{{end}}
-{{$t := .T}}{{range .Talk.Messages}}<article>
+{{end}}{{define "message"}}{{$t := .T}}{{with .Message}}<article>
 <p class="muted"><strong>{{if .Name}}<bdi>{{.Name}}</bdi>{{else}}{{index $t .From}}{{end}}</strong> · {{day .At}}</p>
 {{if .Removed}}<p><em>{{$t.removed}}</em></p>{{end}}<div class="text" dir="auto">{{.Text}}</div>
 {{with .Choices}}<ul>{{range .}}<li dir="auto">{{.}}</li>{{end}}</ul>{{end}}{{with .Files}}<ul>{{range .}}<li><a href="{{.Path}}" download><bdi>{{.Name}}</bdi></a></li>{{end}}</ul>{{end}}</article>
-{{end}}</section>
-{{end}}`))
+{{end}}{{end}}`))
 
 func (e *export) page(ctx context.Context) error {
 	w, err := e.create("conversations.html", zip.Deflate)
@@ -71,8 +70,12 @@ func (e *export) page(ctx context.Context) error {
 		return err
 	}
 	if err := e.each(ctx, func(t talk) error {
-		_ = e.conn.SetWriteDeadline(time.Now().Add(pause))
 		return page.ExecuteTemplate(w, "talk", map[string]any{"Talk": t, "T": texts, "Others": count("export.othersLeftOut", t.LeftOut)})
+	}, func(m message) error {
+		return page.ExecuteTemplate(w, "message", map[string]any{"Message": m, "T": texts})
+	}, func() error {
+		_, err := io.WriteString(w, "</section>\n")
+		return err
 	}); err != nil {
 		return err
 	}

@@ -46,8 +46,8 @@ BEGIN
         UNION SELECT conversation_id FROM conversation_parts WHERE contact_id = OLD.id) ORDER BY id FOR UPDATE;
     DELETE FROM conversations c WHERE id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = OLD.id)
         AND NOT EXISTS (SELECT FROM conversation_contacts o WHERE o.conversation_id = c.id AND o.contact_id <> OLD.id);
-    SELECT array_agg(p.id) INTO theirs FROM conversation_parts p WHERE p.contact_id = OLD.id AND NOT p.redacted
-        AND (p.body IS NOT NULL OR p.kind = 'source' OR EXISTS (SELECT FROM conversation_files f WHERE f.part_id = p.id));
+    SELECT array_agg(p.id) INTO theirs FROM conversation_parts p WHERE p.contact_id = OLD.id
+        AND (p.body IS NOT NULL OR p.choice IS NOT NULL OR p.kind = 'source' OR EXISTS (SELECT FROM conversation_files f WHERE f.part_id = p.id));
     IF theirs IS NOT NULL THEN
         DELETE FROM conversation_files WHERE part_id = ANY (theirs);
         DELETE FROM mentions WHERE part_id = ANY (theirs);

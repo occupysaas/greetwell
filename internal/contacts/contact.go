@@ -508,8 +508,16 @@ func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, u auth.U
 	yes := true
 	out := reference{Type: "contact", Deleted: &yes}
 	id := r.PathValue("contact_id")
+	var merged []string
 	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		if err := lockConversations(r.Context(), tx, id); err != nil {
+			return err
+		}
+		// The lock keeps another from being merged into it meanwhile.
+		if err := tx.QueryRow(r.Context(), "SELECT id FROM contacts WHERE id = $1 FOR UPDATE", id).Scan(&id); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(r.Context(), "SELECT ARRAY(SELECT id FROM merged_contacts WHERE into_id = $1)", id).Scan(&merged); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(r.Context(), "DELETE FROM contacts WHERE id = $1 RETURNING id, external_id", id).Scan(&out.ID, &out.ExternalID); err != nil {
@@ -523,8 +531,11 @@ func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, u auth.U
 	if err != nil {
 		return err
 	}
-	// Whoever restores a backup needs these ids: see docs/privacy.md.
-	slog.Info("a contact was deleted", "contact", id)
+	// Whoever restores a backup needs these ids: see docs/privacy.md. In an older backup, those
+	// that were merged into it are still contacts of their own.
+	for _, one := range append(merged, id) {
+		slog.Info("a contact was deleted", "contact", one)
+	}
 	httpapi.JSON(w, http.StatusOK, out)
 	return nil
 }

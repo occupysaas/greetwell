@@ -28,21 +28,32 @@ const chosen = computed(() => {
 })
 
 const going = ref<number>()
+const failed = ref(false)
+async function count(days: number) {
+  failed.value = false
+  const { data } = await api.GET('/api/greetwell/1/retention/preview', { params: { query: { days } } }).catch(() => ({ data: undefined }))
+  if (days !== chosen.value) return
+  going.value = data?.conversations
+  failed.value = !data
+}
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(() => (open.value && values.keep === 'limited' ? chosen.value : undefined), (days) => {
   clearTimeout(timer)
   going.value = undefined
+  failed.value = false
   if (!days) return
-  timer = setTimeout(async () => {
-    const { data } = await api.GET('/api/greetwell/1/retention/preview', { params: { query: { days } } }).catch(() => ({ data: undefined }))
-    if (days === chosen.value) going.value = data?.conversations
-  }, 300)
+  timer = setTimeout(() => count(days), 300)
 }, { immediate: true })
 
 function save() {
   const limited = values.keep === 'limited'
   problem.value = limited && !chosen.value ? t('privacy.daysWrong') : ''
   if (problem.value) return
+  // Nobody agrees to a number that they haven't seen.
+  if (limited && going.value === undefined) {
+    problem.value = t('privacy.countFirst')
+    return void count(chosen.value!)
+  }
   return api.PUT('/api/greetwell/1/retention', { body: { days: limited ? chosen.value! : null } })
 }
 </script>
@@ -52,7 +63,7 @@ function save() {
     <FormField :label="t('privacy.choice')"><SelectInput v-model="values.keep" :options="[{ value: 'forever', label: t('privacy.forever') }, { value: 'limited', label: t('privacy.limited') }]" /></FormField>
     <template v-if="values.keep === 'limited'">
       <FormField :label="t('privacy.days')" :hint="t('privacy.daysHint')" :error="problem"><TextInput v-model="values.days" inputmode="numeric" autocomplete="off" maxlength="4" /></FormField>
-      <p role="status" class="min-h-6 font-bold">{{ going === undefined ? '' : t('privacy.preview', { count: going }) }}</p>
+      <p role="status" class="min-h-6 font-bold">{{ failed ? t('error.text') : going === undefined ? '' : t('privacy.preview', { count: going }) }}</p>
       <p class="text-muted">{{ t('privacy.previewHint') }}</p>
     </template>
   </FormDialog>

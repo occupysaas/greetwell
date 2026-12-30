@@ -387,6 +387,7 @@
   "picker.remove": "Take out {name}",
   "picker.suggested": "Suggestions: {count}. Use the arrow keys to choose.",
   "privacy.choice": "Keep closed conversations",
+  "privacy.countFirst": "Look at how many would be deleted, then save.",
   "privacy.days": "Days after the last message",
   "privacy.daysHint": "From 30 to 3650. A year has 365.",
   "privacy.daysWrong": "Enter a number from 30 to 3650.",

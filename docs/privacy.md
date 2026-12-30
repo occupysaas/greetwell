@@ -41,7 +41,7 @@ another place regularly.
 **What was deleted is still in older backups.** Keep backups only as long as you need, and tell customers how long that is.
 
 **Restoring a backup brings deleted contacts back.** For this, the server writes a line to its own output for each deleted
-contact, with nothing but the id:
+contact, and for each that was merged into it before, with nothing but the id:
 
 ```text
 2026/12/30 14:05:00 INFO a contact was deleted contact=0123456789abcdef01234567

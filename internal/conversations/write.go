@@ -781,9 +781,9 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 	partID, _ := httpapi.ParseID(wanted.text())
 	missing := &httpapi.Error{Status: http.StatusNotFound, Code: "conversation_part_or_message_not_found", Message: "There is no such part or message in this conversation."}
 	err = s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
-		var redactable bool
-		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END
-			FROM conversation_parts WHERE conversation_id = $1 AND id = $2 AND (kind = 'source') = $3`, id, partID, body.Type == "source").Scan(&redactable)
+		var redactable, already bool
+		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END, redacted
+			FROM conversation_parts WHERE conversation_id = $1 AND id = $2 AND (kind = 'source') = $3`, id, partID, body.Type == "source").Scan(&redactable, &already)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return missing
 		}
@@ -808,8 +808,8 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 			}
 		}
 		t.changed = true
-		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
-		if err != nil {
+		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, choice = NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
+		if err != nil || already {
 			return err
 		}
 		return audit.Record(ctx, tx, u.Actor(), audit.Entry{Action: audit.TextRedacted, Subject: strconv.FormatInt(id, 10)})
