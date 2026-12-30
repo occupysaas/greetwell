@@ -83,9 +83,8 @@ Out of scope:
 - denial of service by sheer traffic volume. Single requests that cost far more
   to process than to send are in scope.
 
-Greetwell is planned to start from the code of its sibling project
-[Gidora](https://github.com/occupysaas/gidora). If you know that a problem
-affects Gidora too, say so in the same report.
+Greetwell started from the code of its sibling projects, which [NOTICE](NOTICE)
+lists. If you know that a problem affects one of them too, say so in the same report.
 
 Behavior that differs from Intercom's documentation but is not a security
 problem is a normal bug: please open a public issue.

@@ -4,11 +4,12 @@ This page splits Greetwell into items that several people and their agents can b
 
 **Only the "Needs" column decides the order.** An item can be claimed when everything it needs has merged. GitHub shows the same on each issue as "Blocked by".
 
-## Free on day one
+## Free now
 
-- [F1](f1-source-policy.md) Source policy and project rules (maintainer-only)
+F1 and F3 are done. That frees:
 
-Merging F1 frees [F3](f3-skeleton-from-gidora.md) (Server and app skeleton from Gidora).
+- [F4](f4-api-contract.md) API contract and mock server
+- [L1](l1-release-pipeline.md) Release pipeline
 
 The live status is always the issue list:
 

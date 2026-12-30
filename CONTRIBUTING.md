@@ -54,9 +54,8 @@ under this policy.
   more, raise it on its issue rather than widening it.
 - **Tests are required.** New behavior comes with a test that fails without it.
   Anything with access checks is also tested with someone who isn't allowed.
-- **The full test suite runs in GitHub Actions** for each pull request, once
-  [F3](docs/paths/f3-skeleton-from-gidora.md) has added it. Keep each test job
-  under 15 minutes.
+- **The full test suite runs in GitHub Actions** for each pull request. Keep each
+  test job under 15 minutes.
 - **No required test measures time.** Performance tests are optional and
   started by hand.
 - **One access rule.** Lists, search, reports, email, webhooks and exports all ask
@@ -95,6 +94,30 @@ Most of Greetwell is built with AI coding agents.
 [Working with agents](docs/agents.md) suggests who does what and has prompts for
 building and reviewing. Whichever tools you use, the model that built a change
 shouldn't be the one that reviews it.
+
+## Where things are
+
+| Address | What |
+|---|---|
+| `/app/` | The web app, in `web/`. `/` leads there |
+| `/api/greetwell/1/` | Greetwell's own API, described in `api/openapi.json` |
+| `/widget/`, `/help/` | Kept free for the widget and the help center |
+| Everything else | 404 in JSON, until the compatible API comes |
+
+A fix to code that came from a sibling project may be needed there too: [NOTICE](NOTICE) lists
+them. Say so in the pull request.
+
+## Running a part of the tests
+
+`scripts/test-local.sh go`, `web` or `browser` runs the same checks as CI for that part. For one
+package, start its database with `scripts/test-local.sh go` once, and then:
+
+```bash
+GREETWELL_TEST_DATABASE_URL=postgres://postgres:local@127.0.0.1:55891/postgres go test ./internal/auth
+```
+
+`scripts/smoke-compose.sh` builds the image and tries it. You need Docker or Podman, Go, Node 26 and,
+once, `npx playwright install chromium` in `web/`.
 
 ## Licence and sign-off
 
