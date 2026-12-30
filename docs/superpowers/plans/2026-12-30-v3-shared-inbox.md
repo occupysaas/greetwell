@@ -16,7 +16,7 @@
 
 ## Tasks
 
-- [ ] **1. API:** `0007_inbox.sql`, `inbox.go`, the contract, tests.
-- [ ] **2. Reading:** the page, views, list, conversation, message texts.
-- [ ] **3. Answering:** replies, notes, files, assign, snooze, close, presence.
-- [ ] **4. Keyboard, saved views, five languages, the mock server, browser tests.**
+- [x] **1. API:** `0007_inbox.sql`, `inbox.go`, the contract, tests.
+- [x] **2. Reading:** the page, views, list, conversation, message texts.
+- [x] **3. Answering:** replies, notes, files, assign, snooze, close, presence.
+- [x] **4. Keyboard, saved views, five languages, the mock server, browser tests.**

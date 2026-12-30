@@ -23,7 +23,7 @@ import PersonAvatar from './PersonAvatar.vue'
 import { useTeammates } from './choices'
 import { companyName, nameOf, noteHTML, noteText, showDate, showTime } from './text'
 
-// Who someone is. In a dialog now, and beside a conversation later (V3). `changed` says
+// Who someone is. In a dialog, and in a tab of a conversation. `changed` says
 // that lists should load again, and `gone` that the contact was deleted or merged into
 // another one.
 const props = defineProps<{ id: string }>()

@@ -6,17 +6,18 @@ This page splits Greetwell into items that several people and their agents can b
 
 ## Free now
 
-F1, F3, F4, F5, C1, V1, A1 and V2 are done. That frees:
+F1, F3, F4, F5, C1, V1, A1, V2 and V3 are done. That frees:
 
 - [C2](c2-attributes-tags-segments.md) Attributes, tags and segments
 - [A2](a2-privacy-log.md) Log, export and deletion
-- [V3](v3-shared-inbox.md) Shared inbox
+- [V4](v4-saved-replies.md) Saved replies
 - [V5](v5-search.md) Conversation search
 - [E1](e1-email-channel.md) Answer by email
 - [H1](h1-help-center.md) Help center
 - [N1](n1-notifications.md) Notifications
 - [W1](w1-widget-shell.md) Widget for websites
 - [L1](l1-release-pipeline.md) Release pipeline
+- [S1](s1-gidora-issues.md) Turn a conversation into a Gidora issue
 
 The live status is always the issue list:
 

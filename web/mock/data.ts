@@ -60,6 +60,18 @@ function conversation(id: number, from: Contact, title: string, body: string, as
     conversation_parts: { type: 'conversation_part.list', conversation_parts: parts, total_count: parts.length },
   }
 }
+/** What the inbox shows of a conversation. */
+export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[]): Schemas['InboxItem'] {
+  const written = [{ ...c.source, part_type: 'source', created_at: c.created_at } as Schemas['conversation_part'], ...c.conversation_parts.conversation_parts].filter((p) => p.body)
+  const last = written.at(-1)
+  const [admin, team] = [admins.find((a) => a.id === String(c.admin_assignee_id)), teams.find((t) => t.id === String(c.team_assignee_id))]
+  return {
+    id: c.id, title: c.title ?? '', state: c.state!, read: !!c.read, activeAt: last?.created_at ?? c.created_at!, waitingSince: c.waiting_since ?? null, snoozedUntil: c.snoozed_until ?? null,
+    assignee: admin ? { id: admin.id, name: admin.name } : null, team: team ? { id: team.id, name: team.name ?? '' } : null,
+    contacts: contacts.filter((one) => c.contacts?.contacts?.some((l) => l.id === one.id)).map((one) => ({ id: one.id, name: one.name ?? null, email: one.email || null })),
+    last: last ? { text: last.body!.replace(/<[^>]+>/g, ''), note: last.part_type === 'note', from: last.author?.type === 'admin' ? 'teammate' : 'customer', files: false } : null,
+  }
+}
 export const seed = () => {
   const people = contacts()
   return {
@@ -95,6 +107,7 @@ export const seed = () => {
       { type: 'team', id: '11', name: 'Front desk', admin_ids: [1], distribution_method: 'manual' },
       { type: 'team', id: '12', name: 'Workshop', admin_ids: [2, 3], distribution_method: 'load_balanced', assignment_limit: 10 },
     ] as (Schemas['team'] & { id: string })[],
+    views: [{ id: '21', name: 'Waiting for the workshop', state: 'open', assignee: 'any', team: '12', sort: 'waiting' }] as Omit<Schemas['InboxView'], 'open'>[],
     nextId: 1000,
   }
 }

@@ -1,7 +1,7 @@
 // What the mock server knows by itself. Types come from the contract. Every other
 // operation gets an answer made from its schema, in sample.ts.
 import type { OperationId, Reply, RequestBody } from './contract.ts'
-import { ada, admins, fromAdmin, fromContact, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
+import { ada, admins, fromAdmin, fromContact, inboxItem, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
 import type { Schemas } from '../src/api/client.ts'
 import { ApiError, notFound } from './errors.ts'
 
@@ -68,6 +68,16 @@ function forget(state: State, id: string) {
 const teamOf = (body: Schemas['TeamChange']) => ({ name: body.name, admin_ids: body.members.map(Number), distribution_method: body.distribution, assignment_limit: body.most ?? null })
 const showPerson = (state: State, p: State['people'][number]) => ({ ...p, roleName: state.roles.find((r) => r.id === p.role)?.name ?? null })
 const showRole = (state: State, r: State['roles'][number]) => ({ ...r, people: state.people.filter((p) => p.role === r.id).length })
+
+/** The conversations of a view. */
+function inView(state: State, f: { state: string; assignee: string; team: string; sort: string }) {
+  const mine = state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => team.id)
+  const fits = (wanted: string, id: string | undefined, own: boolean) => wanted === 'any' || (wanted === 'none' ? !id : ['me', 'mine'].includes(wanted) ? own : wanted === id)
+  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams)).filter((c) =>
+    c.state === f.state && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
+  return shown.sort((a, b) => (f.sort === 'waiting' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
+}
+const showView = (state: State, v: State['views'][number]) => ({ ...v, open: inView(state, v).length })
 
 /** Adds a part to a conversation. */
 function happened(state: State, conversation: Conversation, kind: string, body: string | null, author: Author) {
@@ -292,6 +302,32 @@ export const handlers: Handlers = {
     return { id, companyId, name, users: 0 }
   },
 
+  listInbox: ({ state, query }) => {
+    const get = (name: string, other: string) => query.get(name) ?? other
+    return { conversations: inView(state, { state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest') }), next: null }
+  },
+  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams),
+  listInboxViews: ({ state }) => {
+    const open = (assignee: string, team: string) => inView(state, { state: 'open', assignee, team, sort: 'newest' }).length
+    return {
+      mine: open('me', 'any'), myTeams: open('any', 'mine'), unassigned: open('none', 'any'), all: open('any', 'any'),
+      teams: state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => ({ id: team.id, name: team.name!, open: open('any', team.id) })),
+      saved: state.views.map((v) => showView(state, v)),
+    }
+  },
+  addInboxView: ({ state, body }) => {
+    if (state.views.some((v) => v.name === body.name)) throw taken()
+    const view = { id: String(state.nextId++), ...body }
+    state.views.push(view)
+    return showView(state, view)
+  },
+  changeInboxView: ({ state, params, body }) => showView(state, Object.assign(find(state.views, params.id), body)),
+  deleteInboxView: ({ state, params }) => {
+    const view = find(state.views, params.id)
+    state.views = state.views.filter((one) => one !== view)
+    return undefined
+  },
+
   listConversations: ({ state, query }) => {
     const { shown, ...rest } = page(state.conversations.toSorted((a, b) => b.updated_at! - a.updated_at!), query)
     // Without the parts, so also without the notes.
@@ -321,10 +357,11 @@ export const handlers: Handlers = {
     else {
       const reopens = conversation.state !== 'open'
       const id = Number(body.assignee_id)
-      conversation.admin_assignee_id = id || null
+      const type = body.type === 'team' ? 'team' : 'admin'
+      conversation[type === 'team' ? 'team_assignee_id' : 'admin_assignee_id'] = id || null
       if (id) become('open')
       const part = happened(state, conversation, id && reopens ? 'assign_and_reopen' : 'assignment', body.body ?? null, author).conversation_parts.conversation_parts.at(-1)!
-      part.assigned_to = id ? { type: 'admin', id: String(id) } : null
+      part.assigned_to = id ? { type, id: String(id) } : { type: 'nobody_admin', id: null }
       return conversation
     }
     return happened(state, conversation, body.message_type, null, author)

@@ -39,3 +39,8 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 33 | 2026-12-30 | V2 | When an account is deactivated, its conversations go back to their team when the contact writes again. | Otherwise the answer would reach nobody. |
 | 34 | 2026-12-30 | V2 | A role can limit someone to their teams' conversations. | This completes the question that A1 left open. |
 | 35 | 2026-12-30 | V2 | Reasons for being away get 400. | They need a list of their own, and no item needs one. |
+| 36 | 2026-12-30 | V3 | The inbox opens with one's own open conversations, the newest message first. The other order is who has waited longest. | It is the question that the brief left open. [Design](../superpowers/specs/2026-12-30-v3-shared-inbox-design.md) |
+| 37 | 2026-12-30 | V3 | Only messages and notes move a conversation in the list. `updated_at` still changes with everything. | Reading or assigning one shouldn't move it while others look at the list. |
+| 38 | 2026-12-30 | V3 | The inbox marks a conversation as read, for everyone, when someone who may answer opens it. | The API has one `read` for a conversation, not one for each person. |
+| 39 | 2026-12-30 | V3 | The inbox has operations of its own for lists. | The compatible lists have neither names of contacts nor the last message. |
+| 40 | 2026-12-30 | V3 | The app builds messages again from the list of tags that the server lets through. | Visitors are untrusted. One mistake in the cleaner must not be enough to run something. |
