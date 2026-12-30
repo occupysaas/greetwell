@@ -172,13 +172,18 @@ test('a saved view', async ({ page }) => {
   await checkPage(page)
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(new URL(page.url()).search).toBe('?state=snoozed&assignee=any&sort=waiting')
+  await expect.poll(() => new URL(page.url()).search).toBe('?state=snoozed&assignee=any&sort=waiting')
   await menu.click()
   await page.getByRole('menuitem', { name: 'Delete view' }).click()
   await expect(page.getByRole('dialog')).toContainText(name)
+  // The address changes only after the views were loaded again, however long that takes.
+  await page.route('**/inbox-views', async (route) => {
+    await new Promise((done) => setTimeout(done, 500))
+    await route.continue()
+  })
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(new URL(page.url()).search).toBe('')
+  await expect.poll(() => new URL(page.url()).search).toBe('')
 })
 
 for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light'], ['he', 'dark']] as const) {

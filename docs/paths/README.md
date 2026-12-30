@@ -10,7 +10,7 @@ F1, F3, F4, F5, C1, V1, A1, V2 and V3 are done. That frees:
 
 - [C2](c2-attributes-tags-segments.md) Attributes, tags and segments
 - [A2](a2-privacy-log.md) Log, export and deletion
-- [V4](v4-saved-replies.md) Saved replies
+- [V4](v4-saved-replies.md) Saved replies and mentions
 - [V5](v5-search.md) Conversation search
 - [E1](e1-email-channel.md) Answer by email
 - [H1](h1-help-center.md) Help center
