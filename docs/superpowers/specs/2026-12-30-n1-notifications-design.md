@@ -1,7 +1,7 @@
 # N1: Notifications, design
 
 - **Issue:** [#30](https://github.com/occupysaas/greetwell/issues/30)
-- **Status:** For the maintainer to review. Nothing is built yet.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below.
 - **Source:** Our own pages and our own API. Version 2.14 of Intercom's description has no notifications.
   The list, the email queue and the retries follow Gidora's `internal/notifications` at `8df7ac78`. NOTICE
   records what is copied.
@@ -12,7 +12,7 @@ A teammate hears within seconds that a customer answered, that they got a conver
 them, without watching the inbox. If they aren't at the computer, one email tells them. Nobody gets ten emails
 because a customer sent ten short messages.
 
-## For the maintainer to decide
+## Decided by the maintainer
 
 1. **When is email used instead of the browser?** Proposed: the browser at once, and an email only if the
    notification is still unread after 5 minutes. After that, no second email about the same thing until they have

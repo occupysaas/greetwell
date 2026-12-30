@@ -51,9 +51,9 @@ func TestMentions(t *testing.T) {
 	equal(t, "Ada isn't mentioned", ada.want(200, "GET", inboxPath+"/"+first, "").at("mentioned"), false)
 
 	// Looking is for each person, and keeps the conversation in the view.
-	ada.want(204, "PUT", inboxPath+"/"+first+"/mentions-seen", "")
+	ada.want(204, "PUT", inboxPath+"/"+first+"/seen", "")
 	equal(t, "after Ada looked", mei.unseen(), "1 0 0")
-	mei.want(204, "PUT", inboxPath+"/"+first+"/mentions-seen", "")
+	mei.want(204, "PUT", inboxPath+"/"+first+"/seen", "")
 	equal(t, "after Mei looked", mei.unseen(), "0 0 0")
 	same(t, "still in the view", mei.inbox("mentioned=true"), first)
 	ada.mention(201, first, "@Mei Tanaka again", "2")
@@ -100,7 +100,7 @@ func TestOnlyThoseWhoSeeAConversationAreMentioned(t *testing.T) {
 	same(t, "in no team of hers", colleagues(ada), "3")
 	mei.want(404, "GET", inboxPath+"/"+id+"/colleagues", "")
 	mei.mention(404, id, "x")
-	mei.want(404, "PUT", inboxPath+"/"+id+"/mentions-seen", "")
+	mei.want(404, "PUT", inboxPath+"/"+id+"/seen", "")
 	equal(t, "nothing was written", strings.Contains(fmt.Sprint(ada.want(200, "GET", "/conversations/"+id, "").kinds()), "note"), false)
 
 	ada.assign(id, "team", desk)

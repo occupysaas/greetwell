@@ -8,7 +8,7 @@ import (
 func TestSlowBrowserLoadsEverything(t *testing.T) {
 	t.Parallel()
 	h := New(nil)
-	s := h.open()
+	s := h.open(1)
 	h.received("contact:a")
 	h.received("contact:a")
 	h.received("contact:b")

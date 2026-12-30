@@ -157,7 +157,11 @@ func start(ctx context.Context, tx pgx.Tx, with writer, p part, state, subject s
 		return
 	}
 	p.kind, p.public, p.at = "source", true, &at
-	message, err = (&talk{id: id, state: state}).add(ctx, tx, p)
+	t := &talk{id: id, state: state}
+	if message, err = t.add(ctx, tx, p); err != nil {
+		return
+	}
+	err = t.tell(ctx, tx)
 	return
 }
 
@@ -778,6 +782,9 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 			return err
 		}
 		if _, err := tx.Exec(ctx, "DELETE FROM mentions WHERE part_id = $1", partID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM notifications WHERE part_id = $1", partID); err != nil {
 			return err
 		}
 		if body.Type == "source" {

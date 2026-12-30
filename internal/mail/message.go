@@ -29,10 +29,18 @@ type Message struct {
 	// Link is where the button leads.
 	Link   string
 	Button Phrase
-	Note   Phrase
+	// Items are several things with a link each, instead of Link and Button.
+	Items []Item
+	Note  Phrase
 	// ID is the same if this message is sent again. Messages with the same
 	// Thread are shown together.
 	ID, Thread string
+}
+
+// Item is one line with a link.
+type Item struct {
+	Text Phrase
+	Link string
 }
 
 var page = template.Must(template.New("").Parse(`<!DOCTYPE html>
@@ -48,6 +56,13 @@ var page = template.Must(template.New("").Parse(`<!DOCTYPE html>
 {{- end}}
 {{- with .Link}}
 <p><a href="{{.}}" style="display:inline-block;padding:12px 20px;background:#a50e13;color:#ffffff;font-weight:bold;text-decoration:none">{{$.Button}}</a></p>
+{{- end}}
+{{- with .Items}}
+<ul style="padding:0 20px">
+{{- range .}}
+<li style="margin:8px 0"><a href="{{.Link}}">{{.Text}}</a></li>
+{{- end}}
+</ul>
 {{- end}}
 {{- with .Note}}
 <p style="font-size:14px">{{.}}</p>
@@ -95,6 +110,9 @@ func (s *Sender) build(m Message, now time.Time) ([]byte, error) {
 		if m.Link != "" {
 			blocks = append(blocks, m.Button.text(m.Language)+"\n"+m.Link)
 		}
+		for _, item := range m.Items {
+			blocks = append(blocks, item.Text.text(m.Language)+"\n"+item.Link)
+		}
 		if m.Note.Key != "" {
 			blocks = append(blocks, m.Note.text(m.Language))
 		}
@@ -103,10 +121,18 @@ func (s *Sender) build(m Message, now time.Time) ([]byte, error) {
 	})
 	if err == nil {
 		err = part("text/html", func(w *quotedprintable.Writer) error {
+			type line struct {
+				Text template.HTML
+				Link string
+			}
+			var items []line
+			for _, item := range m.Items {
+				items = append(items, line{template.HTML(item.Text.html(m.Language)), item.Link})
+			}
 			view := map[string]any{
 				"Language": m.Language, "Direction": direction(m.Language), "Subject": subject,
 				"Text": template.HTML(m.Text.html(m.Language)), "Quote": quoteHTML(m.Quote), "Title": clean(m.Title),
-				"Link": m.Link, "Button": m.Button.text(m.Language),
+				"Link": m.Link, "Button": m.Button.text(m.Language), "Items": items,
 			}
 			if m.Note.Key != "" {
 				view["Note"] = template.HTML(m.Note.html(m.Language))

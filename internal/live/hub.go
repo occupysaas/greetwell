@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -149,16 +150,20 @@ func (h *Hub) received(payload string) {
 	}
 }
 
+// send passes a change on to everyone. A notification only goes to the person it is for,
+// whose number is its id.
 func (h *Hub) send(c Change) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.streams {
-		s.add(c)
+		if c.Kind != "notification" || c.ID == s.person {
+			s.add(c)
+		}
 	}
 }
 
-func (h *Hub) open() *stream {
-	s := &stream{wake: make(chan struct{}, 1), waiting: map[Change]struct{}{}}
+func (h *Hub) open(person int64) *stream {
+	s := &stream{person: strconv.FormatInt(person, 10), wake: make(chan struct{}, 1), waiting: map[Change]struct{}{}}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.streams[s] = struct{}{}
@@ -173,6 +178,7 @@ func (h *Hub) close(s *stream) {
 
 // stream is what one browser hasn't been told yet.
 type stream struct {
+	person  string
 	mu      sync.Mutex
 	waiting map[Change]struct{}
 	order   []Change
@@ -228,7 +234,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+auth.Path+"/presence/{id}", s.Auth.RequireSession(s.leave))
 }
 
-func (s *Service) stream(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) stream(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no") // nginx would hold events back
@@ -242,7 +248,7 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request, _ auth.User) er
 		_, err := w.Write([]byte(text))
 		return err == nil && conn.Flush() == nil
 	}
-	mine := s.Hub.open()
+	mine := s.Hub.open(u.Number)
 	defer s.Hub.close(mine)
 	// After a restart not everyone should come back in the same moment.
 	if !write(fmt.Sprintf("retry: %d\n\n", 1000+rand.IntN(4000))) {

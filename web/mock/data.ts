@@ -62,7 +62,7 @@ function conversation(id: number, from: Contact, title: string, body: string, as
 }
 export type Mention = { conversation: string; part: string; person: string; name: string; seen: boolean }
 /** What the inbox shows of a conversation. */
-export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[], mentions: Mention[]): Schemas['InboxItem'] {
+export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[], mentions: Mention[], notices: Schemas['Notification'][]): Schemas['InboxItem'] {
   const written = [{ ...c.source, part_type: 'source', created_at: c.created_at } as Schemas['conversation_part'], ...c.conversation_parts.conversation_parts].filter((p) => p.body)
   const last = written.at(-1)
   const [admin, team] = [admins.find((a) => a.id === String(c.admin_assignee_id)), teams.find((t) => t.id === String(c.team_assignee_id))]
@@ -72,6 +72,7 @@ export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: str
     contacts: contacts.filter((one) => c.contacts?.contacts?.some((l) => l.id === one.id)).map((one) => ({ id: one.id, name: one.name ?? null, email: one.email || null })),
     last: last ? { text: last.body!.replace(/<[^>]+>/g, ''), note: last.part_type === 'note', from: last.author?.type === 'admin' ? 'teammate' : 'customer', files: false } : null,
     mentioned: mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen),
+    notified: notices.some((n) => n.conversation === c.id && !n.read),
     mentions: mentions.filter((m) => m.conversation === c.id).map(({ part, name }) => ({ part, name })),
   }
 }
@@ -116,6 +117,11 @@ export const seed = () => {
       { id: '31', name: 'Opening hours', text: 'Hi {{user.first_name|fallback:"there"}},\n\nwe are open from Monday to Friday, 9 to 5.\n\n{{teammate.first_name}}', shared: true, updatedAt: start },
       { id: '32', name: 'Call back', text: 'Hi {{user.first_name}}, can we call you at {{user.phone}}?', shared: false, updatedAt: start },
     ] as Schemas['SavedReply'][],
+    notices: [
+      { id: '42', kind: 'mention', conversation: '101', customer: 'Rosa Almeida', by: 'Mei Tanaka', count: 1, at: start + 900, read: false, alert: true },
+      { id: '41', kind: 'assignment', conversation: '101', customer: 'Rosa Almeida', by: null, count: 1, at: start, read: true, alert: true },
+    ] as Schemas['Notification'][],
+    noticeSettings: { choices: { assignment: 'all', mention: 'all', message: 'all', unassigned: 'off' }, emails: true, language: null, canEmail: true } as Schemas['NotificationSettings'],
     nextId: 1000,
   }
 }

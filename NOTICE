@@ -19,6 +19,8 @@ Copyright 2026 The Gidora, Servidora, Sophidora and SereneHR Authors, Apache-2.0
   and web/src/ui/FileInput.vue at 42a6550ac0c128283675f06326807caec4eb1d1f
 - which copied Gidora, https://github.com/occupysaas/gidora
   at 8fbdf5e2f5da44d9308af10e8fd3e19bff8441af
+  and the way notifications are kept, claimed and sent by email (internal/notifications)
+  at 8df7ac78a782f36d049aef8b6c1dd52846c052d9
 
 The web app includes the font Glacial Indifference (Regular and Bold, in WOFF2
 format) in web/src/assets/fonts/, taken from the sibling project

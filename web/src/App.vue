@@ -5,6 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import NavLinks from './app/NavLinks.vue'
 import { hasUnsaved } from './app/unsaved'
 import { end, start } from './live/connection'
+import NoticeBell from './notifications/NoticeBell.vue'
+import { useNoticesStore } from './notifications/store'
 import { collator, languages, type Locale } from './i18n'
 import { useLocaleStore } from './stores/locale'
 import { useSessionStore } from './stores/session'
@@ -21,9 +23,14 @@ const router = useRouter()
 const locale = useLocaleStore()
 const theme = useThemeStore()
 const session = useSessionStore()
+const notices = useNoticesStore()
 const signedIn = computed(() => session.status === 'signedIn')
 const reload = () => location.reload()
-const language = computed<Locale>({ get: () => locale.locale, set: locale.choose })
+const language = computed<Locale>({ get: () => locale.locale, set: (code) => void choose(code) })
+async function choose(code: Locale) {
+  await locale.choose(code)
+  if (locale.locale === code) void notices.write(code)
+}
 const languageOptions = computed(() => languages.map((l) => ({ value: l.code, label: l.name, lang: l.code }))
   .sort((a, b) => collator.value.compare(a.label, b.label)))
 const themeNames = { system: 'theme.system', light: 'theme.light', dark: 'theme.dark' }
@@ -31,8 +38,8 @@ const themeOptions = computed(() => themes.map((value) => ({ value, label: t(the
 const menuOpen = ref(false)
 const skip = () => document.getElementById('main')?.focus()
 
-watch([() => route.meta.title, language], ([title]) => {
-  document.title = title ? `${t(title)} · Greetwell` : 'Greetwell'
+watch([() => route.meta.title, language, () => notices.unread], ([title]) => {
+  document.title = (notices.unread ? `(${notices.shown}) ` : '') + (title ? `${t(title)} · Greetwell` : 'Greetwell')
 }, { immediate: true, flush: 'post' })
 
 // Follow what others change, for as long as someone is signed in.
@@ -74,12 +81,14 @@ router.afterEach(async (to, from, failure) => {
 <template>
   <div class="flex min-h-dvh flex-col">
     <a href="#main" class="sr-only z-20 bg-bg font-bold text-accent focus:not-sr-only focus:absolute focus:p-3" @click.prevent="skip">{{ t('nav.skip') }}</a>
-    <header class="flex min-h-16 items-center gap-2 border-b-4 border-rule bg-black px-2 text-white sm:px-4">
+    <!-- Everything fits next to each other from 320 pixels on. -->
+    <header class="flex min-h-16 items-center gap-2 border-b-4 border-rule bg-black px-2 text-white max-[26rem]:gap-0 max-[26rem]:px-0 sm:px-4">
       <IconButton v-if="signedIn" class="lg:hidden" icon="menu" :label="t('nav.open')" @click="menuOpen = true" />
-      <RouterLink to="/" class="px-2 text-xl leading-11 font-bold tracking-wide" dir="ltr" translate="no">GREET<span class="text-brand">WELL</span></RouterLink>
-      <div class="ms-auto flex items-center gap-1">
+      <RouterLink to="/" class="px-2 text-xl leading-11 font-bold tracking-wide max-[26rem]:px-1 max-[22rem]:text-base max-[22rem]:tracking-normal" dir="ltr" translate="no">GREET<span class="text-brand">WELL</span></RouterLink>
+      <div class="ms-auto flex items-center gap-1 max-[26rem]:gap-0">
         <ChoiceMenu v-model="theme.theme" icon="theme" :label="t('theme.label')" :options="themeOptions" />
         <ChoiceMenu v-model="language" icon="globe" :label="t('language.label')" :options="languageOptions" />
+        <NoticeBell v-if="signedIn && session.user?.access.conversations !== 'none'" />
         <IconButton v-if="signedIn" to="/account" icon="account" :label="t('account.title')" />
       </div>
     </header>

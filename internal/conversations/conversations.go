@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/teams"
 )
 
@@ -75,7 +76,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+auth.Path+"/inbox-views/{id}", s.may(see, s.deleteView))
 	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}/colleagues", s.may(edit, s.listColleagues))
 	mux.HandleFunc("POST "+auth.Path+"/inbox/{id}/notes", s.may(edit, s.note))
-	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/mentions-seen", s.may(see, s.sawMentions))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/seen", s.may(see, s.saw))
 }
 
 var (
@@ -115,7 +116,15 @@ type talk struct {
 	wrote *time.Time
 	// changed is set by everything that has to be stored.
 	changed bool
+	// heard and given are the newest message from a contact and assignment to someone
+	// else, and by the teammates who wrote. They are for tell.
+	heard *int64
+	given *assigned
+	by    []int64
 }
+
+// assigned is a part that gave the conversation to someone.
+type assigned struct{ part, person int64 }
 
 // open reads and locks a conversation, if the condition sees allows it.
 func open(ctx context.Context, tx pgx.Tx, id int64, sees string) (*talk, error) {
@@ -134,7 +143,38 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	}
 	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, active_at = greatest(active_at, $10), updated_at = now() WHERE id = $1",
 		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote)
-	return err
+	if err != nil {
+		return err
+	}
+	return t.tell(ctx, tx)
+}
+
+// tell notifies those whom the new parts concern. The conversation must be saved.
+func (t *talk) tell(ctx context.Context, tx pgx.Tx) error {
+	for _, person := range t.by {
+		if err := notifications.Looked(ctx, tx, person, t.id); err != nil {
+			return err
+		}
+	}
+	var news []notifications.News
+	given := t.given != nil && t.assignee != nil && *t.assignee == t.given.person
+	if given {
+		news = append(news, notifications.News{Conversation: t.id, Part: t.given.part, Kind: notifications.Assignment, To: []int64{t.given.person}})
+	}
+	switch {
+	case t.heard == nil || given: // whoever gets the conversation needn't hear about the message too
+	case t.assignee != nil:
+		news = append(news, notifications.News{Conversation: t.id, Part: *t.heard, Kind: notifications.Message, To: []int64{*t.assignee}})
+	default:
+		news = append(news, notifications.News{Conversation: t.id, Part: *t.heard, Kind: notifications.Unassigned})
+	}
+	t.heard, t.given, t.by = nil, nil, nil
+	for _, n := range news {
+		if err := notifications.Tell(ctx, tx, n); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // become changes the state. until is only for snoozed.
@@ -182,8 +222,19 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if (p.body != nil || len(p.files) > 0 || len(p.options) > 0) && (t.wrote == nil || at.After(*t.wrote)) {
+	written := p.body != nil || len(p.files) > 0 || len(p.options) > 0
+	if written && (t.wrote == nil || at.After(*t.wrote)) {
 		t.wrote = &at
+	}
+	if p.assignedTo != nil && (p.admin == nil || *p.admin != *p.assignedTo) {
+		t.given = &assigned{id, *p.assignedTo}
+	}
+	if written && p.admin != nil {
+		t.by = append(t.by, *p.admin)
+	}
+	// Old messages, which a program adds, are no news.
+	if written && p.contact != nil && time.Since(at) < 24*time.Hour {
+		t.heard = &id
 	}
 	for i, f := range p.files {
 		if _, err := tx.Exec(ctx, `INSERT INTO conversation_files (id, part_id, position, name, content_type, width, height, data) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
