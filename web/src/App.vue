@@ -84,7 +84,8 @@ router.afterEach(async (to, from, failure) => {
     <!-- Everything fits next to each other from 320 pixels on. -->
     <header class="flex min-h-16 items-center gap-2 border-b-4 border-rule bg-black px-2 text-white max-[26rem]:gap-0 max-[26rem]:px-0 sm:px-4">
       <IconButton v-if="signedIn" class="lg:hidden" icon="menu" :label="t('nav.open')" @click="menuOpen = true" />
-      <RouterLink to="/" class="px-2 text-xl leading-11 font-bold tracking-wide max-[26rem]:px-1 max-[22rem]:text-base max-[22rem]:tracking-normal" dir="ltr" translate="no">GREET<span class="text-brand">WELL</span></RouterLink>
+      <!-- Always in our font: others can be too wide for it. -->
+      <RouterLink to="/" class="px-2 font-sans text-xl leading-11 font-bold tracking-wide max-[26rem]:px-1 max-[22rem]:text-base max-[22rem]:tracking-normal" dir="ltr" translate="no">GREET<span class="text-brand">WELL</span></RouterLink>
       <div class="ms-auto flex items-center gap-1 max-[26rem]:gap-0">
         <ChoiceMenu v-model="theme.theme" icon="theme" :label="t('theme.label')" :options="themeOptions" />
         <ChoiceMenu v-model="language" icon="globe" :label="t('language.label')" :options="languageOptions" />
