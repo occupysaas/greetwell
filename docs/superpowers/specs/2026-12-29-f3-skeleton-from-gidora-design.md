@@ -1,6 +1,6 @@
 # F3: Server and app skeleton
 
-Status: draft for maintainer approval (2026-12-29). Issue: [#3](https://github.com/occupysaas/greetwell/issues/3).
+Status: approved by the maintainer (2026-12-29). Issue: [#3](https://github.com/occupysaas/greetwell/issues/3).
 
 ## Goal
 
@@ -11,7 +11,7 @@ later item builds on.
 
 - **Copy Gidora and delete the issue tracker.** Its hundred migrations and Jira error format
   would stay. Servidora already did the trimming.
-- **Copy SereneHR's skeleton, then the later fixes to shared code (proposed).** It is Gidora's
+- **Copy SereneHR's skeleton, then the later fixes to shared code (chosen).** It is Gidora's
   foundation, trimmed by Servidora and improved by Sophidora and SereneHR. One fresh migration.
 - **Copy SereneHR as it is now and delete HR.** Brings every fix, but also its employees,
   time off and access by field, which reach into most packages.
@@ -21,8 +21,12 @@ later item builds on.
 | What | From | Commit |
 |---|---|---|
 | Skeleton | SereneHR | `750ecf563f5c56d84c3ed3c9e7fe724b8eec46ed` |
-| Later shared code: `FormDialog`, `PickSeveral`, `FileInput`, paging, reading requests, CI for each pull request | SereneHR | `0852e45fecd2955193149cc92686edd532fe1326` |
-| Deactivating an account, ending API tokens with a new password, the fix for an encoded slash | Sophidora | `8f630d0a132a40d9558509ee06494a1fedf9ddb1` |
+| Later shared code: `FormDialog`, `PickSeveral`, `FileInput`, CI for each pull request | SereneHR | `0852e45fecd2955193149cc92686edd532fe1326` |
+| Deactivating an account, ending API tokens with a new password | Sophidora | `8f630d0a132a40d9558509ee06494a1fedf9ddb1` |
+
+Sophidora's fix for an encoded slash at the end of an address isn't needed: nothing here removes
+slashes. F4 needs it if it accepts addresses with one more slash. Paging and reading requests are
+already in the skeleton. The later helpers for them come with the first item that uses them.
 
 SereneHR doesn't have the fixes in the last row yet. That is its own follow-up.
 `NOTICE` records these commits and the chain back to Gidora.
