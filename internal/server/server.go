@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/contacts"
+	"github.com/occupysaas/greetwell/internal/conversations"
+	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
 )
@@ -74,8 +76,11 @@ func routes(c Config) (*http.ServeMux, error) {
 	}
 	people := &contacts.Service{DB: c.DB, Auth: accounts}
 	people.Routes(mux)
+	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
+	talks.Routes(mux)
 	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
-		"contact": people.CanSee,
+		"contact":      people.CanSee,
+		"conversation": talks.CanSee,
 	}}).Routes(mux)
 	mux.Handle("/{$}", http.RedirectHandler(auth.AppPath+"/", http.StatusFound))
 	mux.Handle(auth.AppPath+"/", http.StripPrefix(auth.AppPath, webApp(c.App)))

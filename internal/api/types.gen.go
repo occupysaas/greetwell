@@ -48,10 +48,11 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for LiveChangeKind.
 const (
-	LiveChangeKindCompany  LiveChangeKind = "company"
-	LiveChangeKindContact  LiveChangeKind = "contact"
-	LiveChangeKindPresence LiveChangeKind = "presence"
-	LiveChangeKindResync   LiveChangeKind = "resync"
+	LiveChangeKindCompany      LiveChangeKind = "company"
+	LiveChangeKindContact      LiveChangeKind = "contact"
+	LiveChangeKindConversation LiveChangeKind = "conversation"
+	LiveChangeKindPresence     LiveChangeKind = "presence"
+	LiveChangeKindResync       LiveChangeKind = "resync"
 )
 
 // Valid indicates whether the value is a known member of the LiveChangeKind enum.
@@ -60,6 +61,8 @@ func (e LiveChangeKind) Valid() bool {
 	case LiveChangeKindCompany:
 		return true
 	case LiveChangeKindContact:
+		return true
+	case LiveChangeKindConversation:
 		return true
 	case LiveChangeKindPresence:
 		return true
@@ -90,13 +93,16 @@ func (e PresenceDoing) Valid() bool {
 
 // Defines values for PresenceSubjectKind.
 const (
-	PresenceSubjectKindContact PresenceSubjectKind = "contact"
+	PresenceSubjectKindContact      PresenceSubjectKind = "contact"
+	PresenceSubjectKindConversation PresenceSubjectKind = "conversation"
 )
 
 // Valid indicates whether the value is a known member of the PresenceSubjectKind enum.
 func (e PresenceSubjectKind) Valid() bool {
 	switch e {
 	case PresenceSubjectKindContact:
+		return true
+	case PresenceSubjectKindConversation:
 		return true
 	default:
 		return false
@@ -762,13 +768,16 @@ func (e ContactReferenceType) Valid() bool {
 
 // Defines values for ContactReplyBaseRequestMessageType.
 const (
-	ContactReplyBaseRequestMessageTypeComment ContactReplyBaseRequestMessageType = "comment"
+	ContactReplyBaseRequestMessageTypeComment    ContactReplyBaseRequestMessageType = "comment"
+	ContactReplyBaseRequestMessageTypeQuickReply ContactReplyBaseRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyBaseRequestMessageType enum.
 func (e ContactReplyBaseRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyBaseRequestMessageTypeComment:
+		return true
+	case ContactReplyBaseRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -792,13 +801,16 @@ func (e ContactReplyBaseRequestType) Valid() bool {
 
 // Defines values for ContactReplyEmailRequestMessageType.
 const (
-	ContactReplyEmailRequestMessageTypeComment ContactReplyEmailRequestMessageType = "comment"
+	ContactReplyEmailRequestMessageTypeComment    ContactReplyEmailRequestMessageType = "comment"
+	ContactReplyEmailRequestMessageTypeQuickReply ContactReplyEmailRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyEmailRequestMessageType enum.
 func (e ContactReplyEmailRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyEmailRequestMessageTypeComment:
+		return true
+	case ContactReplyEmailRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -822,13 +834,16 @@ func (e ContactReplyEmailRequestType) Valid() bool {
 
 // Defines values for ContactReplyIntercomUserIdRequestMessageType.
 const (
-	ContactReplyIntercomUserIdRequestMessageTypeComment ContactReplyIntercomUserIdRequestMessageType = "comment"
+	ContactReplyIntercomUserIdRequestMessageTypeComment    ContactReplyIntercomUserIdRequestMessageType = "comment"
+	ContactReplyIntercomUserIdRequestMessageTypeQuickReply ContactReplyIntercomUserIdRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyIntercomUserIdRequestMessageType enum.
 func (e ContactReplyIntercomUserIdRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyIntercomUserIdRequestMessageTypeComment:
+		return true
+	case ContactReplyIntercomUserIdRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -852,13 +867,16 @@ func (e ContactReplyIntercomUserIdRequestType) Valid() bool {
 
 // Defines values for ContactReplyTicketEmailRequestMessageType.
 const (
-	ContactReplyTicketEmailRequestMessageTypeComment ContactReplyTicketEmailRequestMessageType = "comment"
+	ContactReplyTicketEmailRequestMessageTypeComment    ContactReplyTicketEmailRequestMessageType = "comment"
+	ContactReplyTicketEmailRequestMessageTypeQuickReply ContactReplyTicketEmailRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyTicketEmailRequestMessageType enum.
 func (e ContactReplyTicketEmailRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyTicketEmailRequestMessageTypeComment:
+		return true
+	case ContactReplyTicketEmailRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -882,13 +900,16 @@ func (e ContactReplyTicketEmailRequestType) Valid() bool {
 
 // Defines values for ContactReplyTicketIntercomUserIdRequestMessageType.
 const (
-	ContactReplyTicketIntercomUserIdRequestMessageTypeComment ContactReplyTicketIntercomUserIdRequestMessageType = "comment"
+	ContactReplyTicketIntercomUserIdRequestMessageTypeComment    ContactReplyTicketIntercomUserIdRequestMessageType = "comment"
+	ContactReplyTicketIntercomUserIdRequestMessageTypeQuickReply ContactReplyTicketIntercomUserIdRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyTicketIntercomUserIdRequestMessageType enum.
 func (e ContactReplyTicketIntercomUserIdRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyTicketIntercomUserIdRequestMessageTypeComment:
+		return true
+	case ContactReplyTicketIntercomUserIdRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -912,13 +933,16 @@ func (e ContactReplyTicketIntercomUserIdRequestType) Valid() bool {
 
 // Defines values for ContactReplyTicketUserIdRequestMessageType.
 const (
-	ContactReplyTicketUserIdRequestMessageTypeComment ContactReplyTicketUserIdRequestMessageType = "comment"
+	ContactReplyTicketUserIdRequestMessageTypeComment    ContactReplyTicketUserIdRequestMessageType = "comment"
+	ContactReplyTicketUserIdRequestMessageTypeQuickReply ContactReplyTicketUserIdRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyTicketUserIdRequestMessageType enum.
 func (e ContactReplyTicketUserIdRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyTicketUserIdRequestMessageTypeComment:
+		return true
+	case ContactReplyTicketUserIdRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -942,13 +966,16 @@ func (e ContactReplyTicketUserIdRequestType) Valid() bool {
 
 // Defines values for ContactReplyUserIdRequestMessageType.
 const (
-	ContactReplyUserIdRequestMessageTypeComment ContactReplyUserIdRequestMessageType = "comment"
+	ContactReplyUserIdRequestMessageTypeComment    ContactReplyUserIdRequestMessageType = "comment"
+	ContactReplyUserIdRequestMessageTypeQuickReply ContactReplyUserIdRequestMessageType = "quick_reply"
 )
 
 // Valid indicates whether the value is a known member of the ContactReplyUserIdRequestMessageType enum.
 func (e ContactReplyUserIdRequestMessageType) Valid() bool {
 	switch e {
 	case ContactReplyUserIdRequestMessageTypeComment:
+		return true
+	case ContactReplyUserIdRequestMessageTypeQuickReply:
 		return true
 	default:
 		return false
@@ -2597,7 +2624,7 @@ type AdminPriorityLevel struct {
 
 // AdminReplyConversationRequest defines model for admin_reply_conversation_request.
 type AdminReplyConversationRequest struct {
-	AdminId         string                                   `json:"admin_id"`
+	AdminId         any                                      `json:"admin_id"`
 	AttachmentFiles *[]ConversationAttachmentFiles           `json:"attachment_files,omitempty"`
 	AttachmentUrls  *[]string                                `json:"attachment_urls,omitempty"`
 	Body            *string                                  `json:"body,omitempty"`
@@ -2865,8 +2892,8 @@ type ArticleTranslatedContentType string
 
 // AssignConversationRequest defines model for assign_conversation_request.
 type AssignConversationRequest struct {
-	AdminId     string                               `json:"admin_id"`
-	AssigneeId  string                               `json:"assignee_id"`
+	AdminId     any                                  `json:"admin_id"`
+	AssigneeId  any                                  `json:"assignee_id"`
 	Body        *string                              `json:"body,omitempty"`
 	MessageType AssignConversationRequestMessageType `json:"message_type"`
 	Type        AssignConversationRequestType        `json:"type"`
@@ -2880,7 +2907,7 @@ type AssignConversationRequestType string
 
 // AttachContactToConversationRequest defines model for attach_contact_to_conversation_request.
 type AttachContactToConversationRequest struct {
-	AdminId  *string                                      `json:"admin_id,omitempty"`
+	AdminId  any                                          `json:"admin_id,omitempty"`
 	Customer *AttachContactToConversationRequest_Customer `json:"customer,omitempty"`
 }
 
@@ -2909,7 +2936,7 @@ type AttachContactToConversationRequest_Customer struct {
 
 // CloseConversationRequest defines model for close_conversation_request.
 type CloseConversationRequest struct {
-	AdminId     string                              `json:"admin_id"`
+	AdminId     any                                 `json:"admin_id"`
 	Body        *string                             `json:"body,omitempty"`
 	MessageType CloseConversationRequestMessageType `json:"message_type"`
 	Type        CloseConversationRequestType        `json:"type"`
@@ -3188,7 +3215,7 @@ type ContactReferenceType string
 // ContactReplyBaseRequest defines model for contact_reply_base_request.
 type ContactReplyBaseRequest struct {
 	AttachmentUrls *[]string                          `json:"attachment_urls,omitempty"`
-	Body           string                             `json:"body"`
+	Body           *string                            `json:"body,omitempty"`
 	CreatedAt      *int                               `json:"created_at,omitempty"`
 	MessageType    ContactReplyBaseRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
@@ -3213,7 +3240,7 @@ type ContactReplyConversationRequest struct {
 type ContactReplyEmailRequest struct {
 	AttachmentFiles *[]ConversationAttachmentFiles      `json:"attachment_files,omitempty"`
 	AttachmentUrls  *[]string                           `json:"attachment_urls,omitempty"`
-	Body            string                              `json:"body"`
+	Body            *string                             `json:"body,omitempty"`
 	CreatedAt       *int                                `json:"created_at,omitempty"`
 	Email           string                              `json:"email"`
 	MessageType     ContactReplyEmailRequestMessageType `json:"message_type"`
@@ -3234,7 +3261,7 @@ type ContactReplyEmailRequestType string
 type ContactReplyIntercomUserIdRequest struct {
 	AttachmentFiles *[]ConversationAttachmentFiles               `json:"attachment_files,omitempty"`
 	AttachmentUrls  *[]string                                    `json:"attachment_urls,omitempty"`
-	Body            string                                       `json:"body"`
+	Body            *string                                      `json:"body,omitempty"`
 	CreatedAt       *int                                         `json:"created_at,omitempty"`
 	IntercomUserId  string                                       `json:"intercom_user_id"`
 	MessageType     ContactReplyIntercomUserIdRequestMessageType `json:"message_type"`
@@ -3254,7 +3281,7 @@ type ContactReplyIntercomUserIdRequestType string
 // ContactReplyTicketEmailRequest defines model for contact_reply_ticket_email_request.
 type ContactReplyTicketEmailRequest struct {
 	AttachmentUrls *[]string                                 `json:"attachment_urls,omitempty"`
-	Body           string                                    `json:"body"`
+	Body           *string                                   `json:"body,omitempty"`
 	CreatedAt      *int                                      `json:"created_at,omitempty"`
 	Email          string                                    `json:"email"`
 	MessageType    ContactReplyTicketEmailRequestMessageType `json:"message_type"`
@@ -3274,7 +3301,7 @@ type ContactReplyTicketEmailRequestType string
 // ContactReplyTicketIntercomUserIdRequest defines model for contact_reply_ticket_intercom_user_id_request.
 type ContactReplyTicketIntercomUserIdRequest struct {
 	AttachmentUrls *[]string                                          `json:"attachment_urls,omitempty"`
-	Body           string                                             `json:"body"`
+	Body           *string                                            `json:"body,omitempty"`
 	CreatedAt      *int                                               `json:"created_at,omitempty"`
 	IntercomUserId string                                             `json:"intercom_user_id"`
 	MessageType    ContactReplyTicketIntercomUserIdRequestMessageType `json:"message_type"`
@@ -3299,7 +3326,7 @@ type ContactReplyTicketRequest struct {
 // ContactReplyTicketUserIdRequest defines model for contact_reply_ticket_user_id_request.
 type ContactReplyTicketUserIdRequest struct {
 	AttachmentUrls *[]string                                  `json:"attachment_urls,omitempty"`
-	Body           string                                     `json:"body"`
+	Body           *string                                    `json:"body,omitempty"`
 	CreatedAt      *int                                       `json:"created_at,omitempty"`
 	MessageType    ContactReplyTicketUserIdRequestMessageType `json:"message_type"`
 	ReplyOptions   *[]struct {
@@ -3320,7 +3347,7 @@ type ContactReplyTicketUserIdRequestType string
 type ContactReplyUserIdRequest struct {
 	AttachmentFiles *[]ConversationAttachmentFiles       `json:"attachment_files,omitempty"`
 	AttachmentUrls  *[]string                            `json:"attachment_urls,omitempty"`
-	Body            string                               `json:"body"`
+	Body            *string                              `json:"body,omitempty"`
 	CreatedAt       *int                                 `json:"created_at,omitempty"`
 	MessageType     ContactReplyUserIdRequestMessageType `json:"message_type"`
 	ReplyOptions    *[]struct {
@@ -4057,7 +4084,7 @@ type DeletedCompanyObjectObject string
 
 // DetachContactFromConversationRequest defines model for detach_contact_from_conversation_request.
 type DetachContactFromConversationRequest struct {
-	AdminId string `json:"admin_id"`
+	AdminId any `json:"admin_id"`
 }
 
 // EmailAddressHeader defines model for email_address_header.
@@ -4264,7 +4291,7 @@ type NoteList struct {
 
 // OpenConversationRequest defines model for open_conversation_request.
 type OpenConversationRequest struct {
-	AdminId     string                             `json:"admin_id"`
+	AdminId     any                                `json:"admin_id"`
 	MessageType OpenConversationRequestMessageType `json:"message_type"`
 }
 
@@ -4444,7 +4471,7 @@ type SlaAppliedSlaStatus string
 
 // SnoozeConversationRequest defines model for snooze_conversation_request.
 type SnoozeConversationRequest struct {
-	AdminId      string                               `json:"admin_id"`
+	AdminId      any                                  `json:"admin_id"`
 	MessageType  SnoozeConversationRequestMessageType `json:"message_type"`
 	SnoozedUntil int                                  `json:"snoozed_until"`
 }
@@ -5106,6 +5133,7 @@ type AttachTagToContactJSONBody struct {
 type ListConversationsParams struct {
 	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
 	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // CreateConversation200JSONResponseBodyMessageType defines model for CreateConversation200JSONResponseBody.MessageType.
@@ -5125,6 +5153,16 @@ type UpdateConversationParams struct {
 // ManageConversationJSONBody defines body for ManageConversation for application/json ContentType.
 type ManageConversationJSONBody struct {
 	union json.RawMessage
+}
+
+// ManageConversationParams defines parameters for ManageConversation.
+type ManageConversationParams struct {
+	DisplayAs *string `form:"display_as,omitempty" json:"display_as,omitempty"`
+}
+
+// ReplyConversationParams defines parameters for ReplyConversation.
+type ReplyConversationParams struct {
+	DisplayAs *string `form:"display_as,omitempty" json:"display_as,omitempty"`
 }
 
 // AttachTagToConversationJSONBody defines body for AttachTagToConversation for application/json ContentType.

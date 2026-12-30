@@ -19,6 +19,8 @@ const (
 	Number
 	Date
 	Boolean
+	// Words is a text of which = finds one whole word.
+	Words
 )
 
 // SearchField is a field that a search can use.
@@ -27,6 +29,9 @@ type SearchField struct {
 	Kind   Kind
 	// Lower is true if the column has no upper case, so that its index works.
 	Lower bool
+	// Within is for a field with several values, such as "EXISTS (SELECT … AND %s)". It
+	// gets the condition for one of them.
+	Within string
 }
 
 const (
@@ -91,6 +96,33 @@ func (q *Query) compare(f Filter) (string, error) {
 	if !ok {
 		return "", WrongQuery("Searching by %q isn't supported.", f.Field)
 	}
+	if field.Within != "" {
+		return q.compareSeveral(f, field)
+	}
+	return q.compareOne(f, field)
+}
+
+// compareSeveral finds what has a value like that, or with a negative operator has none.
+func (q *Query) compareSeveral(f Filter, field SearchField) (string, error) {
+	not := ""
+	switch f.Operator {
+	case "!=", "!~":
+		not, f.Operator = "NOT ", strings.TrimPrefix(f.Operator, "!")
+	case "NIN":
+		not, f.Operator = "NOT ", "IN"
+	}
+	if string(f.Value) == "null" || len(f.Value) == 0 {
+		if f.Operator != "=" {
+			return "", WrongQuery("%s doesn't work with the operator %q.", f.Field, f.Operator)
+		}
+		// No value at all, or with != any.
+		return map[string]string{"": "NOT ", "NOT ": ""}[not] + fmt.Sprintf(field.Within, "true"), nil
+	}
+	one, err := q.compareOne(f, field)
+	return not + fmt.Sprintf(field.Within, one), err
+}
+
+func (q *Query) compareOne(f Filter, field SearchField) (string, error) {
 	refused := WrongQuery("%s doesn't work with the operator %q.", f.Field, f.Operator)
 	if string(f.Value) == "null" || len(f.Value) == 0 {
 		switch f.Operator {
@@ -103,6 +135,9 @@ func (q *Query) compare(f Filter) (string, error) {
 	}
 	if field.Kind == Date {
 		return q.compareDate(f, field, refused)
+	}
+	if field.Kind == Words {
+		return q.compareWords(f, field, refused)
 	}
 	column := field.Column
 	if field.Kind == Text && !field.Lower {
@@ -168,6 +203,25 @@ func (q *Query) compare(f Filter) (string, error) {
 		return "(" + field.Column + " ILIKE " + q.Arg(pattern) + ")", nil
 	}
 	return "", WrongQuery("There is no operator %q.", f.Operator)
+}
+
+func (q *Query) compareWords(f Filter, field SearchField, refused error) (string, error) {
+	if f.Operator != "=" && f.Operator != "!=" {
+		field.Kind = Text
+		if f.Operator != "~" && f.Operator != "!~" {
+			return "", refused
+		}
+		return q.compareOne(f, field)
+	}
+	word, err := q.value(f.Field, Text, f.Value)
+	if err != nil {
+		return "", err
+	}
+	found := "coalesce(" + word + " = ANY (regexp_split_to_array(lower(" + field.Column + "), '[^[:alnum:]]+')), false)"
+	if f.Operator == "!=" {
+		return "NOT " + found, nil
+	}
+	return found, nil
 }
 
 // value checks a value and returns its place in the SQL.

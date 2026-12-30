@@ -22,6 +22,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/conversations"
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/mail"
 	"github.com/occupysaas/greetwell/internal/server"
@@ -222,7 +223,9 @@ func run(ctx context.Context, ready func(address string)) error {
 	listening := make(chan struct{})
 	// It ends with ctx, and so do the open streams. Shutdown would wait for them.
 	go func() { hub.Run(ctx); close(listening) }()
-	defer func() { stop(); <-listening }()
+	waking := make(chan struct{})
+	go func() { conversations.Wake(ctx, db); close(waking) }()
+	defer func() { stop(); <-listening; <-waking }()
 	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Live: hub, URL: site, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err

@@ -53,7 +53,7 @@ The 12 operations about conversations work: start, reply, note, close, snooze, o
 
 ### Lists and search
 
-18. Lists have the newest conversation first, by when it began. By the last change, a page could miss some.
+18. Lists have the newest conversation first, in the order in which they were made. By the last change, a page could miss some.
 19. Search has the fields that we fill. Tags (C2), teams (V2) and statistics (R1) get 400 until then. Intercom's words for `source.body` are kept: `=` finds a whole word.
 
 ## Out of scope

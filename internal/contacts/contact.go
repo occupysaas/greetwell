@@ -400,6 +400,9 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, _ auth.Us
 	}
 	var into person
 	return s.change(w, r, &into, func(ctx context.Context, tx pgx.Tx) error {
+		if err := lockConversations(ctx, tx, body.From, body.Into); err != nil {
+			return err
+		}
 		// In one order, so that two merges don't wait for each other.
 		if _, err := tx.Exec(ctx, "SELECT FROM contacts WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", body.From, body.Into); err != nil {
 			return err
@@ -423,6 +426,9 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, _ auth.Us
 		batch := &pgx.Batch{}
 		batch.Queue("UPDATE contact_notes SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
 		batch.Queue("INSERT INTO contact_companies SELECT $2, company_id FROM contact_companies WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+		batch.Queue("UPDATE conversation_parts SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
+		batch.Queue("INSERT INTO conversation_contacts (conversation_id, contact_id, added_at) SELECT conversation_id, $2, added_at FROM conversation_contacts WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+		batch.Queue("DELETE FROM conversation_contacts WHERE contact_id = $1", from.id)
 		batch.Queue("UPDATE merged_contacts SET into_id = $2 WHERE into_id = $1", from.id, into.id)
 		batch.Queue("INSERT INTO merged_contacts (id, into_id) VALUES ($1, $2)", from.id, into.id)
 		batch.Queue("DELETE FROM contacts WHERE id = $1", from.id)
@@ -483,10 +489,23 @@ func (s *Service) mark(column string, on bool) handler {
 	}
 }
 
+// lockConversations locks the conversations of contacts. A reply also locks the
+// conversation before the contact, so neither waits for the other in a circle.
+func lockConversations(ctx context.Context, tx pgx.Tx, contacts ...string) error {
+	_, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = ANY ($1)) ORDER BY id FOR UPDATE", contacts)
+	return err
+}
+
 func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	yes := true
 	out := reference{Type: "contact", Deleted: &yes}
-	err := s.DB.QueryRow(r.Context(), "DELETE FROM contacts WHERE id = $1 RETURNING id, external_id", r.PathValue("contact_id")).Scan(&out.ID, &out.ExternalID)
+	id := r.PathValue("contact_id")
+	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if err := lockConversations(r.Context(), tx, id); err != nil {
+			return err
+		}
+		return tx.QueryRow(r.Context(), "DELETE FROM contacts WHERE id = $1 RETURNING id, external_id", id).Scan(&out.ID, &out.ExternalID)
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errContact
 	}

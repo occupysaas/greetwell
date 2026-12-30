@@ -40,20 +40,6 @@
       "listHelpCenters",
       "retrieveHelpCenter"
     ],
-    "V1": [
-      "listConversations",
-      "createConversation",
-      "retrieveConversation",
-      "updateConversation",
-      "deleteConversation",
-      "searchConversations",
-      "replyConversation",
-      "manageConversation",
-      "attachContactToConversation",
-      "detachContactFromConversation",
-      "redactConversation",
-      "createMessage"
-    ],
     "V2": [
       "setAwayAdmin",
       "listTeams",
@@ -106,6 +92,20 @@
       "ListAttachedContacts",
       "listAllCompanies",
       "scrollOverAllCompanies"
+    ],
+    "V1": [
+      "listConversations",
+      "createConversation",
+      "retrieveConversation",
+      "updateConversation",
+      "deleteConversation",
+      "searchConversations",
+      "replyConversation",
+      "manageConversation",
+      "attachContactToConversation",
+      "detachContactFromConversation",
+      "redactConversation",
+      "createMessage"
     ]
   }
 }

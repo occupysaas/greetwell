@@ -46,7 +46,7 @@ func TestRoutes(t *testing.T) {
 		{"asset directory", "GET", "/app/assets/", 200, "the app", "no-cache"},
 		// These belong to the compatible API, the widget and the help center.
 		{"compatible API", "GET", "/contacts", 401, `"error.list"`, "no-store"},
-		{"compatible API by POST", "POST", "/conversations", 404, `"error.list"`, "no-store"},
+		{"compatible API by POST", "POST", "/nothing", 404, `"error.list"`, "no-store"},
 		{"widget", "GET", "/widget/x.js", 404, `"error.list"`, "no-store"},
 		{"help center", "GET", "/help/x", 404, `"error.list"`, "no-store"},
 		{"asset at the root", "GET", "/assets/app-1a.js", 404, `"error.list"`, "no-store"},
@@ -203,7 +203,7 @@ func declared(t *testing.T) []string {
 		"callbackPath": "/api/greetwell/1/oidc/callback", "signedOutPath": "/api/greetwell/1/oidc/signed-out"}
 	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(?:auth\.)?(\w+))?(?:\+"([^"]*)")?`)
 	var all []string
-	for _, pattern := range []string{"*.go", "../auth/*.go", "../contacts/*.go", "../live/*.go"} {
+	for _, pattern := range []string{"*.go", "../auth/*.go", "../contacts/*.go", "../live/*.go", "../conversations/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)

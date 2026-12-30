@@ -15,7 +15,7 @@
 
 ## Tasks
 
-- [ ] **1. Shared code:** `internal/compat`, `internal/richtext`, contacts use them. No change in behavior.
-- [ ] **2. Tables and operations:** `0004_conversations.sql`, `internal/conversations/*`, the contract, `internal/server/conversations_test.go`.
-- [ ] **3. Files:** `internal/files/*`, fetching pictures.
-- [ ] **4. Around it:** merge and delete of contacts, live updates, waking snoozed ones, the mock server, documents.
+- [x] **1. Shared code:** `internal/compat`, `internal/richtext`, contacts use them. No change in behavior.
+- [x] **2. Tables and operations:** `0004_conversations.sql`, `internal/conversations/*`, the contract, `internal/server/conversations_test.go`.
+- [x] **3. Files:** `internal/files/*`, fetching pictures.
+- [x] **4. Around it:** merge and delete of contacts, live updates, waking snoozed ones, the mock server, documents.

@@ -898,6 +898,55 @@
           }
         }
       }
+    },
+    "/api/greetwell/1/files/{id}": {
+      "get": {
+        "operationId": "getFile",
+        "summary": "A file of a conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file. Only pictures open in a browser.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1301,6 +1350,7 @@
               "resync",
               "contact",
               "company",
+              "conversation",
               "presence"
             ]
           },
@@ -1327,7 +1377,8 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "contact"
+                  "contact",
+                  "conversation"
                 ]
               },
               "id": {

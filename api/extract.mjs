@@ -100,6 +100,8 @@ for (const [path, method] of [['/contacts', 'get'], ['/contacts/{contact_id}/com
 const newNote = paths['/contacts/{contact_id}/notes'].post
 newNote.parameters.find((p) => p.name === 'contact_id').schema = { type: 'string' } // it says integer
 newNote.requestBody.content['application/json'].schema.properties.admin_id = { type: ['string', 'integer'] } // its example has a number
+paths['/conversations'].get.parameters.push(parameter('page', 'integer'))
+for (const path of ['/conversations/{conversation_id}/reply', '/conversations/{conversation_id}/parts']) paths[path].post.parameters.push({ name: 'display_as', in: 'query', schema: { type: 'string' } })
 // Only the schemas that these operations reach.
 const schemas = {}
 function keep(node) {
@@ -115,6 +117,14 @@ function keep(node) {
   }
 }
 keep(paths)
+// In the examples teammates are numbers, and a contact answers with quick_reply and no body.
+for (const name of ['admin_reply', 'close', 'snooze', 'open', 'assign', 'detach_contact_from', 'attach_contact_to']) {
+  const { properties } = schemas[`${name}_conversation_request`]
+  for (const id of ['admin_id', 'assignee_id']) if (properties[id]) properties[id] = { type: ['string', 'integer'] }
+}
+const answer = schemas.contact_reply_base_request
+answer.properties.message_type.enum = ['comment', 'quick_reply']
+answer.required = answer.required.filter((name) => name !== 'body')
 // In Go these would have the names of our Error and of ticket_type.
 schemas.error['x-go-name'] = 'ErrorList'
 schemas.ticket.properties.type['x-go-type-name'] = 'TicketObject'

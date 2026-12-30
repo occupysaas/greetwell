@@ -104,8 +104,7 @@ func (s *Service) oneNote(w http.ResponseWriter, r *http.Request, id int64) erro
 
 const longestNote = 10_000
 
-// createNote writes a note. Only an administrator can write one in someone
-// else's name, such as a program that copies notes from elsewhere.
+// createNote writes a note.
 func (s *Service) createNote(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Body    string `json:"body"`
@@ -121,29 +120,11 @@ func (s *Service) createNote(w http.ResponseWriter, r *http.Request, u auth.User
 	case utf8.RuneCountInString(text) > longestNote:
 		return httpapi.Invalid(map[string]string{"body": fmt.Sprintf("It can have at most %d characters.", longestNote)})
 	}
-	author := u.Number
-	switch id := body.AdminID.(type) {
-	case nil:
-	case string:
-		author, _ = httpapi.ParseID(id)
-	case float64:
-		if author = int64(id); float64(author) != id {
-			author = 0 // nobody
-		}
-	default:
-		return httpapi.Invalid(map[string]string{"admin_id": "It must be the id of a teammate."})
-	}
-	if author != u.Number && !u.Administrator {
-		return httpapi.Fail(http.StatusForbidden, "Only administrators can write notes in someone else's name.")
-	}
-	ctx := r.Context()
-	var known bool
-	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE number = $1)", author).Scan(&known); err != nil {
+	author, err := s.Auth.Acting(r.Context(), u, body.AdminID)
+	if err != nil {
 		return err
 	}
-	if !known {
-		return &httpapi.Error{Status: http.StatusNotFound, Code: "not_found", Message: "There is no such teammate."}
-	}
+	ctx := r.Context()
 	var id int64
 	err = s.DB.QueryRow(ctx, "INSERT INTO contact_notes (contact_id, author, body) SELECT id, $2, $3 FROM contacts WHERE id = $1 RETURNING id",
 		r.PathValue("contact_id"), author, text).Scan(&id)

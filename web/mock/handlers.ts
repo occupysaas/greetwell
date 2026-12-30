@@ -1,7 +1,7 @@
 // What the mock server knows by itself. Types come from the contract. Every other
 // operation gets an answer made from its schema, in sample.ts.
 import type { OperationId, Reply, RequestBody } from './contract.ts'
-import { ada, admins, fromAdmin, fromContact, newCompany, newContact, newNote, newPart, type Company, type Contact, type State } from './data.ts'
+import { ada, admins, fromAdmin, fromContact, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
 import { ApiError, notFound } from './errors.ts'
 
 export interface Context<Id extends OperationId> {
@@ -61,6 +61,16 @@ function forget(state: State, id: string) {
   state.contacts = state.contacts.filter((c) => c.id !== id)
   state.links = state.links.filter((l) => l.contact !== id)
   state.notes = state.notes.filter((n) => n.contact.id !== id)
+  state.conversations = state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id !== id))
+}
+
+/** Adds a part to a conversation. */
+function happened(state: State, conversation: Conversation, kind: string, body: string | null, author: Author) {
+  const list = conversation.conversation_parts
+  list.conversation_parts.push(newPart(state.nextId++, kind, body, author, now()))
+  list.total_count = list.conversation_parts.length
+  conversation.updated_at = now()
+  return conversation
 }
 
 export const handlers: Handlers = {
@@ -243,10 +253,44 @@ export const handlers: Handlers = {
   retrieveConversation: ({ state, params }) => find(state.conversations, params.conversation_id),
   replyConversation: ({ state, params, body }) => {
     const conversation = find(state.conversations, params.conversation_id)
-    const author = body.type === 'admin' ? fromAdmin(body.admin_id) : fromContact(find(state.contacts, conversation.contacts?.contacts?.[0]?.id))
-    conversation.conversation_parts.conversation_parts.push(newPart(state.nextId++, body.message_type, body.body ?? null, author, now()))
-    conversation.conversation_parts.total_count = conversation.conversation_parts.conversation_parts.length
-    conversation.updated_at = now()
+    if (body.type === 'admin') {
+      if (body.message_type !== 'note') Object.assign(conversation, { waiting_since: null, read: true })
+      return happened(state, conversation, body.message_type, body.body ?? null, fromAdmin(String(body.admin_id)))
+    }
+    const opens = conversation.state !== 'open'
+    Object.assign(conversation, { state: 'open', open: true, snoozed_until: null, read: false, waiting_since: conversation.waiting_since ?? now() })
+    return happened(state, conversation, opens ? 'open' : body.message_type, body.body ?? null, fromContact(find(state.contacts, conversation.contacts?.contacts?.[0]?.id)))
+  },
+  manageConversation: ({ state, params, body }) => {
+    const conversation = find(state.conversations, params.conversation_id)
+    const author = fromAdmin(String(body.admin_id))
+    const become = (to: 'open' | 'closed' | 'snoozed', until: number | null = null) => Object.assign(conversation, { state: to, open: to === 'open', snoozed_until: until })
+    if (body.message_type === 'close') {
+      become('closed').waiting_since = null
+      return happened(state, conversation, 'close', body.body ?? null, author)
+    }
+    if (body.message_type === 'snoozed') become('snoozed', body.snoozed_until)
+    else if (body.message_type === 'open') become('open')
+    else {
+      const reopens = conversation.state !== 'open'
+      const id = Number(body.assignee_id)
+      conversation.admin_assignee_id = id || null
+      if (id) become('open')
+      const part = happened(state, conversation, id && reopens ? 'assign_and_reopen' : 'assignment', body.body ?? null, author).conversation_parts.conversation_parts.at(-1)!
+      part.assigned_to = id ? { type: 'admin', id: String(id) } : null
+      return conversation
+    }
+    return happened(state, conversation, body.message_type, null, author)
+  },
+  updateConversation: ({ state, params, body }) => {
+    const conversation = find(state.conversations, params.conversation_id)
+    if (body?.read !== undefined) conversation.read = body.read
+    if (body?.title !== undefined) conversation.title = body.title
     return conversation
+  },
+  deleteConversation: ({ state, params }) => {
+    const { id } = find(state.conversations, params.conversation_id)
+    state.conversations = state.conversations.filter((c) => c.id !== id)
+    return { id, object: 'conversation', deleted: true }
   },
 }
