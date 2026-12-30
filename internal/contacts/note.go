@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"golang.org/x/net/html"
 )
@@ -47,7 +48,7 @@ func scanNote(row pgx.CollectableRow) (note, error) {
 
 func (s *Service) listNotes(w http.ResponseWriter, r *http.Request) error {
 	q := httpapi.ReadQuery(r)
-	p := readPart(q, 50)
+	p := compat.ReadPart(q, 50)
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -56,15 +57,15 @@ func (s *Service) listNotes(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var total, before int
-	if err := s.DB.QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE $2 > 0 AND id >= $2) FROM contact_notes WHERE contact_id = $1", id, p.after).Scan(&total, &before); err != nil {
+	if err := s.DB.QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE $2 > 0 AND id >= $2) FROM contact_notes WHERE contact_id = $1", id, p.After).Scan(&total, &before); err != nil {
 		return err
 	}
 	offset := 0
-	if p.after == 0 {
-		offset = (p.page - 1) * p.size
+	if p.After == 0 {
+		offset = (p.Page - 1) * p.Size
 		before = offset
 	}
-	rows, err := s.DB.Query(ctx, "SELECT "+noteColumns+" WHERE n.contact_id = $1 AND ($2 = 0 OR n.id < $2) ORDER BY n.id DESC LIMIT $3 OFFSET $4", id, p.after, p.size, offset)
+	rows, err := s.DB.Query(ctx, "SELECT "+noteColumns+" WHERE n.contact_id = $1 AND ($2 = 0 OR n.id < $2) ORDER BY n.id DESC LIMIT $3 OFFSET $4", id, p.After, p.Size, offset)
 	if err != nil {
 		return err
 	}
@@ -76,7 +77,7 @@ func (s *Service) listNotes(w http.ResponseWriter, r *http.Request) error {
 	if len(notes) > 0 {
 		last = notes[len(notes)-1].seq
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"type": "list", "data": append([]note{}, notes...), "total_count": total, "pages": p.pages(total, before, len(notes), last)})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"type": "list", "data": append([]note{}, notes...), "total_count": total, "pages": p.Pages(total, before, len(notes), last)})
 	return nil
 }
 

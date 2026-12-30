@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -142,9 +143,9 @@ type contact struct {
 func (p person) contact() contact {
 	address := "/contacts/" + p.id
 	c := contact{
-		Type: "contact", ID: p.id, WorkspaceID: workspace, ExternalID: p.externalID, Role: p.role, Phone: p.phone, Name: p.name,
+		Type: "contact", ID: p.id, WorkspaceID: compat.Workspace, ExternalID: p.externalID, Role: p.role, Phone: p.phone, Name: p.name,
 		OwnerID: p.owner, HasHardBounced: p.bounced, MarkedEmailAsSpam: p.spam, UnsubscribedFromEmails: p.unsubscribed,
-		CreatedAt: p.created.Unix(), UpdatedAt: p.updated.Unix(), SignedUpAt: seconds(p.signedUp), LastSeenAt: seconds(p.lastSeen),
+		CreatedAt: p.created.Unix(), UpdatedAt: p.updated.Unix(), SignedUpAt: compat.Seconds(p.signedUp), LastSeenAt: compat.Seconds(p.lastSeen),
 		Location: location{Type: "location"}, SocialProfiles: map[string]any{"data": []any{}},
 		Tags:      linkedList{Data: []linked{}, URL: address + "/tags"},
 		Notes:     linkedList{Data: []linked{}, URL: address + "/notes", TotalCount: p.notes, HasMore: p.notes > len(p.firstNotes)},
@@ -167,30 +168,30 @@ func (p person) contact() contact {
 }
 
 type contactList struct {
-	Type       string    `json:"type"`
-	Data       []contact `json:"data"`
-	TotalCount int       `json:"total_count"`
-	Pages      *pages    `json:"pages"`
+	Type       string        `json:"type"`
+	Data       []contact     `json:"data"`
+	TotalCount int           `json:"total_count"`
+	Pages      *compat.Pages `json:"pages"`
 }
 
 // people answers with a part of the contacts for which condition is true, newest
 // first.
-func (s *Service) people(w http.ResponseWriter, r *http.Request, p part, condition string, args ...any) error {
+func (s *Service) people(w http.ResponseWriter, r *http.Request, p compat.Part, condition string, args ...any) error {
 	ctx := r.Context()
 	var total, before int
 	n := len(args)
 	err := s.DB.QueryRow(ctx, fmt.Sprintf("SELECT count(*), count(*) FILTER (WHERE $%d > 0 AND c.seq >= $%d) FROM contacts c WHERE %s", n+1, n+1, condition),
-		append(slices.Clone(args), p.after)...).Scan(&total, &before)
+		append(slices.Clone(args), p.After)...).Scan(&total, &before)
 	if err != nil {
 		return err
 	}
 	offset := 0
-	if p.after == 0 {
-		offset = (p.page - 1) * p.size
+	if p.After == 0 {
+		offset = (p.Page - 1) * p.Size
 		before = offset
 	}
 	rows, err := s.DB.Query(ctx, fmt.Sprintf(`SELECT %s FROM contacts c WHERE %s AND ($%d = 0 OR c.seq < $%d) ORDER BY c.seq DESC LIMIT $%d OFFSET $%d`,
-		personColumns, condition, n+1, n+1, n+2, n+3), append(slices.Clone(args), p.after, p.size, offset)...)
+		personColumns, condition, n+1, n+1, n+2, n+3), append(slices.Clone(args), p.After, p.Size, offset)...)
 	if err != nil {
 		return err
 	}
@@ -204,14 +205,14 @@ func (s *Service) people(w http.ResponseWriter, r *http.Request, p part, conditi
 		out.Data = append(out.Data, p.contact())
 		last = p.seq
 	}
-	out.Pages = p.pages(total, before, len(found), last)
+	out.Pages = p.Pages(total, before, len(found), last)
 	httpapi.JSON(w, http.StatusOK, out)
 	return nil
 }
 
 func (s *Service) listContacts(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	q := httpapi.ReadQuery(r)
-	p := readPart(q, 10)
+	p := compat.ReadPart(q, 10)
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -237,40 +238,40 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, condition string,
 }
 
 type contactRequest struct {
-	Role                   field[string]   `json:"role"`
-	ExternalID             field[string]   `json:"external_id"`
-	Email                  field[string]   `json:"email"`
-	Phone                  field[string]   `json:"phone"`
-	Name                   field[string]   `json:"name"`
-	Avatar                 field[string]   `json:"avatar"`
-	SignedUpAt             field[int64]    `json:"signed_up_at"`
-	LastSeenAt             field[int64]    `json:"last_seen_at"`
-	OwnerID                field[int64]    `json:"owner_id"`
-	UnsubscribedFromEmails field[bool]     `json:"unsubscribed_from_emails"`
-	CustomAttributes       json.RawMessage `json:"custom_attributes"`
+	Role                   compat.Field[string] `json:"role"`
+	ExternalID             compat.Field[string] `json:"external_id"`
+	Email                  compat.Field[string] `json:"email"`
+	Phone                  compat.Field[string] `json:"phone"`
+	Name                   compat.Field[string] `json:"name"`
+	Avatar                 compat.Field[string] `json:"avatar"`
+	SignedUpAt             compat.Field[int64]  `json:"signed_up_at"`
+	LastSeenAt             compat.Field[int64]  `json:"last_seen_at"`
+	OwnerID                compat.Field[int64]  `json:"owner_id"`
+	UnsubscribedFromEmails compat.Field[bool]   `json:"unsubscribed_from_emails"`
+	CustomAttributes       json.RawMessage      `json:"custom_attributes"`
 }
 
 // apply changes p as the request says, and checks the values.
 func (c contactRequest) apply(ctx context.Context, tx pgx.Tx, p *person) error {
-	wrong := problems{}
-	if c.Role.sent {
-		if c.Role.value == nil || (*c.Role.value != "lead" && *c.Role.value != "user") {
+	wrong := compat.Problems{}
+	if c.Role.Sent {
+		if c.Role.Value == nil || (*c.Role.Value != "lead" && *c.Role.Value != "user") {
 			wrong["role"] = "It must be one of: user, lead."
 		} else {
-			p.role = *c.Role.value
+			p.role = *c.Role.Value
 		}
 	}
-	wrong.text("external_id", c.ExternalID, shortText, &p.externalID)
-	wrong.email("email", c.Email, &p.email)
-	wrong.text("phone", c.Phone, shortText, &p.phone)
-	wrong.text("name", c.Name, shortText, &p.name)
-	wrong.link("avatar", c.Avatar, &p.avatar)
-	wrong.time("signed_up_at", c.SignedUpAt, &p.signedUp)
-	wrong.time("last_seen_at", c.LastSeenAt, &p.lastSeen)
-	wrong.flag(c.UnsubscribedFromEmails, &p.unsubscribed)
-	wrong.noAttributes(c.CustomAttributes)
-	if c.OwnerID.sent {
-		p.owner = c.OwnerID.value
+	wrong.Text("external_id", c.ExternalID, compat.ShortText, &p.externalID)
+	wrong.Email("email", c.Email, &p.email)
+	wrong.Text("phone", c.Phone, compat.ShortText, &p.phone)
+	wrong.Text("name", c.Name, compat.ShortText, &p.name)
+	wrong.Link("avatar", c.Avatar, &p.avatar)
+	wrong.Time("signed_up_at", c.SignedUpAt, &p.signedUp)
+	wrong.Time("last_seen_at", c.LastSeenAt, &p.lastSeen)
+	wrong.Flag(c.UnsubscribedFromEmails, &p.unsubscribed)
+	wrong.NoAttributes(c.CustomAttributes)
+	if c.OwnerID.Sent {
+		p.owner = c.OwnerID.Value
 		if p.owner != nil {
 			var known bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE number = $1 AND active)", *p.owner).Scan(&known); err != nil {
@@ -281,7 +282,7 @@ func (c contactRequest) apply(ctx context.Context, tx pgx.Tx, p *person) error {
 			}
 		}
 	}
-	return wrong.err()
+	return wrong.Err()
 }
 
 // unique refuses a person that is already there: see the design of C1. It locks
@@ -331,10 +332,10 @@ func (s *Service) createContact(w http.ResponseWriter, r *http.Request, _ auth.U
 	if err != nil {
 		return err
 	}
-	if !body.Role.sent && !body.Email.sent && !body.ExternalID.sent {
+	if !body.Role.Sent && !body.Email.Sent && !body.ExternalID.Sent {
 		return httpapi.Invalid(map[string]string{"email": "Send an email, an external_id or a role."})
 	}
-	p := person{id: newID(), role: "user"}
+	p := person{id: compat.NewID(), role: "user"}
 	return s.change(w, r, &p, func(ctx context.Context, tx pgx.Tx) error {
 		if err := body.apply(ctx, tx, &p); err != nil {
 			return err
@@ -387,14 +388,14 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, _ auth.Us
 	if err != nil {
 		return err
 	}
-	wrong := problems{}
+	wrong := compat.Problems{}
 	if body.From == "" {
 		wrong["from"] = "It is missing."
 	}
 	if body.Into == "" {
 		wrong["into"] = "It is missing."
 	}
-	if err := wrong.err(); err != nil {
+	if err := wrong.Err(); err != nil {
 		return err
 	}
 	var into person
@@ -416,7 +417,7 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, _ auth.Us
 		if into.role != "user" {
 			wrong["into"] = "It must be a user."
 		}
-		if err := wrong.err(); err != nil {
+		if err := wrong.Err(); err != nil {
 			return err
 		}
 		batch := &pgx.Batch{}
