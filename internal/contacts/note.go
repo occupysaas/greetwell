@@ -126,7 +126,9 @@ func (s *Service) createNote(w http.ResponseWriter, r *http.Request, u auth.User
 	case string:
 		author, _ = httpapi.ParseID(id)
 	case float64:
-		author = int64(id)
+		if author = int64(id); float64(author) != id {
+			author = 0 // nobody
+		}
 	default:
 		return httpapi.Invalid(map[string]string{"admin_id": "It must be the id of a teammate."})
 	}

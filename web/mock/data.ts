@@ -29,11 +29,17 @@ const contacts = () => [
   newContact(2, 'user', 'Noa Levi', 'noa@example.com', { external_id: 'customer-2', signed_up_at: start }),
   newContact(3, 'user', 'Tomasz Zielinski', 'tomasz@example.com', { external_id: 'customer-3', signed_up_at: start }),
   newContact(4, 'lead', null, 'visitor@example.com'),
+  // Maybe the same person as Rosa above.
+  newContact(5, 'lead', 'Rosa', 'rosa@example.com', { phone: '+1 555 0100' }),
 ]
 export function newCompany(id: string, company_id: string, name: string): Company {
   return { type: 'company', id, company_id, name, app_id: 'greetwell', created_at: start, updated_at: start, session_count: 0, user_count: 0, custom_attributes: {} }
 }
 const companies = () => [newCompany('501', 'hill-couriers', 'Hill Couriers'), newCompany('502', 'river-tours', 'River Tours')]
+
+export type Note = Schemas['note'] & { id: string; contact: { type: string; id: string } }
+export const newNote = (id: number, contact: string, body: string, created_at: number, author = admins[0]!): Note =>
+  ({ type: 'note', id: String(id), created_at, contact: { type: 'contact', id: contact }, author, body: `<p>${body}</p>` })
 
 export type Author = Schemas['conversation_part_author']
 export const fromContact = (c: Contact): Author => ({ type: c.role, id: c.id, name: c.name, email: c.email })
@@ -60,7 +66,12 @@ export const seed = () => {
     user: ada as Schemas['User'] | null,
     tokens: [] as Schemas['Token'][],
     contacts: people,
+    archived: new Set<string>(),
+    blocked: new Set<string>(),
     companies: companies(),
+    /** Which contact is in which company. */
+    links: [{ contact: contactId(1), company: '501' }, { contact: contactId(2), company: '501' }],
+    notes: [newNote(1, contactId(1), 'Prefers to be called in the morning.', start)],
     conversations: [
       conversation(101, people[0]!, 'Squeaking brakes', 'My brakes squeak since the last service.', 3, 0, [
         newPart(1011, 'comment', '<p>Does it also happen when they are dry?</p>', fromAdmin('3'), minutes(12)),

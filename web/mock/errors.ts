@@ -12,7 +12,7 @@ export const notFound = () => new ApiError(404, 'There is nothing at this addres
 
 /** The same as httpapi.IsCompatible in Go, for the addresses that the mock server gets. */
 export const isCompatible = (path: string) => !/^\/(api\/greetwell|healthz)(\/|$)/.test(path)
-const codes: Record<number, string> = { 401: 'unauthorized', 403: 'action_forbidden', 404: 'not_found' }
+const codes: Record<number, string> = { 401: 'unauthorized', 403: 'action_forbidden', 404: 'not_found', 409: 'conflict' }
 
 /** An error in the form of the API that was asked. */
 export function errorBody(path: string, status: number, message: string, fields?: Record<string, string>) {

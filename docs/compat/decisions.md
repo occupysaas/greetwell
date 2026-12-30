@@ -10,3 +10,11 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 4 | 2026-12-29 | F4 | The compatible API is at the root of the site, and our own under `/api/greetwell/1`. | Intercom's libraries only let you change the address of the server. |
 | 5 | 2026-12-29 | F4 | Errors without a code of their own get `parameter_invalid`, `unauthorized`, `action_forbidden`, `not_found`, `rate_limit_exceeded` or `bad_request`. A failure of the server gets `server_error`. | The description has all of them but the last, and names none for that case. |
 | 6 | 2026-12-29 | F4 | Contact ids aren't treated as UUIDs, and a request may match more than one of the listed choices. | The description asks for a UUID of 24 characters, which doesn't exist, and some of its choices overlap. |
+| 7 | 2026-12-30 | C1 | Contacts never merge by themselves. Only a lead merges into a user, whose own values stay. | Anyone can type someone else's address. [Design](../superpowers/specs/2026-12-30-c1-contacts-companies-design.md) |
+| 8 | 2026-12-30 | C1 | `external_id` is unique. A user without one can't take the address of another user: 409. Leads may share addresses. | Otherwise a program that sends the same person twice makes two of them. |
+| 9 | 2026-12-30 | C1 | Contact and company ids are 24 hexadecimal digits, chosen at random. | They have the form that programs expect, an import can keep its ids, and nobody can guess one. |
+| 10 | 2026-12-30 | C1 | Custom attributes, tags and segments get 400 until C2, also in a search. | Taking them and losing them would be worse. |
+| 11 | 2026-12-30 | C1 | A search compares dates by whole days in UTC, and text without looking at upper and lower case. | The description says so for dates, and says nothing about case. |
+| 12 | 2026-12-30 | C1 | Notes are kept as plain text and answered as HTML with only `<p>` and `<br>`. | No HTML from outside reaches a page. |
+| 13 | 2026-12-30 | C1 | Scrolling through companies has no time limit, and several programs can do it at once. | The limits in the description only protect Intercom's servers. |
+| 14 | 2026-12-30 | C1 | Only administrators delete contacts and companies. Everyone who is signed in sees and edits them, until A1. | Deleting can't be undone. |

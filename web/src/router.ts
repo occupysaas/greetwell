@@ -17,6 +17,8 @@ declare module 'vue-router' {
 /** Pages in the navigation, in order. */
 export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
+  { path: '/contacts', meta: { title: 'nav.contacts' }, component: () => import('./contacts/ContactsPage.vue') },
+  { path: '/companies', meta: { title: 'nav.companies' }, component: () => import('./contacts/CompaniesPage.vue') },
 ]
 
 export const router = createRouter({

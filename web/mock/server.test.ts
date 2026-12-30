@@ -28,7 +28,23 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   CreateContact: { body: { email: 'ines@example.com', avatar: 'https://example.com/ines.png' } },
   UpdateContact: { path: { contact_id: contactId(1) }, body: { avatar: 'https://example.com/rosa.png' } },
   DeleteContact: { path: { contact_id: contactId(1) } },
+  ArchiveContact: { path: { contact_id: contactId(1) } },
+  UnarchiveContact: { path: { contact_id: contactId(1) } },
+  BlockContact: { path: { contact_id: contactId(1) } },
+  unblockContact: { path: { id: contactId(1) } },
+  getContactDetails: { path: { id: contactId(1) } },
+  MergeContact: { body: { from: contactId(5), into: contactId(1) } },
+  listNotes: { path: { contact_id: contactId(1) } },
+  createNote: { path: { contact_id: contactId(1) }, body: { body: 'Hello' } },
+  retrieveNote: { path: { note_id: '1' } },
+  listCompaniesForAContact: { path: { contact_id: contactId(1) } },
+  attachContactToACompany: { path: { contact_id: contactId(1) }, body: { id: '502' } },
+  detachContactFromACompany: { path: { contact_id: contactId(1), company_id: '501' } },
   RetrieveACompanyById: { path: { company_id: '501' } },
+  UpdateCompany: { path: { company_id: '501' }, body: { plan: 'Gold' } },
+  deleteCompany: { path: { company_id: '501' } },
+  ListAttachedContacts: { path: { company_id: '501' } },
+  addCompany: { body: { name: 'Lake Cargo' } },
   retrieveConversation: { path: { conversation_id: '101' } },
   replyConversation: { path: { conversation_id: '101' }, body: { message_type: 'comment', type: 'admin', admin_id: '1', body: '<p>Hello</p>' } },
 }
@@ -78,6 +94,19 @@ it('keeps what was written', async () => {
   expect((await call('POST', '/conversations/102/reply', reply)).status).toBe(200)
   const { conversation_parts: parts } = (await call('GET', '/conversations/102')).body.conversation_parts
   expect(parts).toMatchObject([{ body: 'Or on Saturday?', author: { type: 'lead', email: 'visitor@example.com' } }])
+})
+
+it('merges a lead into a user, and finds nobody twice', async () => {
+  const [lead, rosa] = [contactId(5), contactId(1)]
+  await call('POST', `/contacts/${lead}/notes`, { body: 'Rides to work' })
+  expect((await call('POST', '/contacts/merge', { from: rosa, into: lead })).status).toBe(400)
+  expect((await call('POST', '/contacts/merge', { from: lead, into: rosa })).body).toMatchObject({ name: 'Rosa Almeida', phone: '+1 555 0100' })
+  expect((await call('GET', `/contacts/${rosa}/notes`)).body.total_count).toBe(2)
+  expect((await call('GET', `/contacts/${lead}`)).status).toBe(404)
+  expect((await call('POST', '/contacts', { external_id: 'customer-1' })).body.errors[0].code).toBe('conflict')
+  await call('POST', `/contacts/${rosa}/archive`)
+  expect((await call('GET', `${own}/contacts?q=rosa`)).body.contacts).toEqual([])
+  expect((await call('GET', `${own}/contacts?q=rosa&view=archived`)).body.contacts).toHaveLength(1)
 })
 
 it('refuses what the contract does not allow, in the form of the API that was asked', async () => {

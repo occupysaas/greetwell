@@ -29,22 +29,22 @@
 
 **Files:** `api/*`, `internal/store/migrations/0002_contacts.sql`, `internal/contacts/*`, `internal/auth/admins.go`, `internal/server/{server.go,contacts_test.go,server_test.go}`
 
-- [ ] Every answer is decoded into the generated type, without unknown fields.
-- [ ] Every operation answers 401 to someone who is signed out.
-- [ ] Every search operator and each kind of wrong value has a case.
+- [x] Every answer is decoded into the generated type, without unknown fields.
+- [x] Every operation answers 401 to someone who is signed out.
+- [x] Every search operator and each kind of wrong value has a case.
 
 ## Task 2: Mock server
 
 **Files:** `web/mock/{data.ts,handlers.ts,server.test.ts}`
 
-- [ ] The new operations keep what is written, so that the pages can be tried without a server.
+- [x] The new operations keep what is written, so that the pages can be tried without a server.
 
 ## Task 3: Pages
 
 **Files:** `web/src/contacts/*`, `web/src/ui/ConfirmDialog.vue`, `web/src/router.ts`, `web/src/locales/*`, `web/e2e/contacts.spec.ts`
 
-- [ ] Lists with search and pager, profile and company in the large dialog, small dialogs to create, edit, attach, merge and delete.
-- [ ] Browser tests: a whole path from a new contact to a merge, a member who can't delete, and `checkPage` in three languages.
+- [x] Lists with search and pager, profile and company in the large dialog, small dialogs to create, edit, attach, merge and delete.
+- [x] Browser tests: a whole path from a new contact to a merge, a member who can't delete, and `checkPage` in three languages.
 
 ## Task 4: Documents
 

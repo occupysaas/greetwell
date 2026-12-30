@@ -444,6 +444,7 @@ func TestNotes(t *testing.T) {
 	mei.want(403, "POST", path, `{"body":"x","admin_id":1}`)
 	equal(t, "for Mei", ada.want(200, "POST", path, `{"body":"x","admin_id":2}`).at("author", "id"), "2")
 	ada.want(404, "POST", path, `{"body":"x","admin_id":99}`)
+	ada.want(404, "POST", path, `{"body":"x","admin_id":1.5}`)
 	for _, body := range []string{`{}`, `{"body":" <p></p> "}`, `{"body":"x","admin_id":true}`, `{"body":"` + strings.Repeat("x", 10_001) + `"}`} {
 		mei.want(400, "POST", path, body)
 	}
