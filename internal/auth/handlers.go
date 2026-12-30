@@ -30,14 +30,15 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+Path+"/tokens/{id}", s.RequireSession(s.deleteToken))
 	mux.HandleFunc("GET /admins", s.Require(s.listAdmins))
 	mux.HandleFunc("GET /admins/{admin_id}", s.Require(s.showAdmin))
+	mux.HandleFunc("PUT /admins/{admin_id}/away", s.Require(s.setAway))
 	mux.HandleFunc("GET /me", s.Require(s.me))
-	mux.HandleFunc("GET "+Path+"/people", s.requireAdministrator(s.listPeople))
-	mux.HandleFunc("POST "+Path+"/people", s.requireAdministrator(s.addPerson))
-	mux.HandleFunc("PUT "+Path+"/people/{id}", s.requireAdministrator(s.changePerson))
-	mux.HandleFunc("GET "+Path+"/roles", s.requireAdministrator(s.listRoles))
-	mux.HandleFunc("POST "+Path+"/roles", s.requireAdministrator(s.saveRole))
-	mux.HandleFunc("PUT "+Path+"/roles/{id}", s.requireAdministrator(s.saveRole))
-	mux.HandleFunc("DELETE "+Path+"/roles/{id}", s.requireAdministrator(s.deleteRole))
+	mux.HandleFunc("GET "+Path+"/people", s.RequireAdministrator(s.listPeople))
+	mux.HandleFunc("POST "+Path+"/people", s.RequireAdministrator(s.addPerson))
+	mux.HandleFunc("PUT "+Path+"/people/{id}", s.RequireAdministrator(s.changePerson))
+	mux.HandleFunc("GET "+Path+"/roles", s.RequireAdministrator(s.listRoles))
+	mux.HandleFunc("POST "+Path+"/roles", s.RequireAdministrator(s.saveRole))
+	mux.HandleFunc("PUT "+Path+"/roles/{id}", s.RequireAdministrator(s.saveRole))
+	mux.HandleFunc("DELETE "+Path+"/roles/{id}", s.RequireAdministrator(s.deleteRole))
 }
 
 type session struct {

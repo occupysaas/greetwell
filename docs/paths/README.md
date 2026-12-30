@@ -6,11 +6,11 @@ This page splits Greetwell into items that several people and their agents can b
 
 ## Free now
 
-F1, F3, F4, F5, C1, V1 and A1 are done. That frees:
+F1, F3, F4, F5, C1, V1, A1 and V2 are done. That frees:
 
 - [C2](c2-attributes-tags-segments.md) Attributes, tags and segments
 - [A2](a2-privacy-log.md) Log, export and deletion
-- [V2](v2-teams-assignment.md) Teams and assignment
+- [V3](v3-shared-inbox.md) Shared inbox
 - [V5](v5-search.md) Conversation search
 - [E1](e1-email-channel.md) Answer by email
 - [H1](h1-help-center.md) Help center

@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
+	"github.com/occupysaas/greetwell/internal/teams"
 )
 
 // Config is what the server needs.
@@ -76,6 +77,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	}
 	people := &contacts.Service{DB: c.DB, Auth: accounts}
 	people.Routes(mux)
+	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
 	talks.Routes(mux)
 	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{

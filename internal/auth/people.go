@@ -20,9 +20,9 @@ const (
 	mostPeople  = 50 // in one part of the list
 )
 
-// requireAdministrator is for managing people and roles. It refuses API tokens, so a
+// RequireAdministrator is for managing people and roles. It refuses API tokens, so a
 // leaked one can't make accounts.
-func (s *Service) requireAdministrator(h func(http.ResponseWriter, *http.Request, User) error) http.HandlerFunc {
+func (s *Service) RequireAdministrator(h func(http.ResponseWriter, *http.Request, User) error) http.HandlerFunc {
 	return s.RequireSession(func(w http.ResponseWriter, r *http.Request, u User) error {
 		if !u.Administrator {
 			return httpapi.Fail(http.StatusForbidden, "Only administrators can do this.")

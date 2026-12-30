@@ -34,3 +34,8 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 28 | 2026-12-30 | A1 | What someone can't see doesn't exist for them: 404, and lists, searches and counts leave it out. | Otherwise a count or a search would tell that it exists. |
 | 29 | 2026-12-30 | A1 | An API token has the rights of its account, read with each request. Managing people needs the web app. | A change works at once, and a leaked token can't make accounts. |
 | 30 | 2026-12-30 | A1 | `GET /me` always answers `email_verified: false`. | Nobody checks a teammate's address, and the description says that programs decide about sign-ins with it. |
+| 31 | 2026-12-30 | V2 | Conversations of a team go out by hand, in turn or by workload. If nobody is free they wait in the team, and nobody gets more than the limit. | Nothing is lost, and nobody is flooded. [Design](../superpowers/specs/2026-12-30-v2-teams-assignment-design.md) |
+| 32 | 2026-12-30 | V2 | Open conversations stay with someone who goes away. If they chose to hand over, one goes back to its team when the contact writes again. | They know them best and are often back soon. It is what the description says about `away_mode_reassign`. |
+| 33 | 2026-12-30 | V2 | When an account is deactivated, its conversations go back to their team when the contact writes again. | Otherwise the answer would reach nobody. |
+| 34 | 2026-12-30 | V2 | A role can limit someone to their teams' conversations. | This completes the question that A1 left open. |
+| 35 | 2026-12-30 | V2 | Reasons for being away get 400. | They need a list of their own, and no item needs one. |

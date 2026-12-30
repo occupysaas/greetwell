@@ -2,6 +2,7 @@
 // operation gets an answer made from its schema, in sample.ts.
 import type { OperationId, Reply, RequestBody } from './contract.ts'
 import { ada, admins, fromAdmin, fromContact, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
+import type { Schemas } from '../src/api/client.ts'
 import { ApiError, notFound } from './errors.ts'
 
 export interface Context<Id extends OperationId> {
@@ -64,6 +65,7 @@ function forget(state: State, id: string) {
   state.conversations = state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id !== id))
 }
 
+const teamOf = (body: Schemas['TeamChange']) => ({ name: body.name, admin_ids: body.members.map(Number), distribution_method: body.distribution, assignment_limit: body.most ?? null })
 const showPerson = (state: State, p: State['people'][number]) => ({ ...p, roleName: state.roles.find((r) => r.id === p.role)?.name ?? null })
 const showRole = (state: State, r: State['roles'][number]) => ({ ...r, people: state.people.filter((p) => p.role === r.id).length })
 
@@ -103,9 +105,24 @@ export const handlers: Handlers = {
   finishSingleSignOn: () => gone('/'),
   signedOut: () => gone('/sign-in'),
 
-  identifyAdmin: () => ({ ...admins[0]!, avatar: { type: 'avatar', image_url: null }, email_verified: true, app: null }),
+  identifyAdmin: () => ({ ...admins[0]!, avatar: { type: 'avatar', image_url: null }, email_verified: false, app: null }),
   listAdmins: () => ({ type: 'admin.list', admins }),
   retrieveAdmin: ({ params }) => find(admins, params.admin_id),
+
+  setAwayAdmin: ({ params, body }) => Object.assign(find(admins, params.admin_id), body),
+  listTeams: ({ state }) => ({ type: 'team.list', teams: state.teams }),
+  retrieveTeam: ({ state, params }) => find(state.teams, params.team_id),
+  addTeam: ({ state, body }) => {
+    const team = { type: 'team', id: String(state.nextId++), ...teamOf(body) }
+    state.teams.push(team)
+    return team
+  },
+  changeTeam: ({ state, params, body }) => Object.assign(find(state.teams, params.id), teamOf(body)),
+  deleteTeam: ({ state, params }) => {
+    const team = find(state.teams, params.id)
+    state.teams = state.teams.filter((one) => one !== team)
+    return undefined
+  },
 
   listPeople: ({ state, query }) => ({ people: state.people.filter((p) => matches(query, p.name, p.email)).map((p) => showPerson(state, p)), next: null }),
   addPerson: ({ state, body: { password: _, ...body } }) => {

@@ -30,7 +30,8 @@ var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts
 // Which conversations someone sees.
 const (
 	All  = "all"
-	Own  = "own" // theirs, and those that nobody has
+	Team = "team" // theirs, those of their teams, and those that have neither
+	Own  = "own"  // theirs, and those that nobody has, unless they are in another team
 	None = "none"
 )
 
@@ -46,8 +47,8 @@ var Everything = Rights{Conversations: All, Permissions: Permissions}
 // Check returns what is wrong with rights that someone chose, by field.
 func (r Rights) Check() map[string]string {
 	wrong := map[string]string{}
-	if r.Conversations != All && r.Conversations != Own && r.Conversations != None {
-		wrong["conversations"] = "It must be one of: all, own, none."
+	if r.Conversations != All && r.Conversations != Team && r.Conversations != Own && r.Conversations != None {
+		wrong["conversations"] = "It must be one of: all, team, own, none."
 	}
 	for _, p := range r.Permissions {
 		if !slices.Contains(Permissions, p) {
@@ -81,25 +82,23 @@ func (r Rights) Need(p Permission) error {
 
 // NeedConversations returns an error for someone who never sees a conversation.
 func (r Rights) NeedConversations() error {
-	if r.Conversations == All || r.Conversations == Own {
+	if r.Conversations == All || r.Conversations == Team || r.Conversations == Own {
 		return nil
 	}
 	return httpapi.Fail(http.StatusForbidden, "Your role doesn't let you see conversations.")
 }
 
-// SeesConversation says whether person sees a conversation that assignee has. Without an
-// assignee, nobody has it.
-func (r Rights) SeesConversation(person int64, assignee *int64) bool {
-	return r.Conversations == All || (r.Conversations == Own && (assignee == nil || *assignee == person))
-}
-
-// ConversationsSQL is the same as a condition. c is the name of the table there.
+// ConversationsSQL is the condition for the conversations that person sees. c is the name
+// of the table there. This is the only place that knows the rule.
 func (r Rights) ConversationsSQL(c string, person int64) string {
+	theirs := fmt.Sprintf("%s.team IN (SELECT m.team FROM team_members m WHERE m.person = %d)", c, person)
 	switch r.Conversations {
 	case All:
 		return "true"
+	case Team:
+		return fmt.Sprintf("(%[1]s.assignee = %[2]d OR (%[1]s.assignee IS NULL AND %[1]s.team IS NULL) OR %[3]s)", c, person, theirs)
 	case Own:
-		return fmt.Sprintf("(%s.assignee IS NULL OR %s.assignee = %d)", c, c, person)
+		return fmt.Sprintf("(%[1]s.assignee = %[2]d OR (%[1]s.assignee IS NULL AND (%[1]s.team IS NULL OR %[3]s)))", c, person, theirs)
 	}
 	return "false"
 }

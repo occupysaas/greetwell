@@ -27,22 +27,17 @@ type note struct {
 	seq int64
 }
 
-const noteColumns = `n.id, n.contact_id, n.body, n.created_at, u.number, u.name, u.email FROM contact_notes n LEFT JOIN users u ON u.number = n.author`
+const noteColumns = `n.id, n.contact_id, n.body, n.created_at, ` + auth.AdminSQL + ` FROM contact_notes n LEFT JOIN users u ON u.number = n.author`
 
 func scanNote(row pgx.CollectableRow) (note, error) {
 	n := note{Type: "note"}
 	var contactID, body string
 	var at time.Time
-	var number *int64
-	var name, email *string
-	if err := row.Scan(&n.seq, &contactID, &body, &at, &number, &name, &email); err != nil {
+	if err := row.Scan(&n.seq, &contactID, &body, &at, &n.Author); err != nil {
 		return n, err
 	}
 	n.ID, n.CreatedAt, n.Body = fmt.Sprint(n.seq), at.Unix(), toHTML(body)
 	n.Contact = map[string]string{"type": "contact", "id": contactID}
-	if number != nil {
-		n.Author = auth.NewAdmin(*number, *name, *email)
-	}
 	return n, nil
 }
 
