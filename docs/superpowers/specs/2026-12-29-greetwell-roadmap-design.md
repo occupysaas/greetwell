@@ -19,7 +19,7 @@ Intercom charges for each seat, and again for each issue that its AI resolves. G
 
 ## Release 0.1.0
 
-31 of the 43 items make up 0.1.0. The [roadmap](../../paths/README.md) marks them.
+30 of the 42 items make up 0.1.0. The [roadmap](../../paths/README.md) marks them.
 
 ## Not planned for 0.1.0
 
@@ -52,5 +52,5 @@ Give these items to the most available person first. Everything else can run bes
 
 - **Copied code drifts from its sibling.** A security fix in one project must reach the others. F3 records the source commit, and security fixes name the sibling repositories to check.
 - **The widget is the largest attack surface in the suite.** It runs on other people's websites and takes input from anyone. W1 to W4 get the most careful review.
-- **Chatwoot is ahead.** If F2 finds that teams are happy with it, change the plan before building the inbox.
+- **Chatwoot is ahead.** There are no support teams to ask yet, so F2 (talks with them) was dropped. If teams turn out to be happy with Chatwoot, change the plan.
 - **Agents agree with each other.** The reviewer of a task is never the model that wrote it.

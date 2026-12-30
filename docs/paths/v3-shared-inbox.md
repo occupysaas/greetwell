@@ -4,7 +4,7 @@ Issue: [#12](https://github.com/occupysaas/greetwell/issues/12)
 
 - **Area:** Conversations
 - **Size:** Large
-- **Needs:** [V2](v2-teams-assignment.md), [F2](f2-interviews.md)
+- **Needs:** [V2](v2-teams-assignment.md)
 - **For 0.1.0:** yes
 - **Unblocks:** [V4](v4-saved-replies.md), [Y2](y2-ai-assist.md), [R2](r2-satisfaction.md), [S1](s1-gidora-issues.md), [S3](s3-whisperwell-chat.md)
 

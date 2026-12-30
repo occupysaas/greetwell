@@ -7,7 +7,6 @@ This page splits Greetwell into items that several people and their agents can b
 ## Free on day one
 
 - [F1](f1-source-policy.md) Source policy and project rules (maintainer-only)
-- [F2](f2-interviews.md) Talk to support teams (maintainer-only)
 
 Merging F1 frees [F3](f3-skeleton-from-gidora.md) (Server and app skeleton from Gidora).
 
@@ -24,7 +23,6 @@ gh issue list -R occupysaas/greetwell --label path --state open --limit 100
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
 | [F1 Source policy and project rules](f1-source-policy.md) (maintainer-only) | Small | nothing | yes | [#1](https://github.com/occupysaas/greetwell/issues/1) |
-| [F2 Talk to support teams](f2-interviews.md) (maintainer-only) | Small | nothing | yes | [#2](https://github.com/occupysaas/greetwell/issues/2) |
 | [F3 Server and app skeleton from Gidora](f3-skeleton-from-gidora.md) | Large | F1 | yes | [#3](https://github.com/occupysaas/greetwell/issues/3) |
 | [F4 API contract and mock server](f4-api-contract.md) | Large | F3 | yes | [#4](https://github.com/occupysaas/greetwell/issues/4) |
 | [F5 Live updates](f5-live-updates.md) | Large | F4 | yes | [#5](https://github.com/occupysaas/greetwell/issues/5) |
@@ -49,7 +47,7 @@ gh issue list -R occupysaas/greetwell --label path --state open --limit 100
 |---|---|---|---|---|
 | [V1 Conversations](v1-conversations.md) | Large | C1, F5 | yes | [#10](https://github.com/occupysaas/greetwell/issues/10) |
 | [V2 Teams and assignment](v2-teams-assignment.md) | Medium | V1, A1 | yes | [#11](https://github.com/occupysaas/greetwell/issues/11) |
-| [V3 Shared inbox](v3-shared-inbox.md) | Large | V2, F2 | yes | [#12](https://github.com/occupysaas/greetwell/issues/12) |
+| [V3 Shared inbox](v3-shared-inbox.md) | Large | V2 | yes | [#12](https://github.com/occupysaas/greetwell/issues/12) |
 | [V4 Saved replies and mentions](v4-saved-replies.md) | Medium | V3 | yes | [#13](https://github.com/occupysaas/greetwell/issues/13) |
 | [V5 Conversation search](v5-search.md) | Medium | V1, A1 | yes | [#14](https://github.com/occupysaas/greetwell/issues/14) |
 | [V6 Tickets](v6-tickets.md) | Large | V2 | yes | [#15](https://github.com/occupysaas/greetwell/issues/15) |
@@ -140,7 +138,6 @@ These ideas have no brief yet, so they can be voted for but not claimed:
 | Phone calls | [#45](https://github.com/occupysaas/greetwell/issues/45) |
 
 - Votes help set the order after 0.1.0. They don't change what 0.1.0 has or what an item needs first.
-- What support teams say in [F2](f2-interviews.md) counts for more. Votes break ties.
 - A vote is not a claim. To build an item that has a brief, [claim it](#claiming).
 
 ## Claiming
