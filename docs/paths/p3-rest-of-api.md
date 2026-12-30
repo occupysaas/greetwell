@@ -1,6 +1,6 @@
 # P3: The rest of the API
 
-Issue: {{issue:P3}}
+Issue: [#40](https://github.com/occupysaas/greetwell/issues/40)
 
 - **Area:** Compatible API
 - **Size:** Large
@@ -31,4 +31,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-p3-rest-of-api-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-p3-rest-of-api.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `p3-rest-of-api`. The pull request says `Closes {{ref:P3}}`.
+5. Branch: `p3-rest-of-api`. The pull request says `Closes #40`.

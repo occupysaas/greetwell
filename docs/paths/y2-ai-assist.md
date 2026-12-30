@@ -1,6 +1,6 @@
 # Y2: Help for support staff
 
-Issue: {{issue:Y2}}
+Issue: [#29](https://github.com/occupysaas/greetwell/issues/29)
 
 - **Area:** AI
 - **Size:** Medium
@@ -32,4 +32,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-y2-ai-assist-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-y2-ai-assist.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `y2-ai-assist`. The pull request says `Closes {{ref:Y2}}`.
+5. Branch: `y2-ai-assist`. The pull request says `Closes #29`.

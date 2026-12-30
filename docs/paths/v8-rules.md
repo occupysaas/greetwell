@@ -1,6 +1,6 @@
 # V8: Automatic rules
 
-Issue: {{issue:V8}}
+Issue: [#17](https://github.com/occupysaas/greetwell/issues/17)
 
 - **Area:** Conversations
 - **Size:** Large
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-v8-rules-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-v8-rules.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `v8-rules`. The pull request says `Closes {{ref:V8}}`.
+5. Branch: `v8-rules`. The pull request says `Closes #17`.

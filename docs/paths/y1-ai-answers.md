@@ -1,6 +1,6 @@
 # Y1: Answers from your own model
 
-Issue: {{issue:Y1}}
+Issue: [#28](https://github.com/occupysaas/greetwell/issues/28)
 
 - **Area:** AI
 - **Size:** Large
@@ -35,4 +35,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-y1-ai-answers-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-y1-ai-answers.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `y1-ai-answers`. The pull request says `Closes {{ref:Y1}}`.
+5. Branch: `y1-ai-answers`. The pull request says `Closes #28`.

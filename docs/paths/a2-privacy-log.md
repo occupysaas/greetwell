@@ -1,6 +1,6 @@
 # A2: Log, export and deletion
 
-Issue: {{issue:A2}}
+Issue: [#9](https://github.com/occupysaas/greetwell/issues/9)
 
 - **Area:** Access and privacy
 - **Size:** Medium
@@ -35,4 +35,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-a2-privacy-log-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-a2-privacy-log.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `a2-privacy-log`. The pull request says `Closes {{ref:A2}}`.
+5. Branch: `a2-privacy-log`. The pull request says `Closes #9`.

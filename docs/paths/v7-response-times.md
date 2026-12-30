@@ -1,6 +1,6 @@
 # V7: Office hours and response targets
 
-Issue: {{issue:V7}}
+Issue: [#16](https://github.com/occupysaas/greetwell/issues/16)
 
 - **Area:** Conversations
 - **Size:** Medium
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-v7-response-times-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-v7-response-times.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `v7-response-times`. The pull request says `Closes {{ref:V7}}`.
+5. Branch: `v7-response-times`. The pull request says `Closes #16`.

@@ -1,6 +1,6 @@
 # I2: Try a real move, and a guide
 
-Issue: {{issue:I2}}
+Issue: [#37](https://github.com/occupysaas/greetwell/issues/37)
 
 - **Area:** Moving from Intercom
 - **Size:** Medium
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-i2-real-import-check-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-i2-real-import-check.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `i2-real-import-check`. The pull request says `Closes {{ref:I2}}`.
+5. Branch: `i2-real-import-check`. The pull request says `Closes #37`.

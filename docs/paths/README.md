@@ -23,109 +23,125 @@ gh issue list -R occupysaas/greetwell --label path --state open --limit 100
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [F1 Source policy and project rules](f1-source-policy.md) (maintainer-only) | Small | nothing | yes | {{issue:F1}} |
-| [F2 Talk to support teams](f2-interviews.md) (maintainer-only) | Small | nothing | yes | {{issue:F2}} |
-| [F3 Server and app skeleton from Gidora](f3-skeleton-from-gidora.md) | Large | F1 | yes | {{issue:F3}} |
-| [F4 API contract and mock server](f4-api-contract.md) | Large | F3 | yes | {{issue:F4}} |
-| [F5 Live updates](f5-live-updates.md) | Large | F4 | yes | {{issue:F5}} |
+| [F1 Source policy and project rules](f1-source-policy.md) (maintainer-only) | Small | nothing | yes | [#1](https://github.com/occupysaas/greetwell/issues/1) |
+| [F2 Talk to support teams](f2-interviews.md) (maintainer-only) | Small | nothing | yes | [#2](https://github.com/occupysaas/greetwell/issues/2) |
+| [F3 Server and app skeleton from Gidora](f3-skeleton-from-gidora.md) | Large | F1 | yes | [#3](https://github.com/occupysaas/greetwell/issues/3) |
+| [F4 API contract and mock server](f4-api-contract.md) | Large | F3 | yes | [#4](https://github.com/occupysaas/greetwell/issues/4) |
+| [F5 Live updates](f5-live-updates.md) | Large | F4 | yes | [#5](https://github.com/occupysaas/greetwell/issues/5) |
 
 ### People
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [C1 Contacts and companies](c1-contacts-companies.md) | Large | F4 | yes | {{issue:C1}} |
-| [C2 Attributes, tags and segments](c2-attributes-tags-segments.md) | Medium | C1, A1 | yes | {{issue:C2}} |
+| [C1 Contacts and companies](c1-contacts-companies.md) | Large | F4 | yes | [#6](https://github.com/occupysaas/greetwell/issues/6) |
+| [C2 Attributes, tags and segments](c2-attributes-tags-segments.md) | Medium | C1, A1 | yes | [#7](https://github.com/occupysaas/greetwell/issues/7) |
 
 ### Access and privacy
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [A1 Roles and access](a1-roles-access.md) | Large | C1 | yes | {{issue:A1}} |
-| [A2 Log, export and deletion](a2-privacy-log.md) | Medium | A1, V1 | yes | {{issue:A2}} |
+| [A1 Roles and access](a1-roles-access.md) | Large | C1 | yes | [#8](https://github.com/occupysaas/greetwell/issues/8) |
+| [A2 Log, export and deletion](a2-privacy-log.md) | Medium | A1, V1 | yes | [#9](https://github.com/occupysaas/greetwell/issues/9) |
 
 ### Conversations
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [V1 Conversations](v1-conversations.md) | Large | C1, F5 | yes | {{issue:V1}} |
-| [V2 Teams and assignment](v2-teams-assignment.md) | Medium | V1, A1 | yes | {{issue:V2}} |
-| [V3 Shared inbox](v3-shared-inbox.md) | Large | V2, F2 | yes | {{issue:V3}} |
-| [V4 Saved replies and mentions](v4-saved-replies.md) | Medium | V3 | yes | {{issue:V4}} |
-| [V5 Conversation search](v5-search.md) | Medium | V1, A1 | yes | {{issue:V5}} |
-| [V6 Tickets](v6-tickets.md) | Large | V2 | yes | {{issue:V6}} |
-| [V7 Office hours and response targets](v7-response-times.md) | Medium | V2, N1 | yes | {{issue:V7}} |
-| [V8 Automatic rules](v8-rules.md) | Large | V6, C2 | later | {{issue:V8}} |
+| [V1 Conversations](v1-conversations.md) | Large | C1, F5 | yes | [#10](https://github.com/occupysaas/greetwell/issues/10) |
+| [V2 Teams and assignment](v2-teams-assignment.md) | Medium | V1, A1 | yes | [#11](https://github.com/occupysaas/greetwell/issues/11) |
+| [V3 Shared inbox](v3-shared-inbox.md) | Large | V2, F2 | yes | [#12](https://github.com/occupysaas/greetwell/issues/12) |
+| [V4 Saved replies and mentions](v4-saved-replies.md) | Medium | V3 | yes | [#13](https://github.com/occupysaas/greetwell/issues/13) |
+| [V5 Conversation search](v5-search.md) | Medium | V1, A1 | yes | [#14](https://github.com/occupysaas/greetwell/issues/14) |
+| [V6 Tickets](v6-tickets.md) | Large | V2 | yes | [#15](https://github.com/occupysaas/greetwell/issues/15) |
+| [V7 Office hours and response targets](v7-response-times.md) | Medium | V2, N1 | yes | [#16](https://github.com/occupysaas/greetwell/issues/16) |
+| [V8 Automatic rules](v8-rules.md) | Large | V6, C2 | later | [#17](https://github.com/occupysaas/greetwell/issues/17) |
 
 ### Website widget
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [W1 Widget for websites](w1-widget-shell.md) | Large | F4 | yes | {{issue:W1}} |
-| [W2 Visitor identity](w2-visitor-identity.md) | Large | C1, W1 | yes | {{issue:W2}} |
-| [W3 Live chat in the widget](w3-widget-conversations.md) | Large | V1, W2 | yes | {{issue:W3}} |
-| [W4 Limits and spam checks](w4-widget-abuse.md) | Medium | W3 | yes | {{issue:W4}} |
-| [W5 Widget for phone apps](w5-phone-widgets.md) | Large | W3 | later | {{issue:W5}} |
+| [W1 Widget for websites](w1-widget-shell.md) | Large | F4 | yes | [#18](https://github.com/occupysaas/greetwell/issues/18) |
+| [W2 Visitor identity](w2-visitor-identity.md) | Large | C1, W1 | yes | [#19](https://github.com/occupysaas/greetwell/issues/19) |
+| [W3 Live chat in the widget](w3-widget-conversations.md) | Large | V1, W2 | yes | [#20](https://github.com/occupysaas/greetwell/issues/20) |
+| [W4 Limits and spam checks](w4-widget-abuse.md) | Medium | W3 | yes | [#21](https://github.com/occupysaas/greetwell/issues/21) |
+| [W5 Widget for phone apps](w5-phone-widgets.md) | Large | W3 | later | [#22](https://github.com/occupysaas/greetwell/issues/22) |
 
 ### Email
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [E1 Answer by email](e1-email-channel.md) | Large | V1 | yes | {{issue:E1}} |
-| [E2 Send from the customer's own domain](e2-sending-domains.md) | Medium | E1 | yes | {{issue:E2}} |
+| [E1 Answer by email](e1-email-channel.md) | Large | V1 | yes | [#23](https://github.com/occupysaas/greetwell/issues/23) |
+| [E2 Send from the customer's own domain](e2-sending-domains.md) | Medium | E1 | yes | [#24](https://github.com/occupysaas/greetwell/issues/24) |
 
 ### Help center
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [H1 Help center](h1-help-center.md) | Large | A1 | yes | {{issue:H1}} |
-| [H2 Publish articles from Sophidora](h2-articles-from-sophidora.md) | Medium | H1 | later | {{issue:H2}} |
-| [H3 Articles in several languages](h3-help-languages.md) | Medium | H1 | later | {{issue:H3}} |
+| [H1 Help center](h1-help-center.md) | Large | A1 | yes | [#25](https://github.com/occupysaas/greetwell/issues/25) |
+| [H2 Publish articles from Sophidora](h2-articles-from-sophidora.md) | Medium | H1 | later | [#26](https://github.com/occupysaas/greetwell/issues/26) |
+| [H3 Articles in several languages](h3-help-languages.md) | Medium | H1 | later | [#27](https://github.com/occupysaas/greetwell/issues/27) |
 
 ### AI
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [Y1 Answers from your own model](y1-ai-answers.md) | Large | H1, W3, A2 | later | {{issue:Y1}} |
-| [Y2 Help for support staff](y2-ai-assist.md) | Medium | Y1, V3 | later | {{issue:Y2}} |
+| [Y1 Answers from your own model](y1-ai-answers.md) | Large | H1, W3, A2 | later | [#28](https://github.com/occupysaas/greetwell/issues/28) |
+| [Y2 Help for support staff](y2-ai-assist.md) | Medium | Y1, V3 | later | [#29](https://github.com/occupysaas/greetwell/issues/29) |
 
 ### Notifications and reports
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [N1 Notifications](n1-notifications.md) | Medium | V1, A1 | yes | {{issue:N1}} |
-| [R1 Reports](r1-reports.md) | Medium | V2 | yes | {{issue:R1}} |
-| [R2 Customer ratings](r2-satisfaction.md) | Small | V3, R1 | later | {{issue:R2}} |
+| [N1 Notifications](n1-notifications.md) | Medium | V1, A1 | yes | [#30](https://github.com/occupysaas/greetwell/issues/30) |
+| [R1 Reports](r1-reports.md) | Medium | V2 | yes | [#31](https://github.com/occupysaas/greetwell/issues/31) |
+| [R2 Customer ratings](r2-satisfaction.md) | Small | V3, R1 | later | [#32](https://github.com/occupysaas/greetwell/issues/32) |
 
 ### Suite
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [S1 Turn a conversation into a Gidora issue](s1-gidora-issues.md) | Medium | V3 | later | {{issue:S1}} |
-| [S2 Contacts from SalesCompel](s2-salescompel-contacts.md) | Large | C2 | later | {{issue:S2}} |
-| [S3 Discuss a conversation in Whisperwell](s3-whisperwell-chat.md) | Medium | V3, P2 | later | {{issue:S3}} |
+| [S1 Turn a conversation into a Gidora issue](s1-gidora-issues.md) | Medium | V3 | later | [#33](https://github.com/occupysaas/greetwell/issues/33) |
+| [S2 Contacts from SalesCompel](s2-salescompel-contacts.md) | Large | C2 | later | [#34](https://github.com/occupysaas/greetwell/issues/34) |
+| [S3 Discuss a conversation in Whisperwell](s3-whisperwell-chat.md) | Medium | V3, P2 | later | [#35](https://github.com/occupysaas/greetwell/issues/35) |
 
 ### Moving from Intercom
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [I1 Import from an Intercom account](i1-import-intercom.md) | Large | C2, V6, H1 | yes | {{issue:I1}} |
-| [I2 Try a real move, and a guide](i2-real-import-check.md) (maintainer-only) | Medium | I1, E2, W4 | yes | {{issue:I2}} |
+| [I1 Import from an Intercom account](i1-import-intercom.md) | Large | C2, V6, H1 | yes | [#36](https://github.com/occupysaas/greetwell/issues/36) |
+| [I2 Try a real move, and a guide](i2-real-import-check.md) (maintainer-only) | Medium | I1, E2, W4 | yes | [#37](https://github.com/occupysaas/greetwell/issues/37) |
 
 ### Compatible API
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [P1 Check with Intercom's own client libraries](p1-client-checks.md) | Medium | V6, H1, C2 | yes | {{issue:P1}} |
-| [P2 Webhooks](p2-webhooks.md) | Medium | V1, A1 | later | {{issue:P2}} |
-| [P3 The rest of the API](p3-rest-of-api.md) | Large | P1 | later | {{issue:P3}} |
+| [P1 Check with Intercom's own client libraries](p1-client-checks.md) | Medium | V6, H1, C2 | yes | [#38](https://github.com/occupysaas/greetwell/issues/38) |
+| [P2 Webhooks](p2-webhooks.md) | Medium | V1, A1 | later | [#39](https://github.com/occupysaas/greetwell/issues/39) |
+| [P3 The rest of the API](p3-rest-of-api.md) | Large | P1 | later | [#40](https://github.com/occupysaas/greetwell/issues/40) |
 
 ### Release
 
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
-| [L1 Release pipeline](l1-release-pipeline.md) | Medium | F3 | yes | {{issue:L1}} |
-| [L2 Security review](l2-security-review.md) (maintainer-only) | Large | I2, P1, V4, V5, V7, R1, A2 | yes | {{issue:L2}} |
-| [L3 Release 0.1.0](l3-release-0-1-0.md) (maintainer-only) | Medium | L1, L2 | yes | {{issue:L3}} |
+| [L1 Release pipeline](l1-release-pipeline.md) | Medium | F3 | yes | [#41](https://github.com/occupysaas/greetwell/issues/41) |
+| [L2 Security review](l2-security-review.md) (maintainer-only) | Large | I2, P1, V4, V5, V7, R1, A2 | yes | [#42](https://github.com/occupysaas/greetwell/issues/42) |
+| [L3 Release 0.1.0](l3-release-0-1-0.md) (maintainer-only) | Medium | L1, L2 | yes | [#43](https://github.com/occupysaas/greetwell/issues/43) |
+
+## Voting
+
+Items marked "later" have the label `roadmap-vote`. **Add a 👍 to the issue** to vote for one:
+[the items, most votes first](https://github.com/occupysaas/greetwell/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
+
+These ideas have no brief yet, so they can be voted for but not claimed:
+
+| Idea | Issue |
+|---|---|
+| Marketing campaigns and product tours | [#44](https://github.com/occupysaas/greetwell/issues/44) |
+| Phone calls | [#45](https://github.com/occupysaas/greetwell/issues/45) |
+
+- Votes help set the order after 0.1.0. They don't change what 0.1.0 has or what an item needs first.
+- What support teams say in [F2](f2-interviews.md) counts for more. Votes break ties.
+- A vote is not a claim. To build an item that has a brief, [claim it](#claiming).
 
 ## Claiming
 
