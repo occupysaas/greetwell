@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Usage: backup.sh [folder]
+# Writes an encrypted copy of the database into a folder, by default this one, and
+# prints the name of the file. Beside it, it adds the ids of deleted contacts to
+# greetwell-deleted.txt, so that restore.sh deletes them again. Run it where compose.yaml
+# is. See docs/backup.md.
+set -euo pipefail
+umask 077
+
+folder=${1:-.}
+[ -d "$folder" ] || { echo "$folder isn't a folder" >&2; exit 1; }
+file=$folder/greetwell-$(date -u +%Y-%m-%dT%H%M%SZ).backup
+list=$folder/greetwell-deleted.txt
+[ ! -e "$file" ] || { echo "$file exists already" >&2; exit 1; }
+# A copy that failed halfway never gets the name of a good one.
+trap 'rm -f -- "$file.part" "$list.part"' EXIT
+
+docker compose exec -T db pg_dump -U greetwell -Fc greetwell </dev/null |
+	docker compose run --rm -T backup encrypt >"$file.part" ||
+	{ echo "There is no new backup: see the message above" >&2; exit 1; }
+
+# After the copy: whoever is deleted in between is in both, and goes when it is restored.
+# The last line says how many, so that a list that was cut short is noticed.
+docker compose exec -T db psql -U greetwell -d greetwell -qAt -v ON_ERROR_STOP=1 -c 'SELECT id FROM deleted_contacts' </dev/null >"$list.part" ||
+	{ echo "There is no new backup: the deleted contacts can't be read" >&2; exit 1; }
+if [ -e "$list" ]; then
+	sed '/^#/d' "$list" >>"$list.part"
+fi
+sort -u -o "$list.part" "$list.part"
+echo "# $(wc -l <"$list.part" | tr -d ' ') contacts" >>"$list.part"
+mv -- "$list.part" "$list"
+mv -- "$file.part" "$file"
+printf '%s\n' "$file"

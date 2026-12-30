@@ -67,7 +67,7 @@ In scope:
 - the web app, the inbox and the help center, including text from a
   visitor that runs code in someone's browser;
 - database migrations;
-- release files and the pipeline that builds them, once releases exist.
+- release files, the pipeline that builds them, and backups.
 
 Showing someone a conversation, contact, file or count that they aren't allowed
 to see is a security problem, however small the leak. So is a private note that

@@ -235,3 +235,10 @@ func phrase(language, kind string, count int, customer, by *string) mail.Phrase 
 	}
 	return mail.Phrase{Key: key, Values: values}
 }
+
+// Drop forgets the emails that wait. After a backup was restored, most of them were sent
+// long ago. What they were about is still in everyone's list.
+func Drop(ctx context.Context, db *pgxpool.Pool) error {
+	_, err := db.Exec(ctx, "UPDATE notifications SET email_at = NULL WHERE email_at IS NOT NULL")
+	return err
+}

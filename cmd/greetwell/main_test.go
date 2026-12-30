@@ -173,3 +173,98 @@ func TestLockSomeoneOut(t *testing.T) {
 		t.Errorf("with -revoke-tokens = %v, %s", err, left())
 	}
 }
+
+func TestBackupCommands(t *testing.T) {
+	var keys strings.Builder
+	if err := backupKey(&keys); err != nil {
+		t.Fatal(err)
+	}
+	private, public := "", ""
+	for line := range strings.Lines(keys.String()) {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "AGE-SECRET-KEY-1") {
+			private = line
+		} else if strings.HasPrefix(line, "age1") {
+			public = line
+		}
+	}
+	file := func(text string) *os.File {
+		path := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		return f
+	}
+	out := func() *os.File {
+		f, err := os.Create(filepath.Join(t.TempDir(), "out"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		return f
+	}
+	read := func(f *os.File) string {
+		text, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(text)
+	}
+	if err := encrypt(nil, file("PGDMP"), out()); err == nil || !strings.Contains(err.Error(), "GREETWELL_BACKUP_KEY") {
+		t.Errorf("without a key: %v", err)
+	}
+	t.Setenv("GREETWELL_BACKUP_KEY", public)
+	made, back := out(), out()
+	if err := encrypt(nil, file("PGDMP and more"), made); err != nil {
+		t.Fatal(err)
+	}
+	if err := decrypt(nil, file(private+"\n"+read(made)), back); err != nil || read(back) != "PGDMP and more" {
+		t.Errorf("decrypt: %v, %q", err, read(back))
+	}
+	if err := encrypt([]string{"file"}, file("PGDMP"), out()); err == nil {
+		t.Error("a word that nothing takes was taken")
+	}
+}
+
+func TestDeleteContactsAfterRestoring(t *testing.T) {
+	url := storetest.URL(t)
+	t.Setenv("GREETWELL_DATABASE_URL", url)
+	db, err := openStore(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	id, other := strings.Repeat("a", 24), strings.Repeat("b", 24)
+	if _, err := db.Exec(t.Context(), `WITH u AS (INSERT INTO users (email, name, administrator) VALUES ('ada@example.com', 'Ada', true) RETURNING number),
+			c AS (INSERT INTO conversations (delivered_as, state) VALUES ('customer_initiated', 'open') RETURNING id),
+			p AS (INSERT INTO conversation_parts (conversation_id, kind, public, author_type, state) SELECT id, 'comment', true, 'bot', 'open' FROM c RETURNING id, conversation_id)
+		INSERT INTO notifications (person, conversation_id, kind, part_id, alert, email_at) SELECT u.number, p.conversation_id, 'message', p.id, true, now() FROM u, p`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(t.Context(), "INSERT INTO contacts (id, role) VALUES ($1, 'user'), ($2, 'user')", id, other); err != nil {
+		t.Fatal(err)
+	}
+	left := func() (contacts, emails int) {
+		if err := db.QueryRow(t.Context(), "SELECT (SELECT count(*) FROM contacts), (SELECT count(*) FROM notifications WHERE email_at IS NOT NULL)").Scan(&contacts, &emails); err != nil {
+			t.Fatal(err)
+		}
+		return contacts, emails
+	}
+	var out strings.Builder
+	if err := deleteContacts(t.Context(), nil, strings.NewReader(id+"\n"), &out); err != nil || !strings.HasPrefix(out.String(), "Deleted 1 of 1") {
+		t.Errorf("delete-contacts = %v, %s", err, out.String())
+	}
+	if contacts, emails := left(); contacts != 1 || emails != 1 {
+		t.Errorf("%d contacts and %d emails are left, want 1 and 1", contacts, emails)
+	}
+	if err := deleteContacts(t.Context(), []string{"-restored"}, strings.NewReader(id+"\n# 1 contacts\n"), &out); err != nil {
+		t.Error(err)
+	}
+	if contacts, emails := left(); contacts != 1 || emails != 0 {
+		t.Errorf("%d contacts and %d emails are left, want 1 and 0", contacts, emails)
+	}
+}

@@ -5,9 +5,25 @@ shared inbox, email, tickets and a help center. It is made to work with programs
 Intercom. It is an independent clean-room project, not affiliated with Intercom, Inc.: see
 [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
-**Status:** just started. You can sign in and see an empty app. The
-[roadmap](docs/paths/README.md) says what comes next, and you can
+**Status:** not released yet. Contacts, the shared inbox, teams, search and response times work. The widget, answering by
+email and the help center are still missing. The [roadmap](docs/paths/README.md) says what comes next, and you can
 [vote for what comes after 0.1.0](https://github.com/occupysaas/greetwell/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-dark.png">
+  <img src="docs/images/inbox-light.png" alt="The inbox of a bike shop: views such as Mine and Unassigned with their counts, and conversations with the last message, who has them and when a reply is due">
+</picture>
+
+A conversation with a private note that only the team sees, and a customer's page:
+
+![A conversation about missing bike lights: the customer's question, a green private note by a teammate, the reply, and the customer's thanks](docs/images/conversation.png)
+![A contact with their email address, phone number, company, and a field for notes](docs/images/contact.png)
+
+It also works on phones, in dark colors, and in English, German, French, Portuguese and Hebrew:
+
+<img src="docs/images/inbox-hebrew-phone.png" width="320" alt="The inbox in Hebrew on a phone, laid out from right to left">
+
+The people in these pictures are made up.
 
 ## Try it
 
@@ -27,6 +43,13 @@ When someone leaves the support team, lock them out:
 ```bash
 docker compose run --rm greetwell deactivate-user -email them@example.com
 ```
+
+## Run it for real
+
+- [Install](docs/install.md) a release, once there is one, with HTTPS and email.
+- [Backups](docs/backup.md): encrypted, and how to restore one.
+- [Upgrade](docs/upgrade.md) to another version.
+- [Customers' data](docs/privacy.md): export, deletion and the log.
 
 ## Take part
 

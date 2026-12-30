@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/api"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/retention"
 )
 
@@ -578,4 +579,46 @@ func TestRetentionSparesWhoWritesNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	ada.want(200, "GET", "/conversations/"+id, "")
+}
+
+// The list for restoring has who was deleted, and who was merged into them. Reading it deletes
+// them in the backup, where a merged lead is still a contact of its own.
+func TestDeletedContactsGoAgain(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	lead, rosa := ada.contact(`{"role":"lead"}`), ada.contact(`{"email":"rosa@example.com"}`)
+	otherLead, kim := ada.contact(`{"role":"lead"}`), ada.contact(`{"email":"kim@example.com"}`)
+	ada.begin(rosa, "Hello")
+	for from, into := range map[string]string{lead: rosa, otherLead: kim} {
+		ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, from, into))
+	}
+	ada.want(200, "DELETE", "/contacts/"+rosa, "")
+	rows, err := s.db.Query(t.Context(), "SELECT id FROM deleted_contacts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(ids)
+	want := []string{lead, rosa}
+	slices.Sort(want)
+	same(t, "list", ids, want...)
+
+	before := s.entries()
+	for _, bad := range []string{kim + "\nnot an id", kim + "\n" + kim[:20], strings.ToUpper(kim) + "x"} {
+		if _, _, err := contacts.DeleteAll(t.Context(), s.db, strings.NewReader(bad)); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+	ada.want(200, "GET", "/contacts/"+kim, "")
+	deleted, all, err := contacts.DeleteAll(t.Context(), s.db, strings.NewReader(rosa+"\r\n\n"+kim+"\n# 2 contacts\n"))
+	if err != nil || deleted != 1 || all != 2 {
+		t.Errorf("deleted %d of %d, %v", deleted, all, err)
+	}
+	ada.want(404, "GET", "/contacts/"+kim, "")
+	equal(t, "entries", s.entries(), before+1)
+	equal(t, "by", ada.want(200, "GET", logPath, "").at("entries", 0, "source"), "command")
 }

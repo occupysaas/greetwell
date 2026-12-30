@@ -40,34 +40,24 @@ another place regularly.
 
 **What was deleted is still in older backups.** Keep backups only as long as you need, and tell customers how long that is.
 
-**Restoring a backup brings deleted contacts back.** For this, the server writes a line to its own output for each deleted
-contact, and for each that was merged into it before, with nothing but the id:
+**Restoring a backup doesn't bring deleted contacts back,** if you keep `greetwell-deleted.txt` with your backups.
+[`backup.sh`](backup.md) writes the ids of deleted contacts into it, and of those that were merged into them before.
+`restore.sh` deletes them again before you start Greetwell.
+
+Contacts who were deleted after the last backup aren't in it. For these, the server also writes a line to its own output:
 
 ```text
 2026/12/30 14:05:00 INFO a contact was deleted contact=0123456789abcdef01234567
 ```
 
-Keep this output somewhere that isn't part of the backup, for as long as you keep your oldest backup. After restoring:
+Docker deletes this output when you upgrade, so keep it elsewhere if this matters to you. After restoring, this deletes the
+contacts in it again:
 
-1. Get the ids from the output since the backup was made:
+```bash
+sed -nE 's/.*a contact was deleted contact=([0-9a-f]{24}).*/\1/p' server.log | docker compose run --rm -T greetwell delete-contacts
+```
 
-   ```bash
-   grep -oP 'a contact was deleted contact=\K[0-9a-f]{24}' server.log | sort -u > deleted.txt
-   ```
+Ids that the backup doesn't have do no harm.
 
-2. Create an API token under **Account**, as someone who may delete contacts, and delete them again:
-
-   ```bash
-   read -rs TOKEN   # paste the token; this way it isn't kept in the shell's history
-   while read -r id; do
-     curl -sS -o /dev/null -w "$id %{http_code}\n" -X DELETE \
-       -H "Authorization: Bearer $TOKEN" "https://support.example.com/contacts/$id"
-   done < deleted.txt
-   ```
-
-   `200` means deleted, `404` means that the backup didn't have this contact. Anything else needs another try.
-
-3. Delete the token.
-
-Conversations and texts that were deleted one by one come back too, and the output doesn't list them. The setting for old
-conversations does its part by itself.
+Conversations and texts that were deleted one by one come back, and no list has them. The setting for old conversations
+does its part by itself.

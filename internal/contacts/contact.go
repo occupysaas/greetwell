@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -501,41 +500,4 @@ func (s *Service) mark(column string, on bool) handler {
 func lockConversations(ctx context.Context, tx pgx.Tx, contacts ...string) error {
 	_, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = ANY ($1) UNION SELECT conversation_id FROM conversation_parts WHERE contact_id = ANY ($1)) ORDER BY id FOR UPDATE", contacts)
 	return err
-}
-
-// deleteContact deletes everything of a contact. A trigger takes care of the conversations.
-func (s *Service) deleteContact(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	yes := true
-	out := reference{Type: "contact", Deleted: &yes}
-	id := r.PathValue("contact_id")
-	var merged []string
-	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if err := lockConversations(r.Context(), tx, id); err != nil {
-			return err
-		}
-		// The lock keeps another from being merged into it meanwhile.
-		if err := tx.QueryRow(r.Context(), "SELECT id FROM contacts WHERE id = $1 FOR UPDATE", id).Scan(&id); err != nil {
-			return err
-		}
-		if err := tx.QueryRow(r.Context(), "SELECT ARRAY(SELECT id FROM merged_contacts WHERE into_id = $1)", id).Scan(&merged); err != nil {
-			return err
-		}
-		if err := tx.QueryRow(r.Context(), "DELETE FROM contacts WHERE id = $1 RETURNING id, external_id", id).Scan(&out.ID, &out.ExternalID); err != nil {
-			return err
-		}
-		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.ContactDeleted, Subject: id})
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return errContact
-	}
-	if err != nil {
-		return err
-	}
-	// Whoever restores a backup needs these ids: see docs/privacy.md. In an older backup, those
-	// that were merged into it are still contacts of their own.
-	for _, one := range append(merged, id) {
-		slog.Info("a contact was deleted", "contact", one)
-	}
-	httpapi.JSON(w, http.StatusOK, out)
-	return nil
 }

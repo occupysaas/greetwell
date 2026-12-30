@@ -22,6 +22,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/backup"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/conversations"
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/mail"
@@ -48,6 +50,14 @@ const usage = `Usage:
                                                  tokens. What they wrote stays
   greetwell activate-user -email ADDRESS         let them sign in again
   greetwell test-email -to ADDRESS               send a message, to check the settings for email
+  greetwell backup-key                           make a pair of keys for backups
+  greetwell encrypt                              encrypt a copy from pg_dump -Fc, from the input to the
+                                                 output. backup.sh does it all: see docs/backup.md
+  greetwell decrypt                              the way back. The input is a line with the private key,
+                                                 then the backup
+  greetwell delete-contacts [-restored]          delete the contacts whose ids are in the input, one on each
+                                                 line. -restored is for a backup that was just restored: it
+                                                 also drops emails to the team that waited in it
   greetwell version                              print the version
   greetwell help                                 print this text
 
@@ -75,6 +85,8 @@ Settings, from the environment:
   GREETWELL_SMTP_OAUTH_SCOPES         scopes to ask for, separated by spaces
   GREETWELL_SMTP_OAUTH_REFRESH_TOKEN  refresh token, when one was got elsewhere; without it the client
                                       credentials grant is used
+  GREETWELL_BACKUP_KEY          public key that backups are encrypted for, from greetwell backup-key. Several
+                                have commas between them, and any of their private keys opens a backup
 `
 
 func main() {
@@ -92,6 +104,14 @@ func main() {
 		err = setActive(ctx, args[0], args[1:], os.Stdout)
 	case args[0] == "test-email":
 		err = testEmail(ctx, args[1:], os.Stdout)
+	case args[0] == "backup-key":
+		err = backupKey(os.Stdout)
+	case args[0] == "encrypt":
+		err = encrypt(args[1:], os.Stdin, os.Stdout)
+	case args[0] == "decrypt":
+		err = decrypt(args[1:], os.Stdin, os.Stdout)
+	case args[0] == "delete-contacts":
+		err = deleteContacts(ctx, args[1:], os.Stdin, os.Stdout)
 	case args[0] == "version":
 		fmt.Println(version)
 	case args[0] == "help":
@@ -375,6 +395,73 @@ func testEmail(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	_, err = fmt.Fprintln(out, "The mail server took the message.")
+	return err
+}
+
+func backupKey(out io.Writer) error {
+	private, public, err := backup.NewKey()
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, `Private key. Keep it in a password manager or on paper, and not on this server.
+Without it nobody can open a backup, and nobody can make it again:
+
+%s
+
+Public key, for GREETWELL_BACKUP_KEY in the settings of the server:
+
+%s
+`, private, public)
+	return err
+}
+
+func encrypt(args []string, in, out *os.File) error {
+	if err := piped("encrypt", args, out); err != nil {
+		return err
+	}
+	return backup.Encrypt(out, in, os.Getenv("GREETWELL_BACKUP_KEY"))
+}
+
+func decrypt(args []string, in, out *os.File) error {
+	if err := piped("decrypt", args, out); err != nil {
+		return err
+	}
+	return backup.Decrypt(out, in)
+}
+
+// piped refuses to fill a terminal with a file.
+func piped(name string, args []string, out *os.File) error {
+	if err := parse(flag.NewFlagSet(name, flag.ContinueOnError), args); err != nil {
+		return err
+	}
+	if term.IsTerminal(int(out.Fd())) {
+		return fmt.Errorf("%s writes a file: send it to one with >", name)
+	}
+	return nil
+}
+
+// deleteContacts deletes contacts again that came back with a backup.
+func deleteContacts(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	flags := flag.NewFlagSet("delete-contacts", flag.ContinueOnError)
+	restored := flags.Bool("restored", false, "a backup was just restored")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	db, err := openStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	deleted, all, err := contacts.DeleteAll(ctx, db, in)
+	if err != nil {
+		return err
+	}
+	if *restored {
+		if err := notifications.Drop(ctx, db); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintf(out, "Deleted %d of %d contacts. The others weren't there.\n", deleted, all)
 	return err
 }
 

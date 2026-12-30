@@ -80,9 +80,10 @@ defineExpose({ enter, move, beside, refresh: list.refresh })
           <span v-if="c.mentioned" class="rounded bg-selected px-2 text-sm font-bold text-selected-ink">{{ t('mentions.you') }}</span>
           <time :datetime="new Date(c.activeAt * 1000).toISOString()" class="text-sm text-muted">{{ when(c.activeAt) }}</time>
         </div>
-        <p v-if="c.title" class="truncate font-bold"><bdi>{{ c.title }}</bdi></p>
+        <!-- `auto` cuts off the end of a text, also of one in the other direction. -->
+        <p v-if="c.title" class="flex font-bold"><span class="min-w-0 truncate" dir="auto">{{ c.title }}</span></p>
         <p v-if="c.found" data-found class="line-clamp-2 wrap-anywhere text-muted"><span v-if="c.found.note" class="font-bold">{{ t('inbox.note') }}: </span><bdi><template v-for="(piece, i) in c.found.pieces" :key="i"><mark v-if="piece.marked" class="rounded bg-selected font-bold text-selected-ink">{{ piece.text }}</mark><template v-else>{{ piece.text }}</template></template></bdi></p>
-        <p v-else-if="message(c)" class="flex gap-2 text-muted"><span v-if="c.last?.note" class="shrink-0 font-bold">{{ t('inbox.note') }}:</span><span class="min-w-0 truncate"><bdi>{{ message(c) }}</bdi></span></p>
+        <p v-else-if="message(c)" class="flex gap-2 text-muted"><span v-if="c.last?.note" class="shrink-0 font-bold">{{ t('inbox.note') }}:</span><span class="min-w-0 truncate" dir="auto">{{ message(c) }}</span></p>
         <p class="flex flex-wrap gap-x-3 text-sm text-muted">
           <span v-if="search" class="font-bold">{{ t(`inbox.is.${c.state}`) }}</span>
           <span v-if="due(c)" data-due class="font-bold" :class="isLate(due(c)!, now) ? 'text-accent' : 'text-ink'">{{ dueText(due(c)!, now) }}</span>

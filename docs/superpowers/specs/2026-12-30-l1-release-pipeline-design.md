@@ -1,7 +1,7 @@
 # L1: Releases, upgrade and backup, design
 
 - **Issue:** [#41](https://github.com/occupysaas/greetwell/issues/41)
-- **Status:** Waiting for the maintainer's approval.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below and screenshots in the README.
 - **Source:** SereneHR's release pipeline and backups at `ff16b8d`, which came from Gidora's. It published
   `v0.1.0-rc.1` with them. NOTICE will record what is copied.
 
