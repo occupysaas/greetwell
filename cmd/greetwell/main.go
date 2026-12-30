@@ -261,8 +261,8 @@ func parse(flags *flag.FlagSet, args []string) error {
 	return nil
 }
 
-// addUser adds an account. Until there are pages for it, this is also how the
-// first administrator is made.
+// addUser adds an account. This is how the first administrator is made, who adds
+// the others in the web app.
 func addUser(ctx context.Context, args []string, in *os.File, out io.Writer) error {
 	var u auth.User
 	flags := flag.NewFlagSet("add-user", flag.ContinueOnError)

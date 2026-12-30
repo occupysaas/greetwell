@@ -322,8 +322,8 @@ func (s *Service) message(w http.ResponseWriter, r *http.Request, u auth.User) e
 	return s.begin(w, r, p, body.To.text(), text(subject), "admin_message", state)
 }
 
-// change locks a conversation, runs do, and answers with the conversation after it.
-func (s *Service) change(w http.ResponseWriter, r *http.Request, id int64, do func(context.Context, pgx.Tx, *talk) error) error {
+// change locks a conversation that u sees, runs do, and answers with the conversation after it.
+func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User, id int64, do func(context.Context, pgx.Tx, *talk) error) error {
 	q := httpapi.ReadQuery(r)
 	v := s.readDisplay(r, q)
 	if err := q.Err(); err != nil {
@@ -335,6 +335,9 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, id int64, do fu
 		t, err := open(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		if !u.Access.SeesConversation(u.Number, t.assignee) {
+			return errConversation
 		}
 		if err := do(ctx, tx, t); err != nil {
 			return err
@@ -410,7 +413,7 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 			return err
 		}
 		p.kind, p.author, p.public, p.options = body.MessageType, teammate(number), body.MessageType != "note", body.Options
-		return s.change(w, r, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
 			if p.public {
 				t.waitingSince, t.read = nil, true
 			}
@@ -421,11 +424,11 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 
 	id := pathID(r)
 	if r.PathValue("conversation_id") == "last" {
-		if id, err = s.lastOf(r.Context(), body.identity); err != nil {
+		if id, err = s.lastOf(r.Context(), u, body.identity); err != nil {
 			return err
 		}
 	}
-	return s.change(w, r, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+	return s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		from, err := body.find(ctx, tx, t.id)
 		if err != nil {
 			return err
@@ -492,14 +495,14 @@ func offered(ctx context.Context, tx pgx.Tx, id int64, uuid string) (option, err
 	return o, err
 }
 
-// lastOf returns the newest conversation of a contact.
-func (s *Service) lastOf(ctx context.Context, who identity) (id int64, err error) {
+// lastOf returns the newest conversation of a contact that u sees.
+func (s *Service) lastOf(ctx context.Context, u auth.User, who identity) (id int64, err error) {
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		c, err := who.find(ctx, tx, 0)
 		if err != nil {
 			return err
 		}
-		err = tx.QueryRow(ctx, "SELECT conversation_id FROM conversation_contacts WHERE contact_id = $1 ORDER BY conversation_id DESC LIMIT 1", c.id).Scan(&id)
+		err = tx.QueryRow(ctx, "SELECT c.id FROM conversation_contacts l JOIN conversations c ON c.id = l.conversation_id WHERE l.contact_id = $1 AND "+u.Access.ConversationsSQL("c", u.Number)+" ORDER BY c.id DESC LIMIT 1", c.id).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errConversation
 		}
@@ -561,7 +564,7 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 		return err
 	}
 	p.author = teammate(number)
-	return s.change(w, r, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		switch body.MessageType {
 		case "open":
 			if t.state == "open" {
@@ -646,7 +649,7 @@ func (t *talk) takeOn(ctx context.Context, tx pgx.Tx, number int64) error {
 	return err
 }
 
-func (s *Service) update(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Read       compat.Field[bool]           `json:"read"`
 		Title      compat.Field[string]         `json:"title"`
@@ -668,7 +671,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, _ auth.User) er
 	if err := wrong.Err(); err != nil {
 		return err
 	}
-	return s.change(w, r, pathID(r), func(_ context.Context, _ pgx.Tx, t *talk) error {
+	return s.change(w, r, u, pathID(r), func(_ context.Context, _ pgx.Tx, t *talk) error {
 		wrong.Flag(body.Read, &t.read)
 		if body.Title.Sent {
 			t.title = title
@@ -678,9 +681,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, _ auth.User) er
 	})
 }
 
-func (s *Service) delete(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id := pathID(r)
-	tag, err := s.DB.Exec(r.Context(), "DELETE FROM conversations WHERE id = $1", id)
+	tag, err := s.DB.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), id)
 	if err != nil {
 		return err
 	}
@@ -692,7 +695,7 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, _ auth.User) er
 }
 
 // redact removes a text and its files for good. That it was there stays.
-func (s *Service) redact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Type           string `json:"type"`
 		ConversationID any    `json:"conversation_id"`
@@ -713,7 +716,7 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, _ auth.User) er
 	id, _ := httpapi.ParseID(party{ID: body.ConversationID}.text())
 	partID, _ := httpapi.ParseID(wanted.text())
 	missing := &httpapi.Error{Status: http.StatusNotFound, Code: "conversation_part_or_message_not_found", Message: "There is no such part or message in this conversation."}
-	err = s.change(w, r, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+	err = s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		var redactable bool
 		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END
 			FROM conversation_parts WHERE conversation_id = $1 AND id = $2 AND (kind = 'source') = $3`, id, partID, body.Type == "source").Scan(&redactable)
@@ -767,7 +770,7 @@ func (s *Service) addContact(w http.ResponseWriter, r *http.Request, u auth.User
 		}
 		by = teammate(number)
 	}
-	return s.change(w, r, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		if body.Customer.Customer != nil {
 			from, err := body.Customer.Customer.find(ctx, tx, t.id)
 			if err != nil {
@@ -822,7 +825,7 @@ func (s *Service) removeContact(w http.ResponseWriter, r *http.Request, u auth.U
 	if err != nil {
 		return err
 	}
-	return s.change(w, r, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		tag, err := tx.Exec(ctx, "DELETE FROM conversation_contacts WHERE conversation_id = $1 AND contact_id = $2", t.id, r.PathValue("contact_id"))
 		if err != nil {
 			return err

@@ -64,6 +64,9 @@ function forget(state: State, id: string) {
   state.conversations = state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id !== id))
 }
 
+const showPerson = (state: State, p: State['people'][number]) => ({ ...p, roleName: state.roles.find((r) => r.id === p.role)?.name ?? null })
+const showRole = (state: State, r: State['roles'][number]) => ({ ...r, people: state.people.filter((p) => p.role === r.id).length })
+
 /** Adds a part to a conversation. */
 function happened(state: State, conversation: Conversation, kind: string, body: string | null, author: Author) {
   const list = conversation.conversation_parts
@@ -103,6 +106,33 @@ export const handlers: Handlers = {
   identifyAdmin: () => ({ ...admins[0]!, avatar: { type: 'avatar', image_url: null }, email_verified: true, app: null }),
   listAdmins: () => ({ type: 'admin.list', admins }),
   retrieveAdmin: ({ params }) => find(admins, params.admin_id),
+
+  listPeople: ({ state, query }) => ({ people: state.people.filter((p) => matches(query, p.name, p.email)).map((p) => showPerson(state, p)), next: null }),
+  addPerson: ({ state, body: { password: _, ...body } }) => {
+    if (state.people.some((p) => p.email === body.email)) throw taken()
+    const person = { ...body, id: String(state.nextId++), active: true }
+    state.people.push(person)
+    return showPerson(state, person)
+  },
+  changePerson: ({ state, params, body: { password: _, ...body } }) => {
+    const person = find(state.people, params.id)
+    if (!(body.administrator && body.active) && !state.people.some((p) => p !== person && p.administrator && p.active)) throw taken()
+    return showPerson(state, Object.assign(person, body))
+  },
+  listRoles: ({ state }) => ({ roles: state.roles.map((r) => showRole(state, r)) }),
+  addRole: ({ state, body }) => {
+    if (state.roles.some((r) => r.name.toLowerCase() === body.name.toLowerCase())) throw taken()
+    const role = { ...body, id: String(state.nextId++), standard: false }
+    state.roles.push(role)
+    return showRole(state, role)
+  },
+  changeRole: ({ state, params, body }) => showRole(state, Object.assign(find(state.roles, params.id), body)),
+  deleteRole: ({ state, params }) => {
+    const role = find(state.roles, params.id)
+    if (role.standard || state.people.some((p) => p.role === role.id)) throw taken()
+    state.roles = state.roles.filter((r) => r !== role)
+    return undefined
+  },
 
   ListContacts: ({ state, query }) => {
     const { shown, ...rest } = page(state.contacts.filter((c) => !state.archived.has(c.id)), query)

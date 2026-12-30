@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/greetwell/internal/access"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -36,6 +37,8 @@ type User struct {
 	Name          string `json:"name"`
 	Administrator bool   `json:"administrator"`
 	Number        int64  `json:"-"` // the id in the compatible API
+	// Access is what this person may do. For an administrator that is everything.
+	Access access.Rights `json:"access"`
 }
 
 // Service signs people in and checks requests.
@@ -121,21 +124,33 @@ func (s *Service) userByToken(ctx context.Context, email, token string) (User, b
 }
 
 // columns are the columns of users, as u, that one reads.
-const columns = "replace(u.id::text, '-', ''), u.email, u.name, u.administrator, u.number"
+const columns = "replace(u.id::text, '-', ''), u.email, u.name, u.administrator, u.number, (SELECT r.conversations FROM roles r WHERE r.id = u.role), (SELECT r.permissions FROM roles r WHERE r.id = u.role)"
 
 func (s *Service) one(ctx context.Context, sql string, args ...any) (User, bool, error) {
 	var u User
-	err := s.DB.QueryRow(ctx, sql, args...).Scan(&u.ID, &u.Email, &u.Name, &u.Administrator, &u.Number)
+	var conversations *string
+	err := s.DB.QueryRow(ctx, sql, args...).Scan(&u.ID, &u.Email, &u.Name, &u.Administrator, &u.Number, &conversations, &u.Access.Permissions)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, false, nil
+	}
+	if u.Administrator {
+		u.Access = access.Everything
+	} else if conversations != nil {
+		u.Access.Conversations = *conversations
 	}
 	return u, err == nil, err
 }
 
-// AddUser creates an account and returns its ID. Without a password, the
+func validEmail(email string) bool {
+	a, err := netmail.ParseAddress(email)
+	return err == nil && a.Address == email
+}
+
+// AddUser creates an account and returns its ID. Someone who isn't an administrator gets
+// the role for new people. Without a password, the
 // person can only use single sign-on.
 func AddUser(ctx context.Context, db *pgxpool.Pool, u User, password string) (string, error) {
-	if a, err := netmail.ParseAddress(u.Email); err != nil || a.Address != u.Email {
+	if !validEmail(u.Email) {
 		return "", errors.New("the email address is not valid")
 	}
 	u.Name = strings.TrimSpace(u.Name)
@@ -150,8 +165,8 @@ func AddUser(ctx context.Context, db *pgxpool.Pool, u User, password string) (st
 		hash = hashPassword(password)
 	}
 	var id string
-	err := db.QueryRow(ctx, `INSERT INTO users (email, name, password_hash, administrator)
-		VALUES (lower($1), $2, $3, $4) RETURNING replace(id::text, '-', '')`, u.Email, u.Name, hash, u.Administrator).Scan(&id)
+	err := db.QueryRow(ctx, `INSERT INTO users (email, name, password_hash, administrator, role)
+		VALUES (lower($1), $2, $3, $4, (SELECT id FROM roles WHERE standard AND NOT $4)) RETURNING replace(id::text, '-', '')`, u.Email, u.Name, hash, u.Administrator).Scan(&id)
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "users_email_key" {
 		return "", errors.New("another account uses this email address")
@@ -190,8 +205,7 @@ func SetPassword(ctx context.Context, db *pgxpool.Pool, email, password string, 
 // sessions and API tokens end for good. What they wrote stays.
 func SetActive(ctx context.Context, db *pgxpool.Pool, email string, active bool) error {
 	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		// One change at a time, so that two can't take away the last administrators.
-		if _, err := tx.Exec(ctx, "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+		if err := lockPeople(ctx, tx); err != nil {
 			return err
 		}
 		var id string
@@ -202,18 +216,10 @@ func SetActive(ctx context.Context, db *pgxpool.Pool, email string, active bool)
 		if err != nil || active {
 			return err
 		}
-		var administrated bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE administrator AND active)").Scan(&administrated); err != nil {
+		if err := administrated(ctx, tx); err != nil {
 			return err
 		}
-		if !administrated {
-			return errors.New("this is the last active administrator. Add another one first")
-		}
-		if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", id); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, "DELETE FROM api_tokens WHERE user_id = $1", id)
-		return err
+		return signOutEverywhere(ctx, tx, id, true)
 	})
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/greetwell/internal/access"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
@@ -25,29 +26,25 @@ type Service struct {
 	Pictures *files.Fetcher
 }
 
-type action int
-
+// What an operation needs besides seeing conversations. Which ones someone sees is
+// checked for each.
 const (
-	see action = iota
-	edit
-	remove
+	see    access.Permission = ""
+	edit                     = access.WriteConversations
+	remove                   = access.DeleteConversations
 )
-
-// allow is the one place that decides who may do what with conversations. Roles (A1)
-// will change it.
-func allow(u auth.User, a action) error {
-	if a == remove && !u.Administrator {
-		return httpapi.Fail(http.StatusForbidden, "Only administrators can delete.")
-	}
-	return nil
-}
 
 type handler func(http.ResponseWriter, *http.Request, auth.User) error
 
-func (s *Service) may(a action, h handler) http.HandlerFunc {
+func (s *Service) may(p access.Permission, h handler) http.HandlerFunc {
 	return s.Auth.Require(func(w http.ResponseWriter, r *http.Request, u auth.User) error {
-		if err := allow(u, a); err != nil {
+		if err := u.Access.NeedConversations(); err != nil {
 			return err
+		}
+		if p != see {
+			if err := u.Access.Need(p); err != nil {
+				return err
+			}
 		}
 		return h(w, r, u)
 	})
@@ -78,12 +75,12 @@ var (
 
 // CanSee returns an error if u may not see the conversation, or there is none.
 func (s *Service) CanSee(ctx context.Context, u auth.User, id string) error {
-	if err := allow(u, see); err != nil {
+	if err := u.Access.NeedConversations(); err != nil {
 		return err
 	}
 	number, _ := httpapi.ParseID(id)
 	var known bool
-	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM conversations WHERE id = $1)", number).Scan(&known); err != nil {
+	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number)+")", number).Scan(&known); err != nil {
 		return err
 	}
 	if !known {

@@ -31,6 +31,27 @@ func (e ContactSummaryRole) Valid() bool {
 	}
 }
 
+// Defines values for Conversations.
+const (
+	All  Conversations = "all"
+	None Conversations = "none"
+	Own  Conversations = "own"
+)
+
+// Valid indicates whether the value is a known member of the Conversations enum.
+func (e Conversations) Valid() bool {
+	switch e {
+	case All:
+		return true
+	case None:
+		return true
+	case Own:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -67,6 +88,33 @@ func (e LiveChangeKind) Valid() bool {
 	case LiveChangeKindPresence:
 		return true
 	case LiveChangeKindResync:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Permission.
+const (
+	DeleteContacts      Permission = "delete_contacts"
+	DeleteConversations Permission = "delete_conversations"
+	SeeContacts         Permission = "see_contacts"
+	WriteContacts       Permission = "write_contacts"
+	WriteConversations  Permission = "write_conversations"
+)
+
+// Valid indicates whether the value is a known member of the Permission enum.
+func (e Permission) Valid() bool {
+	switch e {
+	case DeleteContacts:
+		return true
+	case DeleteConversations:
+		return true
+	case SeeContacts:
+		return true
+	case WriteContacts:
+		return true
+	case WriteConversations:
 		return true
 	default:
 		return false
@@ -2441,6 +2489,9 @@ type ContactSummary struct {
 // ContactSummaryRole defines model for ContactSummary.Role.
 type ContactSummaryRole string
 
+// Conversations Which conversations someone sees. `own` includes those that nobody has.
+type Conversations string
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	Email    string `json:"email"`
@@ -2503,6 +2554,19 @@ type NewCompany struct {
 	Website   *string `json:"website,omitempty"`
 }
 
+// NewPerson defines model for NewPerson.
+type NewPerson struct {
+	Administrator bool   `json:"administrator"`
+	Email         string `json:"email"`
+	Name          string `json:"name"`
+
+	// Password 12 to 128 characters. Without one, the person only uses single sign-on.
+	Password *string `json:"password,omitempty"`
+
+	// Role The id of a role. Null for an administrator, who may do everything.
+	Role *string `json:"role"`
+}
+
 // NewToken defines model for NewToken.
 type NewToken struct {
 	Created  time.Time  `json:"created"`
@@ -2512,6 +2576,38 @@ type NewToken struct {
 
 	// Token The secret.
 	Token string `json:"token"`
+}
+
+// Permission defines model for Permission.
+type Permission string
+
+// Person defines model for Person.
+type Person struct {
+	Active        bool   `json:"active"`
+	Administrator bool   `json:"administrator"`
+	Email         string `json:"email"`
+
+	// Id The id in the compatible API.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Role The id of a role. Null for an administrator, who may do everything.
+	Role     *string `json:"role"`
+	RoleName *string `json:"roleName"`
+}
+
+// PersonChange defines model for PersonChange.
+type PersonChange struct {
+	// Active False ends all sessions and API tokens for good.
+	Active        bool   `json:"active"`
+	Administrator bool   `json:"administrator"`
+	Name          string `json:"name"`
+
+	// Password A new password, which ends all sessions.
+	Password *string `json:"password,omitempty"`
+
+	// Role The id of a role. Null for an administrator, who may do everything.
+	Role *string `json:"role"`
 }
 
 // Presence defines model for Presence.
@@ -2540,6 +2636,36 @@ type PresentPeople struct {
 
 // PresentPeoplePeopleDoing defines model for PresentPeople.People.Doing.
 type PresentPeoplePeopleDoing string
+
+// Rights defines model for Rights.
+type Rights struct {
+	// Conversations Which conversations someone sees. `own` includes those that nobody has.
+	Conversations Conversations `json:"conversations"`
+	Permissions   []Permission  `json:"permissions"`
+}
+
+// Role defines model for Role.
+type Role struct {
+	// Conversations Which conversations someone sees. `own` includes those that nobody has.
+	Conversations Conversations `json:"conversations"`
+	Id            string        `json:"id"`
+	Name          string        `json:"name"`
+
+	// People How many people have it.
+	People      int          `json:"people"`
+	Permissions []Permission `json:"permissions"`
+
+	// Standard New people get this role. It can't be deleted.
+	Standard bool `json:"standard"`
+}
+
+// RoleChange defines model for RoleChange.
+type RoleChange struct {
+	// Conversations Which conversations someone sees. `own` includes those that nobody has.
+	Conversations Conversations `json:"conversations"`
+	Name          string        `json:"name"`
+	Permissions   []Permission  `json:"permissions"`
+}
 
 // Session defines model for Session.
 type Session struct {
@@ -2579,6 +2705,7 @@ type Tokens struct {
 
 // User defines model for User.
 type User struct {
+	Access        Rights `json:"access"`
 	Administrator bool   `json:"administrator"`
 	Email         string `json:"email"`
 
@@ -5048,6 +5175,15 @@ type StartSingleSignOnParams struct {
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
 
+// ListPeopleParams defines parameters for ListPeople.
+type ListPeopleParams struct {
+	// Q Words in the name or address.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor From `next` of the part before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // SearchArticlesParams defines parameters for SearchArticles.
 type SearchArticlesParams struct {
 	Phrase       *string `form:"phrase,omitempty" json:"phrase,omitempty"`
@@ -5270,8 +5406,20 @@ type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 // AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
 type AddCompanyJSONRequestBody = NewCompany
 
+// AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
+type AddPersonJSONRequestBody = NewPerson
+
+// ChangePersonJSONRequestBody defines body for ChangePerson for application/json ContentType.
+type ChangePersonJSONRequestBody = PersonChange
+
 // EnterJSONRequestBody defines body for Enter for application/json ContentType.
 type EnterJSONRequestBody = Presence
+
+// AddRoleJSONRequestBody defines body for AddRole for application/json ContentType.
+type AddRoleJSONRequestBody = RoleChange
+
+// ChangeRoleJSONRequestBody defines body for ChangeRole for application/json ContentType.
+type ChangeRoleJSONRequestBody = RoleChange
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

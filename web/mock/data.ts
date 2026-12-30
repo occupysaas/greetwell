@@ -6,7 +6,7 @@ export type Contact = Schemas['contact'] & { id: string }
 export type Company = Schemas['company'] & { id: string }
 export type Conversation = Schemas['conversation'] & { id: string; conversation_parts: { conversation_parts: Schemas['conversation_part'][] } }
 
-export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true }
+export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts'] } }
 
 const start = Date.UTC(2026, 11, 28, 9) / 1000
 const minutes = (n: number) => start + n * 60
@@ -82,6 +82,15 @@ export const seed = () => {
       conversation(102, people[3]!, 'Opening hours', 'Are you open on Sunday?', null, 60, []),
       conversation(103, people[1]!, 'Invoice', 'Can I get the invoice again?', 1, -300, [newPart(1031, 'comment', '<p>I have sent it to you.</p>', fromAdmin('1'), minutes(-280))], 'closed'),
     ],
+    people: [
+      { id: '1', name: 'Ada Bello', email: 'ada@example.com', administrator: true, role: null, active: true },
+      { id: '2', name: 'Mei Tanaka', email: 'mei@example.com', administrator: false, role: '1', active: true },
+      { id: '3', name: 'Jonas Weber', email: 'jonas@example.com', administrator: false, role: '2', active: true },
+    ] as Omit<Schemas['Person'], 'roleName'>[],
+    roles: [
+      { id: '1', name: 'Member', standard: true, conversations: 'all', permissions: ['write_conversations', 'see_contacts', 'write_contacts'] },
+      { id: '2', name: 'Mechanic', standard: false, conversations: 'own', permissions: ['write_conversations'] },
+    ] as Omit<Schemas['Role'], 'people'>[],
     nextId: 1000,
   }
 }

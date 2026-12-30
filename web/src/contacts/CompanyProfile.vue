@@ -77,8 +77,8 @@ async function detach(id: string) {
   <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   <div v-else-if="company" class="grid gap-6">
     <div class="flex flex-wrap justify-end gap-2">
-      <AppButton @click="editing = true">{{ t('action.edit') }}</AppButton>
-      <AppButton v-if="session.user?.administrator" variant="danger" @click="deleting = true">{{ t('action.delete') }}</AppButton>
+      <AppButton v-if="session.may('write_contacts')" @click="editing = true">{{ t('action.edit') }}</AppButton>
+      <AppButton v-if="session.may('delete_contacts')" variant="danger" @click="deleting = true">{{ t('action.delete') }}</AppButton>
       <div role="alert" class="w-full"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     </div>
     <section>
@@ -91,14 +91,14 @@ async function detach(id: string) {
       </dl>
     </section>
     <section>
-      <div class="mb-2 flex flex-wrap items-center gap-3"><h3 ref="heading" tabindex="-1" class="grow font-bold">{{ t('companies.people') }}</h3><AppButton @click="attaching = true">{{ t('companies.addPerson') }}</AppButton></div>
+      <div class="mb-2 flex flex-wrap items-center gap-3"><h3 ref="heading" tabindex="-1" class="grow font-bold">{{ t('companies.people') }}</h3><AppButton v-if="session.may('write_contacts')" @click="attaching = true">{{ t('companies.addPerson') }}</AppButton></div>
       <LoadingSpinner v-if="people.state === 'loading'" />
       <EmptyState v-else-if="people.state === 'failed'" quiet :title="t('error.title')" :text="t('error.text')"><AppButton @click="people.reload()">{{ t('error.retry') }}</AppButton></EmptyState>
       <p v-else-if="!people.items.length" class="text-muted">{{ t('companies.noPeople') }}</p>
       <ul v-else class="divide-y divide-hair border-y border-hair">
         <li v-for="c in people.items" :key="c.id" class="flex items-center gap-3 py-1">
           <RouterLink :to="`/contacts?contact=${c.id}`" class="inline-block min-h-6 min-w-0 grow underline wrap-anywhere"><bdi>{{ nameOf(c) }}</bdi></RouterLink>
-          <IconButton icon="close" :label="t('picker.remove', { name: nameOf(c) })" @click="detach(c.id!)" />
+          <IconButton v-if="session.may('write_contacts')" icon="close" :label="t('picker.remove', { name: nameOf(c) })" @click="detach(c.id!)" />
         </li>
       </ul>
       <ListPager :list="people" />

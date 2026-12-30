@@ -29,3 +29,8 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 23 | 2026-12-30 | V1 | A message from a teammate (`in_app`) starts a closed conversation, which opens when the contact answers. | The description starts none until then, but the message would have no place. It isn't in anyone's way. |
 | 24 | 2026-12-30 | V1 | Deleting and redacting are for good, and only for administrators. | The description keeps the data for 7 days, which whoever asked for the deletion wouldn't expect. |
 | 25 | 2026-12-30 | V1 | With a contact go the conversations that only they are in. In others their messages stay, without a name. | What others wrote is theirs too. A2 looks at this again. |
+| 26 | 2026-12-30 | A1 | Administrators may do everything, and only they manage people and roles. Everyone else has one role. | Nobody can raise their own rights. [Design](../superpowers/specs/2026-12-30-a1-roles-access-design.md) |
+| 27 | 2026-12-30 | A1 | Members see every conversation by default. A role can limit someone to their own and unassigned ones, or to none. | Small teams help each other, and hiding is a choice. Teams come with V2. |
+| 28 | 2026-12-30 | A1 | What someone can't see doesn't exist for them: 404, and lists, searches and counts leave it out. | Otherwise a count or a search would tell that it exists. |
+| 29 | 2026-12-30 | A1 | An API token has the rights of its account, read with each request. Managing people needs the web app. | A change works at once, and a leaked token can't make accounts. |
+| 30 | 2026-12-30 | A1 | `GET /me` always answers `email_verified: false`. | Nobody checks a teammate's address, and the description says that programs decide about sign-ins with it. |

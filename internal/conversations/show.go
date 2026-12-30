@@ -328,11 +328,14 @@ func (s *Service) readDisplay(r *http.Request, q *httpapi.Query) viewer {
 	return viewer{db: s.DB, origin: s.Auth.Origin(r), plain: q.OneOf("display_as", "plaintext", "html") == "plaintext"}
 }
 
-func (s *Service) show(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) show(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
 	v := s.readDisplay(r, q)
 	q.Refuse("include_translations", "Translations aren't supported yet.")
 	if err := q.Err(); err != nil {
+		return err
+	}
+	if err := s.CanSee(r.Context(), u, r.PathValue("conversation_id")); err != nil {
 		return err
 	}
 	id, _ := httpapi.ParseID(r.PathValue("conversation_id"))
@@ -344,18 +347,19 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 	return nil
 }
 
-func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
 	p := compat.ReadPart(q, 20)
 	if err := q.Err(); err != nil {
 		return err
 	}
-	return s.conversations(w, r, p, "true")
+	return s.conversations(w, r, u, p, "true")
 }
 
-// conversations answers with a part of those for which condition is true, newest first.
-func (s *Service) conversations(w http.ResponseWriter, r *http.Request, p compat.Part, condition string, args ...any) error {
-	const from = " FROM conversations c JOIN conversation_parts s ON s.conversation_id = c.id AND s.kind = 'source' WHERE "
+// conversations answers with a part of those that u sees and for which condition is true,
+// newest first.
+func (s *Service) conversations(w http.ResponseWriter, r *http.Request, u auth.User, p compat.Part, condition string, args ...any) error {
+	from := " FROM conversations c JOIN conversation_parts s ON s.conversation_id = c.id AND s.kind = 'source' WHERE " + u.Access.ConversationsSQL("c", u.Number) + " AND "
 	ctx := r.Context()
 	n := len(args)
 	var total, before int
@@ -420,12 +424,12 @@ var searchable = map[string]compat.SearchField{
 	"priority":            {Column: "CASE WHEN c.priority THEN 'priority' ELSE 'not_priority' END", Kind: compat.Text, Lower: true},
 }
 
-func (s *Service) search(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	condition, args, p, err := compat.ReadSearch(w, r, searchable, 20)
 	if err != nil {
 		return err
 	}
-	return s.conversations(w, r, p, condition, args...)
+	return s.conversations(w, r, u, p, condition, args...)
 }
 
 // file sends a file. Only pictures open in the browser: anything else could be a page
