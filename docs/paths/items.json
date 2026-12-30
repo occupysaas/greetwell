@@ -10,16 +10,6 @@
   ]
  },
  {
-  "id": "F2",
-  "title": "F2: Talk to support teams",
-  "slug": "f2-interviews",
-  "needs": [],
-  "labels": [
-   "path",
-   "maintainer-only"
-  ]
- },
- {
   "id": "F3",
   "title": "F3: Server and app skeleton from Gidora",
   "slug": "f3-skeleton-from-gidora",
@@ -127,8 +117,7 @@
   "title": "V3: Shared inbox",
   "slug": "v3-shared-inbox",
   "needs": [
-   "V2",
-   "F2"
+   "V2"
   ],
   "labels": [
    "path"
