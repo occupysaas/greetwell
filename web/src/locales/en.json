@@ -106,6 +106,8 @@
   "home.welcome": "Welcome to Greetwell",
   "language.failed": "Couldn’t load that language. Reload the page and try again.",
   "language.label": "Language",
+  "live.here": "{name} is here too",
+  "live.writing": "{name} is writing",
   "nav.companies": "Companies",
   "nav.contacts": "Contacts",
   "nav.home": "Home",

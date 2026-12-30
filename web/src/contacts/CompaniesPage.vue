@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
+import { useLive } from '../live/useLive'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -27,6 +28,7 @@ const list = useCursorList<Schemas['CompanySummary']>(async (cursor) => {
   return data && { results: data.companies, _links: { next: data.next ?? undefined } }
 })
 watch(search, list.restart, { immediate: true })
+useLive((change) => change.kind === 'company', list.refresh)
 const adding = ref(false)
 
 const id = computed(() => (typeof route.query.company === 'string' ? route.query.company : ''))

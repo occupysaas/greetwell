@@ -2,6 +2,7 @@
 import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { useLive } from '../live/useLive'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import ListPager from '../ui/ListPager.vue'
@@ -18,6 +19,7 @@ const list = useCursorList<Schemas['ContactSummary']>(async (cursor) => {
   return data && { results: data.contacts, _links: { next: data.next ?? undefined } }
 })
 watch(() => props.search, list.restart, { immediate: true })
+useLive((change) => change.kind === 'contact', list.refresh)
 defineExpose({ reload: list.reload })
 </script>
 

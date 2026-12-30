@@ -39,5 +39,11 @@ export const useSessionStore = defineStore('session', () => {
     return { done: !!data, url: data?.url }
   }
 
-  return { status, user, load, signIn, signOut }
+  /** Notices when the session is over. If the server can't say, nothing changes. */
+  async function check() {
+    const { data } = await api.GET('/api/greetwell/1/session').catch(() => ({ data: undefined }))
+    if (data && !data.user) set(null)
+  }
+
+  return { status, user, load, check, signIn, signOut }
 })

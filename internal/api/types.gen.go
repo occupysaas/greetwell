@@ -46,6 +46,81 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for LiveChangeKind.
+const (
+	LiveChangeKindCompany  LiveChangeKind = "company"
+	LiveChangeKindContact  LiveChangeKind = "contact"
+	LiveChangeKindPresence LiveChangeKind = "presence"
+	LiveChangeKindResync   LiveChangeKind = "resync"
+)
+
+// Valid indicates whether the value is a known member of the LiveChangeKind enum.
+func (e LiveChangeKind) Valid() bool {
+	switch e {
+	case LiveChangeKindCompany:
+		return true
+	case LiveChangeKindContact:
+		return true
+	case LiveChangeKindPresence:
+		return true
+	case LiveChangeKindResync:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PresenceDoing.
+const (
+	PresenceDoingReading PresenceDoing = "reading"
+	PresenceDoingWriting PresenceDoing = "writing"
+)
+
+// Valid indicates whether the value is a known member of the PresenceDoing enum.
+func (e PresenceDoing) Valid() bool {
+	switch e {
+	case PresenceDoingReading:
+		return true
+	case PresenceDoingWriting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PresenceSubjectKind.
+const (
+	PresenceSubjectKindContact PresenceSubjectKind = "contact"
+)
+
+// Valid indicates whether the value is a known member of the PresenceSubjectKind enum.
+func (e PresenceSubjectKind) Valid() bool {
+	switch e {
+	case PresenceSubjectKindContact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PresentPeoplePeopleDoing.
+const (
+	PresentPeoplePeopleDoingReading PresentPeoplePeopleDoing = "reading"
+	PresentPeoplePeopleDoingWriting PresentPeoplePeopleDoing = "writing"
+)
+
+// Valid indicates whether the value is a known member of the PresentPeoplePeopleDoing enum.
+func (e PresentPeoplePeopleDoing) Valid() bool {
+	switch e {
+	case PresentPeoplePeopleDoingReading:
+		return true
+	case PresentPeoplePeopleDoingWriting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminReplyConversationRequestMessageType.
 const (
 	AdminReplyConversationRequestMessageTypeComment    AdminReplyConversationRequestMessageType = "comment"
@@ -2380,6 +2455,16 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// LiveChange defines model for LiveChange.
+type LiveChange struct {
+	// Id With `presence`: the kind and the id, such as contact:123.
+	Id   *string        `json:"id,omitempty"`
+	Kind LiveChangeKind `json:"kind"`
+}
+
+// LiveChangeKind defines model for LiveChange.Kind.
+type LiveChangeKind string
+
 // NewCompany defines model for NewCompany.
 type NewCompany struct {
 	// CompanyId Made up if it is empty.
@@ -2401,6 +2486,33 @@ type NewToken struct {
 	// Token The secret.
 	Token string `json:"token"`
 }
+
+// Presence defines model for Presence.
+type Presence struct {
+	Doing   PresenceDoing `json:"doing"`
+	Subject struct {
+		Id   string              `json:"id"`
+		Kind PresenceSubjectKind `json:"kind"`
+	} `json:"subject"`
+}
+
+// PresenceDoing defines model for Presence.Doing.
+type PresenceDoing string
+
+// PresenceSubjectKind defines model for Presence.Subject.Kind.
+type PresenceSubjectKind string
+
+// PresentPeople defines model for PresentPeople.
+type PresentPeople struct {
+	People []struct {
+		Doing PresentPeoplePeopleDoing `json:"doing"`
+		Id    string                   `json:"id"`
+		Name  string                   `json:"name"`
+	} `json:"people"`
+}
+
+// PresentPeoplePeopleDoing defines model for PresentPeople.People.Doing.
+type PresentPeoplePeopleDoing string
 
 // Session defines model for Session.
 type Session struct {
@@ -5119,6 +5231,9 @@ type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
 // AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
 type AddCompanyJSONRequestBody = NewCompany
+
+// EnterJSONRequestBody defines body for Enter for application/json ContentType.
+type EnterJSONRequestBody = Presence
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

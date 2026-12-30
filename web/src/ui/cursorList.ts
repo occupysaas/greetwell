@@ -30,6 +30,17 @@ export function useCursorList<T>(load: (cursor: string | undefined) => Promise<P
     await nextTick()
     heading()?.focus()
   }
+  /** Loads this part again without a loader, for a change that someone else made. If it
+   * fails, what is there stays. */
+  async function refresh() {
+    if (state.value === 'loading') return
+    const mine = ++latest
+    const part = await load(starts.value.at(-1)).catch(() => undefined)
+    if (mine !== latest || !part) return
+    items.value = part.results
+    following.value = part._links.next && (new URL(part._links.next, 'http://site').searchParams.get('cursor') ?? undefined)
+    state.value = 'done'
+  }
   return reactive({
     items,
     state,
@@ -38,6 +49,7 @@ export function useCursorList<T>(load: (cursor: string | undefined) => Promise<P
     /** Starts again at the first part. */
     restart: () => show([undefined]),
     reload: () => show(starts.value),
+    refresh,
     next: () => turn([...starts.value, following.value]),
     previous: () => turn(starts.value.slice(0, -1)),
   })

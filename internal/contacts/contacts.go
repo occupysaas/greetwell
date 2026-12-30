@@ -3,6 +3,7 @@ package contacts
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -40,6 +41,21 @@ const (
 func allow(u auth.User, a action) error {
 	if a == remove && !u.Administrator {
 		return httpapi.Fail(http.StatusForbidden, "Only administrators can delete.")
+	}
+	return nil
+}
+
+// CanSee returns an error if u may not see the contact, or there is none.
+func (s *Service) CanSee(ctx context.Context, u auth.User, id string) error {
+	if err := allow(u, see); err != nil {
+		return err
+	}
+	var known bool
+	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM contacts WHERE id = $1)", id).Scan(&known); err != nil {
+		return err
+	}
+	if !known {
+		return errContact
 	}
 	return nil
 }

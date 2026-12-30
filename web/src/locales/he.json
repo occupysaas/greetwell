@@ -106,6 +106,8 @@
   "home.welcome": "ברוכים הבאים ל־Greetwell",
   "language.failed": "לא ניתן לטעון את השפה הזאת. טענו את הדף מחדש ונסו שוב.",
   "language.label": "שפה",
+  "live.here": "גם {name} כאן",
+  "live.writing": "{name} — בכתיבה",
   "nav.companies": "חברות",
   "nav.contacts": "אנשי קשר",
   "nav.home": "דף הבית",
