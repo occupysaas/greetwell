@@ -2,10 +2,13 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
@@ -56,7 +59,7 @@ func (s *Service) Acting(ctx context.Context, u User, id any) (int64, error) {
 		return 0, err
 	}
 	if !known {
-		return 0, &httpapi.Error{Status: http.StatusNotFound, Code: "not_found", Message: "There is no such teammate."}
+		return 0, errPerson
 	}
 	return number, nil
 }
@@ -82,5 +85,39 @@ func (s *Service) listAdmins(w http.ResponseWriter, r *http.Request, _ User) err
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"type": "admin.list", "admins": admins})
+	return nil
+}
+
+// showAdmin also finds accounts that can't sign in any more, because their name is on
+// what they wrote.
+func (s *Service) showAdmin(w http.ResponseWriter, r *http.Request, _ User) error {
+	number, _ := httpapi.ParseID(r.PathValue("admin_id"))
+	var name, email string
+	err := s.DB.QueryRow(r.Context(), "SELECT name, email FROM users WHERE number = $1", number).Scan(&name, &email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errPerson
+	}
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, NewAdmin(number, name, email))
+	return nil
+}
+
+// me answers who the token or session belongs to.
+func (s *Service) me(w http.ResponseWriter, r *http.Request, u User) error {
+	var since time.Time
+	if err := s.DB.QueryRow(r.Context(), "SELECT min(created_at) FROM users").Scan(&since); err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, struct {
+		*Admin
+		Avatar map[string]*string `json:"avatar"`
+		// EmailVerified is false, because nobody checked that the address is theirs. Programs
+		// that let people sign in with this answer depend on it.
+		EmailVerified bool           `json:"email_verified"`
+		App           map[string]any `json:"app"`
+	}{NewAdmin(u.Number, u.Name, u.Email), map[string]*string{"type": new("avatar"), "image_url": nil}, false,
+		map[string]any{"type": "app", "id_code": compat.Workspace, "name": "Greetwell", "created_at": since.Unix(), "identity_verification": false, "timezone": "UTC"}})
 	return nil
 }

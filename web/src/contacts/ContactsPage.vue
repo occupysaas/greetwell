@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import FormField from '../ui/FormField.vue'
@@ -16,6 +17,7 @@ import ContactProfile from './ContactProfile.vue'
 import { useDelayed } from './delayed'
 
 const { t } = useI18n()
+const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const views = ['users', 'leads', 'archived'] as const
@@ -48,7 +50,7 @@ function added(contact: string) {
 </script>
 
 <template>
-  <PageHeader :title="t('contacts.title')"><AppButton variant="primary" @click="adding = true">{{ t('contacts.new') }}</AppButton></PageHeader>
+  <PageHeader :title="t('contacts.title')"><AppButton v-if="session.may('write_contacts')" variant="primary" @click="adding = true">{{ t('contacts.new') }}</AppButton></PageHeader>
   <form role="search" class="max-w-xl" @submit.prevent>
     <FormField :label="t('contacts.search')"><TextInput v-model="typed" type="search" autocomplete="off" maxlength="60" /></FormField>
   </form>

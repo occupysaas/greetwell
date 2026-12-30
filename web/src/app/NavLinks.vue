@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { navigation } from '../router'
-import { useSessionStore } from '../stores/session'
+import { mayOpen, navigation } from '../router'
 const { t } = useI18n()
-const session = useSessionStore()
-const pages = computed(() => navigation.filter((page) => !page.meta.administrators || session.user?.administrator))
+const pages = computed(() => navigation.filter((page) => mayOpen(page.meta)))
 </script>
 
 <template>

@@ -106,10 +106,11 @@ const editing = ref(false)
 const attaching = ref(false)
 const deleting = ref(false)
 const failed = ref(false)
+const mayWrite = computed(() => session.may('write_contacts'))
 const actions = computed(() => [
-  details.value?.archived ? { value: 'unarchive', label: t('contacts.restore') } : { value: 'archive', label: t('contacts.archive') },
-  details.value?.blocked ? { value: 'unblock', label: t('contacts.unblock') } : { value: 'block', label: t('contacts.block') },
-  ...(session.user?.administrator ? [{ value: 'delete', label: t('action.delete') }] : []),
+  ...(mayWrite.value ? [details.value?.archived ? { value: 'unarchive', label: t('contacts.restore') } : { value: 'archive', label: t('contacts.archive') },
+  details.value?.blocked ? { value: 'unblock', label: t('contacts.unblock') } : { value: 'block', label: t('contacts.block') }] : []),
+  ...(session.may('delete_contacts') ? [{ value: 'delete', label: t('action.delete') }] : []),
 ])
 async function act(action: string) {
   if (action === 'delete') return void (deleting.value = true)
@@ -177,8 +178,8 @@ async function addNote(event: Event) {
       <PersonAvatar :name="nameOf(contact)" />
       <ContactMarks :role="contact.role" :archived="details.archived" :blocked="details.blocked" />
       <div class="ms-auto flex gap-1">
-        <AppButton @click="editing = true">{{ t('action.edit') }}</AppButton>
-        <ChoiceMenu icon="more" :label="t('contacts.more')" :options="actions" @choose="act" />
+        <AppButton v-if="mayWrite" @click="editing = true">{{ t('action.edit') }}</AppButton>
+        <ChoiceMenu v-if="actions.length" icon="more" :label="t('contacts.more')" :options="actions" @choose="act" />
       </div>
       <PresentPeople :people="others" />
       <div role="alert" class="w-full"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
@@ -191,7 +192,7 @@ async function addNote(event: Event) {
         <li v-for="c in details.duplicates" :key="c.id" class="flex flex-wrap items-center gap-3 py-2">
           <RouterLink :to="`/contacts?contact=${c.id}`" class="inline-block min-h-6 min-w-0 font-bold underline wrap-anywhere"><bdi>{{ nameOf(c) }}</bdi></RouterLink>
           <ContactMarks :role="c.role" :archived="c.archived" :blocked="c.blocked" />
-          <AppButton v-if="canMerge(c)" class="ms-auto" @click="other = c; merging = true">{{ t('contacts.merge') }}</AppButton>
+          <AppButton v-if="mayWrite && canMerge(c)" class="ms-auto" @click="other = c; merging = true">{{ t('contacts.merge') }}</AppButton>
         </li>
       </ul>
     </section>
@@ -207,19 +208,19 @@ async function addNote(event: Event) {
     </section>
 
     <section>
-      <div class="mb-2 flex flex-wrap items-center gap-3"><h3 class="grow font-bold">{{ t('companies.title') }}</h3><AppButton @click="attaching = true">{{ t('contacts.addCompany') }}</AppButton></div>
+      <div class="mb-2 flex flex-wrap items-center gap-3"><h3 class="grow font-bold">{{ t('companies.title') }}</h3><AppButton v-if="mayWrite" @click="attaching = true">{{ t('contacts.addCompany') }}</AppButton></div>
       <p v-if="!companies.length" class="text-muted">{{ t('contacts.noCompanies') }}</p>
       <ul v-else class="divide-y divide-hair border-y border-hair">
         <li v-for="c in companies" :key="c.id" class="flex items-center gap-3 py-1">
           <RouterLink :to="`/companies?company=${c.id}`" class="inline-block min-h-6 min-w-0 grow underline wrap-anywhere"><bdi>{{ companyName(c) }}</bdi></RouterLink>
-          <IconButton icon="close" :label="t('picker.remove', { name: companyName(c) })" @click="detach(c.id!)" />
+          <IconButton v-if="mayWrite" icon="close" :label="t('picker.remove', { name: companyName(c) })" @click="detach(c.id!)" />
         </li>
       </ul>
     </section>
 
     <section>
       <h3 class="mb-2 font-bold">{{ t('contacts.notes') }}</h3>
-      <form novalidate @submit.prevent="addNote">
+      <form v-if="mayWrite" novalidate @submit.prevent="addNote">
         <FormField :label="t('contacts.newNote')" :hint="t('contacts.notesHint')" :error="problem"><TextArea v-model="text" maxlength="10000" /></FormField>
         <AppButton type="submit" :aria-busy="saving">{{ saving ? t('state.loading') : t('contacts.addNote') }}</AppButton>
       </form>

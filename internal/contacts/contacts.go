@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/greetwell/internal/access"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
@@ -16,27 +17,16 @@ type Service struct {
 	Auth *auth.Service
 }
 
-// action is something that a teammate may or may not do.
-type action int
-
+// What an operation needs.
 const (
-	see action = iota
-	edit
-	remove
+	see    = access.SeeContacts
+	edit   = access.WriteContacts
+	remove = access.DeleteContacts
 )
-
-// allow is the one place that decides who may do what with contacts and
-// companies. Roles (A1) will change it.
-func allow(u auth.User, a action) error {
-	if a == remove && !u.Administrator {
-		return httpapi.Fail(http.StatusForbidden, "Only administrators can delete.")
-	}
-	return nil
-}
 
 // CanSee returns an error if u may not see the contact, or there is none.
 func (s *Service) CanSee(ctx context.Context, u auth.User, id string) error {
-	if err := allow(u, see); err != nil {
+	if err := u.Access.Need(see); err != nil {
 		return err
 	}
 	var known bool
@@ -51,10 +41,10 @@ func (s *Service) CanSee(ctx context.Context, u auth.User, id string) error {
 
 type handler func(http.ResponseWriter, *http.Request, auth.User) error
 
-// may is h for someone who may do a.
-func (s *Service) may(a action, h handler) http.HandlerFunc {
+// may is h for someone with the permission.
+func (s *Service) may(p access.Permission, h handler) http.HandlerFunc {
 	return s.Auth.Require(func(w http.ResponseWriter, r *http.Request, u auth.User) error {
-		if err := allow(u, a); err != nil {
+		if err := u.Access.Need(p); err != nil {
 			return err
 		}
 		return h(w, r, u)

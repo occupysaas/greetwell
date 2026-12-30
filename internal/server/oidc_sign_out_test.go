@@ -20,7 +20,7 @@ func leaving(t *testing.T) *fakeIssuer {
 // signIn signs in Noam, whom it adds first.
 func (p *fakeIssuer) signIn(t *testing.T, s *site) *client {
 	t.Helper()
-	s.exec("INSERT INTO users (email, name) VALUES ('noam@example.com', 'Noam Levy') ON CONFLICT DO NOTHING")
+	s.exec("INSERT INTO users (email, name, administrator) VALUES ('noam@example.com', 'Noam Levy', true) ON CONFLICT DO NOTHING")
 	c := s.anonymous()
 	path, _ := p.start(t, c, "normal")
 	finishOIDC(t, c, path, oidcDest)

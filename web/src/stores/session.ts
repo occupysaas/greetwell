@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { api, onRefused, type User } from '../api/client'
+import { api, onRefused, type Schemas, type User } from '../api/client'
 
 /** Who is signed in. The router loads it before the first page. It only decides
  * what to show: the server checks every request itself. */
@@ -39,11 +39,13 @@ export const useSessionStore = defineStore('session', () => {
     return { done: !!data, url: data?.url }
   }
 
-  /** Notices when the session is over. If the server can't say, nothing changes. */
+  /** Notices when the session is over, or its rights changed. If the server can't say, nothing changes. */
   async function check() {
     const { data } = await api.GET('/api/greetwell/1/session').catch(() => ({ data: undefined }))
-    if (data && !data.user) set(null)
+    if (data) set(data.user)
   }
 
-  return { status, user, load, check, signIn, signOut }
+  const may = (permission: Schemas['Permission']) => !!user.value?.access.permissions.includes(permission)
+
+  return { status, user, load, check, may, signIn, signOut }
 })

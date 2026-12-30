@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { useLive } from '../live/useLive'
+import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -19,6 +20,7 @@ import { useDelayed } from './delayed'
 import { companyName } from './text'
 
 const { t } = useI18n()
+const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const typed = ref('')
@@ -43,7 +45,7 @@ function changed(company?: string) {
 </script>
 
 <template>
-  <PageHeader :title="t('companies.title')"><AppButton variant="primary" @click="adding = true">{{ t('companies.new') }}</AppButton></PageHeader>
+  <PageHeader :title="t('companies.title')"><AppButton v-if="session.may('write_contacts')" variant="primary" @click="adding = true">{{ t('companies.new') }}</AppButton></PageHeader>
   <form role="search" class="max-w-xl" @submit.prevent>
     <FormField :label="t('companies.search')"><TextInput v-model="typed" type="search" autocomplete="off" maxlength="60" /></FormField>
   </form>
