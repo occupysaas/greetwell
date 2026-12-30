@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
@@ -330,13 +331,20 @@ func (s *Service) changeCompany(w http.ResponseWriter, r *http.Request, get func
 	return nil
 }
 
-func (s *Service) deleteCompany(w http.ResponseWriter, r *http.Request, _ auth.User) error {
-	tag, err := s.DB.Exec(r.Context(), "DELETE FROM companies WHERE id = $1", r.PathValue("company_id"))
+func (s *Service) deleteCompany(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id := r.PathValue("company_id")
+	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(r.Context(), "DELETE FROM companies WHERE id = $1", id)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errCompany
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.CompanyDeleted, Subject: id})
+	})
 	if err != nil {
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return errCompany
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"id": r.PathValue("company_id"), "object": "company", "deleted": true})
 	return nil

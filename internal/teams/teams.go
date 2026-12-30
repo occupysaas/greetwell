@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
@@ -100,7 +101,7 @@ func (s *Service) one(w http.ResponseWriter, r *http.Request, status int, id int
 }
 
 // save creates a team, or changes the one in the path.
-func (s *Service) save(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) save(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
 		Name         string   `json:"name"`
 		Distribution string   `json:"distribution"`
@@ -149,11 +150,24 @@ func (s *Service) save(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 		if len(wrong) > 0 {
 			return httpapi.Invalid(wrong)
 		}
+		e := audit.Entry{Action: audit.TeamAdded, Label: name}
+		var before string
+		var were []string
 		if r.PathValue("id") == "" {
 			status = http.StatusCreated
 			err = tx.QueryRow(ctx, "INSERT INTO teams (name, distribution, most) VALUES ($1, $2, $3) RETURNING id", name, body.Distribution, body.Most).Scan(&id)
 		} else {
 			number, _ := httpapi.ParseID(r.PathValue("id"))
+			e.Action = audit.TeamChanged
+			// The lock comes first, so that the members are those that the change before left.
+			if err := tx.QueryRow(ctx, "SELECT name FROM teams WHERE id = $1 FOR UPDATE", number).Scan(&before); errors.Is(err, pgx.ErrNoRows) {
+				return errTeam
+			} else if err != nil {
+				return err
+			}
+			if were, err = memberNames(ctx, tx, number); err != nil {
+				return err
+			}
 			err = tx.QueryRow(ctx, "UPDATE teams SET name = $2, distribution = $3, most = $4 WHERE id = $1 RETURNING id", number, name, body.Distribution, body.Most).Scan(&id)
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -166,7 +180,22 @@ func (s *Service) save(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 			return err
 		}
 		_, err = tx.Exec(ctx, "INSERT INTO team_members (team, person) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING", id, members)
-		return err
+		if err != nil {
+			return err
+		}
+		are, err := memberNames(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		e.Subject = strconv.FormatInt(id, 10)
+		if before != "" {
+			e.Changes.Text("name", before, name)
+		}
+		e.Changes.Members("members", were, are)
+		if before != "" && len(e.Changes) == 0 {
+			return nil // how it shares conversations out is no access
+		}
+		return audit.Record(ctx, tx, u.Actor(), e)
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "teams_name" {
@@ -178,7 +207,7 @@ func (s *Service) save(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 	return s.one(w, r, status, id)
 }
 
-func (s *Service) delete(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, _ := httpapi.ParseID(r.PathValue("id"))
 	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		// Whoever changes a conversation also locks it before the team.
@@ -188,11 +217,15 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, _ auth.User) er
 		if _, err := tx.Exec(r.Context(), "UPDATE conversations SET queued = false WHERE team = $1 AND queued", id); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(r.Context(), "DELETE FROM teams WHERE id = $1", id)
-		if err == nil && tag.RowsAffected() == 0 {
+		var name string
+		err := tx.QueryRow(r.Context(), "DELETE FROM teams WHERE id = $1 RETURNING name", id).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return errTeam
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.TeamDeleted, Subject: strconv.FormatInt(id, 10), Label: name})
 	})
 	if err != nil {
 		return err
@@ -244,4 +277,13 @@ func Next(ctx context.Context, tx pgx.Tx, id int64) (person *int64, wait bool, e
 	// Not now(): that is when the transaction began, which can be before the last one's.
 	_, err = tx.Exec(ctx, "UPDATE team_members SET given = clock_timestamp() WHERE team = $1 AND person = $2", id, next)
 	return &next, false, err
+}
+
+// memberNames are for the log. The address tells people with one name apart.
+func memberNames(ctx context.Context, tx pgx.Tx, team int64) ([]string, error) {
+	rows, err := tx.Query(ctx, "SELECT u.name || ' <' || u.email || '>' FROM team_members m JOIN users u ON u.number = m.person WHERE m.team = $1 ORDER BY u.number", team)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

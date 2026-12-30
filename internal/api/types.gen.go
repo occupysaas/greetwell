@@ -163,6 +163,96 @@ func (e LiveChangeKind) Valid() bool {
 	}
 }
 
+// Defines values for LogAction.
+const (
+	LogActionCompanyDeleted       LogAction = "company_deleted"
+	LogActionContactDeleted       LogAction = "contact_deleted"
+	LogActionContactExported      LogAction = "contact_exported"
+	LogActionContactMerged        LogAction = "contact_merged"
+	LogActionConversationDeleted  LogAction = "conversation_deleted"
+	LogActionConversationsExpired LogAction = "conversations_expired"
+	LogActionPersonAdded          LogAction = "person_added"
+	LogActionPersonChanged        LogAction = "person_changed"
+	LogActionRetentionChanged     LogAction = "retention_changed"
+	LogActionRoleAdded            LogAction = "role_added"
+	LogActionRoleChanged          LogAction = "role_changed"
+	LogActionRoleDeleted          LogAction = "role_deleted"
+	LogActionTeamAdded            LogAction = "team_added"
+	LogActionTeamChanged          LogAction = "team_changed"
+	LogActionTeamDeleted          LogAction = "team_deleted"
+	LogActionTextRedacted         LogAction = "text_redacted"
+	LogActionTokenCreated         LogAction = "token_created"
+	LogActionTokenDeleted         LogAction = "token_deleted"
+)
+
+// Valid indicates whether the value is a known member of the LogAction enum.
+func (e LogAction) Valid() bool {
+	switch e {
+	case LogActionCompanyDeleted:
+		return true
+	case LogActionContactDeleted:
+		return true
+	case LogActionContactExported:
+		return true
+	case LogActionContactMerged:
+		return true
+	case LogActionConversationDeleted:
+		return true
+	case LogActionConversationsExpired:
+		return true
+	case LogActionPersonAdded:
+		return true
+	case LogActionPersonChanged:
+		return true
+	case LogActionRetentionChanged:
+		return true
+	case LogActionRoleAdded:
+		return true
+	case LogActionRoleChanged:
+		return true
+	case LogActionRoleDeleted:
+		return true
+	case LogActionTeamAdded:
+		return true
+	case LogActionTeamChanged:
+		return true
+	case LogActionTeamDeleted:
+		return true
+	case LogActionTextRedacted:
+		return true
+	case LogActionTokenCreated:
+		return true
+	case LogActionTokenDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogEntrySource.
+const (
+	LogEntrySourceApp     LogEntrySource = "app"
+	LogEntrySourceCommand LogEntrySource = "command"
+	LogEntrySourceServer  LogEntrySource = "server"
+	LogEntrySourceToken   LogEntrySource = "token"
+)
+
+// Valid indicates whether the value is a known member of the LogEntrySource enum.
+func (e LogEntrySource) Valid() bool {
+	switch e {
+	case LogEntrySourceApp:
+		return true
+	case LogEntrySourceCommand:
+		return true
+	case LogEntrySourceServer:
+		return true
+	case LogEntrySourceToken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationChoice.
 const (
 	NotificationChoiceAll  NotificationChoice = "all"
@@ -215,6 +305,7 @@ func (e NotificationKind) Valid() bool {
 const (
 	DeleteContacts      Permission = "delete_contacts"
 	DeleteConversations Permission = "delete_conversations"
+	ExportContacts      Permission = "export_contacts"
 	SeeContacts         Permission = "see_contacts"
 	WriteContacts       Permission = "write_contacts"
 	WriteConversations  Permission = "write_conversations"
@@ -227,6 +318,8 @@ func (e Permission) Valid() bool {
 	case DeleteContacts:
 		return true
 	case DeleteConversations:
+		return true
+	case ExportContacts:
 		return true
 	case SeeContacts:
 		return true
@@ -2608,6 +2701,27 @@ func (e FindConversationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListLogParamsKind.
+const (
+	Access   ListLogParamsKind = "access"
+	Data     ListLogParamsKind = "data"
+	Settings ListLogParamsKind = "settings"
+)
+
+// Valid indicates whether the value is a known member of the ListLogParamsKind enum.
+func (e ListLogParamsKind) Valid() bool {
+	switch e {
+	case Access:
+		return true
+	case Data:
+		return true
+	case Settings:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListNotificationsParamsUnread.
 const (
 	False ListNotificationsParamsUnread = "false"
@@ -2978,6 +3092,43 @@ type LiveChange struct {
 // LiveChangeKind defines model for LiveChange.Kind.
 type LiveChangeKind string
 
+// LogAction defines model for LogAction.
+type LogAction string
+
+// LogEntry Something that a teammate, the command line or the server did.
+type LogEntry struct {
+	Action LogAction `json:"action"`
+
+	// At In seconds since 1970.
+	At      int `json:"at"`
+	Changes []struct {
+		After  *string `json:"after"`
+		Before *string `json:"before"`
+		Field  string  `json:"field"`
+	} `json:"changes"`
+	Count *int   `json:"count"`
+	Id    string `json:"id"`
+
+	// Label Its name. For a contact or company only while it exists.
+	Label *string `json:"label"`
+
+	// Person Null for the command line and the server itself.
+	Person *struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"person"`
+	Source LogEntrySource `json:"source"`
+
+	// Subject The id of what it is about.
+	Subject *string `json:"subject"`
+
+	// Token The name of the API token, if one was used.
+	Token *string `json:"token"`
+}
+
+// LogEntrySource defines model for LogEntry.Source.
+type LogEntrySource string
+
 // NewCompany defines model for NewCompany.
 type NewCompany struct {
 	// CompanyId Made up if it is empty.
@@ -3219,6 +3370,15 @@ type ResponseTimes struct {
 
 	// Zone An IANA time zone such as Europe/Berlin.
 	Zone string `json:"zone"`
+}
+
+// Retention defines model for Retention.
+type Retention struct {
+	// Days After how many days closed conversations are deleted. Null is never.
+	Days *int `json:"days"`
+
+	// Starts When the first are deleted, in seconds since 1970, if that is still to come.
+	Starts *int `json:"starts"`
 }
 
 // Rights defines model for Rights.
@@ -5774,6 +5934,12 @@ type FindContactsParams struct {
 // FindContactsParamsView defines parameters for FindContacts.
 type FindContactsParamsView string
 
+// ExportContactParams defines parameters for ExportContact.
+type ExportContactParams struct {
+	Notes    *bool   `form:"notes,omitempty" json:"notes,omitempty"`
+	Language *string `form:"language,omitempty" json:"language,omitempty"`
+}
+
 // FindConversationsParams defines parameters for FindConversations.
 type FindConversationsParams struct {
 	Q        string                        `form:"q" json:"q"`
@@ -5797,6 +5963,18 @@ type ListInboxParams struct {
 	Mentioned *bool       `form:"mentioned,omitempty" json:"mentioned,omitempty"`
 	Cursor    *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// ListLogParams defines parameters for ListLog.
+type ListLogParams struct {
+	Person *string            `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *ListLogParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	From   *int               `form:"from,omitempty" json:"from,omitempty"`
+	To     *int               `form:"to,omitempty" json:"to,omitempty"`
+	Cursor *string            `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListLogParamsKind defines parameters for ListLog.
+type ListLogParamsKind string
 
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
@@ -5873,6 +6051,16 @@ type TryResponseTimesJSONBody struct {
 
 	// Zone An IANA time zone such as Europe/Berlin.
 	Zone string `json:"zone"`
+}
+
+// ChangeRetentionJSONBody defines body for ChangeRetention for application/json ContentType.
+type ChangeRetentionJSONBody struct {
+	Days *int `json:"days"`
+}
+
+// PreviewRetentionParams defines parameters for PreviewRetention.
+type PreviewRetentionParams struct {
+	Days int `form:"days" json:"days"`
 }
 
 // ListSavedRepliesParams defines parameters for ListSavedReplies.
@@ -6139,6 +6327,9 @@ type TryResponseTimesJSONRequestBody TryResponseTimesJSONBody
 
 // SaveResponseTimesJSONRequestBody defines body for SaveResponseTimes for application/json ContentType.
 type SaveResponseTimesJSONRequestBody = ResponseTimes
+
+// ChangeRetentionJSONRequestBody defines body for ChangeRetention for application/json ContentType.
+type ChangeRetentionJSONRequestBody ChangeRetentionJSONBody
 
 // AddRoleJSONRequestBody defines body for AddRole for application/json ContentType.
 type AddRoleJSONRequestBody = RoleChange

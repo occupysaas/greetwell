@@ -10,7 +10,8 @@ Copyright 2026 The Gidora, Servidora, Sophidora and SereneHR Authors, Apache-2.0
 
 - SereneHR, https://github.com/occupysaas/serenehr
   skeleton at 750ecf563f5c56d84c3ed3c9e7fe724b8eec46ed, and later form components
-  and the API contract tools and mock server at 0852e45fecd2955193149cc92686edd532fe1326
+  and the API contract tools and mock server at 0852e45fecd2955193149cc92686edd532fe1326,
+  and the way the log is kept and shown (internal/audit) at eafd08c
 - Sophidora, https://github.com/occupysaas/sophidora
   deactivating accounts at 8f630d0a132a40d9558509ee06494a1fedf9ddb1
   SereneHR's skeleton came from it at 27fe6fd and 77225d05afbbfbdaa375d28a09ca4beb685da385

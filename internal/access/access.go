@@ -20,13 +20,14 @@ const (
 	WriteContacts       Permission = "write_contacts"
 	DeleteContacts      Permission = "delete_contacts"
 	WriteSharedReplies  Permission = "write_shared_replies"
+	ExportContacts      Permission = "export_contacts"
 )
 
 // Permissions are all there are.
-var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies}
+var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies, ExportContacts}
 
 // needs are permissions that make no sense without another.
-var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts: SeeContacts, WriteSharedReplies: WriteConversations}
+var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts: SeeContacts, WriteSharedReplies: WriteConversations, ExportContacts: SeeContacts}
 
 // Which conversations someone sees.
 const (
@@ -58,6 +59,9 @@ func (r Rights) Check() map[string]string {
 			wrong["permissions"] = fmt.Sprintf("%s also needs %s.", p, needed)
 		} else if r.Conversations == None && (p == WriteConversations || p == DeleteConversations) {
 			wrong["permissions"] = fmt.Sprintf("%s needs conversations that someone sees.", p)
+		} else if r.Conversations != All && p == ExportContacts {
+			// An export would be incomplete, or show what they may not see.
+			wrong["permissions"] = fmt.Sprintf("%s needs all conversations.", p)
 		}
 	}
 	return wrong
@@ -72,6 +76,7 @@ var refusals = map[Permission]string{
 	WriteContacts:       "Your role doesn't let you change contacts.",
 	DeleteContacts:      "Your role doesn't let you delete contacts.",
 	WriteSharedReplies:  "Your role doesn't let you change shared replies.",
+	ExportContacts:      "Your role doesn't let you export contacts.",
 }
 
 // Need returns an error without the permission.

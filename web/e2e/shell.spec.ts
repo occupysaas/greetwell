@@ -96,3 +96,17 @@ test('the address without a path leads to the app, and other addresses are not p
   expect(reply.status()).toBe(404)
   expect(reply.headers()['content-type']).toContain('application/json')
 })
+
+test.describe('with a wide font of the computer', () => {
+  test.use({ bypassCSP: true })
+  test('the header fits into 320 pixels', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, '/app/', 'he')
+    // Hebrew has the font of the computer. Some have a wide one.
+    await page.addStyleTag({ content: 'html:lang(he) { font-family: "DejaVu Sans", Verdana, sans-serif !important }' })
+    expect(await page.getByRole('banner').evaluate((header) => [...header.querySelectorAll('a, button')].every((e) => {
+      const { left, right } = e.getBoundingClientRect()
+      return left >= 0 && right <= 320
+    }))).toBe(true)
+  })
+})

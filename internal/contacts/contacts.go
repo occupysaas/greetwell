@@ -82,6 +82,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+auth.Path+"/contacts/{id}", s.may(see, s.appContact))
 	mux.HandleFunc("DELETE "+auth.Path+"/contacts/{id}/block", s.may(edit, s.unblock))
 	mux.HandleFunc("GET "+auth.Path+"/companies", s.may(see, s.appCompanies))
+	mux.HandleFunc("GET "+auth.Path+"/contacts/{id}/deletion", s.may(remove, s.deletion))
 	mux.HandleFunc("POST "+auth.Path+"/companies", s.may(edit, s.addCompany))
 }
 

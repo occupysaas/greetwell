@@ -214,3 +214,24 @@ func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User
 	httpapi.JSON(w, http.StatusCreated, companySummary{ID: f.id, CompanyID: *companyID, Name: f.name})
 	return nil
 }
+
+// deletion answers with what goes with a contact.
+func (s *Service) deletion(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	id := r.PathValue("id")
+	if _, err := getPerson(r.Context(), s.DB, "c.id = $1", id); err != nil {
+		return err
+	}
+	var out struct {
+		// Conversations go completely. In Shared ones only the contact's texts do.
+		Conversations int `json:"conversations"`
+		Shared        int `json:"shared"`
+	}
+	err := s.DB.QueryRow(r.Context(), `SELECT count(*) FILTER (WHERE NOT others), count(*) FILTER (WHERE others) FROM (
+		SELECT EXISTS (SELECT FROM conversation_contacts o WHERE o.conversation_id = t.id AND o.contact_id <> $1) OR NOT EXISTS (SELECT FROM conversation_contacts m WHERE m.conversation_id = t.id AND m.contact_id = $1) AS others
+		FROM (SELECT conversation_id FROM conversation_contacts WHERE contact_id = $1 UNION SELECT conversation_id FROM conversation_parts WHERE contact_id = $1) t (id)) x`, id).Scan(&out.Conversations, &out.Shared)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, out)
+	return nil
+}

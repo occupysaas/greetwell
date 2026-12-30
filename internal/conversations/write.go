@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/files"
@@ -740,12 +741,18 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 
 func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id := pathID(r)
-	tag, err := s.DB.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), id)
+	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), id)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errConversation
+		}
+		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.ConversationDeleted, Subject: strconv.FormatInt(id, 10)})
+	})
 	if err != nil {
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return errConversation
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"id": strconv.FormatInt(id, 10), "object": "conversation", "deleted": true})
 	return nil
@@ -774,9 +781,9 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 	partID, _ := httpapi.ParseID(wanted.text())
 	missing := &httpapi.Error{Status: http.StatusNotFound, Code: "conversation_part_or_message_not_found", Message: "There is no such part or message in this conversation."}
 	err = s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
-		var redactable bool
-		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END
-			FROM conversation_parts WHERE conversation_id = $1 AND id = $2 AND (kind = 'source') = $3`, id, partID, body.Type == "source").Scan(&redactable)
+		var redactable, already bool
+		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END, redacted
+			FROM conversation_parts WHERE conversation_id = $1 AND id = $2 AND (kind = 'source') = $3`, id, partID, body.Type == "source").Scan(&redactable, &already)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return missing
 		}
@@ -801,8 +808,11 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 			}
 		}
 		t.changed = true
-		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
-		return err
+		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, choice = NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
+		if err != nil || already {
+			return err
+		}
+		return audit.Record(ctx, tx, u.Actor(), audit.Entry{Action: audit.TextRedacted, Subject: strconv.FormatInt(id, 10)})
 	})
 	if errors.Is(err, errConversation) {
 		return missing

@@ -11,14 +11,17 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/conversations"
+	"github.com/occupysaas/greetwell/internal/export"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/replies"
+	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/sla"
 	"github.com/occupysaas/greetwell/internal/teams"
 )
@@ -80,11 +83,16 @@ func routes(c Config) (*http.ServeMux, error) {
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
+	(&audit.Service{DB: c.DB, Administrators: func(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+		return accounts.RequireAdministrator(func(w http.ResponseWriter, r *http.Request, _ auth.User) error { return h(w, r) })
+	}}).Routes(mux, auth.Path)
 	people := &contacts.Service{DB: c.DB, Auth: accounts}
 	people.Routes(mux)
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
 	talks.Routes(mux)
+	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&notifications.Service{DB: c.DB, Auth: accounts, Email: c.Email}).Routes(mux)

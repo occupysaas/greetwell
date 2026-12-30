@@ -19,6 +19,7 @@ import TextArea from '../ui/TextArea.vue'
 import AttachDialog from './AttachDialog.vue'
 import ContactForm from './ContactForm.vue'
 import ContactMarks from './ContactMarks.vue'
+import ExportDialog from './ExportDialog.vue'
 import PersonAvatar from './PersonAvatar.vue'
 import { useTeammates } from './choices'
 import { companyName, nameOf, noteHTML, noteText, showDate, showTime } from './text'
@@ -105,15 +106,27 @@ const facts = computed(() => {
 const editing = ref(false)
 const attaching = ref(false)
 const deleting = ref(false)
+const exporting = ref(false)
+const goes = ref({ conversations: 0, shared: 0 })
+/** One sees what goes before one can agree. */
+async function askDelete() {
+  const { data } = await api.GET('/api/greetwell/1/contacts/{id}/deletion', { params: { path: { id: props.id } } }).catch(() => ({ data: undefined }))
+  failed.value = !data
+  if (!data) return
+  goes.value = data
+  deleting.value = true
+}
 const failed = ref(false)
 const mayWrite = computed(() => session.may('write_contacts'))
 const actions = computed(() => [
   ...(mayWrite.value ? [details.value?.archived ? { value: 'unarchive', label: t('contacts.restore') } : { value: 'archive', label: t('contacts.archive') },
   details.value?.blocked ? { value: 'unblock', label: t('contacts.unblock') } : { value: 'block', label: t('contacts.block') }] : []),
+  ...(session.may('export_contacts') ? [{ value: 'export', label: t('contacts.export') }] : []),
   ...(session.may('delete_contacts') ? [{ value: 'delete', label: t('action.delete') }] : []),
 ])
 async function act(action: string) {
-  if (action === 'delete') return void (deleting.value = true)
+  if (action === 'export') return void (exporting.value = true)
+  if (action === 'delete') return askDelete()
   const params = { path: { contact_id: props.id } }
   const reply = await (action === 'archive' ? api.POST('/contacts/{contact_id}/archive', { params })
     : action === 'unarchive' ? api.POST('/contacts/{contact_id}/unarchive', { params })
@@ -235,7 +248,13 @@ async function addNote(event: Event) {
 
     <ContactForm v-model:open="editing" :contact="contact" @saved="again" />
     <AttachDialog v-model:open="attaching" :contact="id" @saved="again" />
-    <ConfirmDialog v-model:open="deleting" :title="t('contacts.deleteTitle')" :text="t('contacts.deleteText', { name: nameOf(contact) })" :action="t('action.delete')" :act="remove" @done="emit('gone')" />
+    <ConfirmDialog v-model:open="deleting" :title="t('contacts.deleteTitle')" :text="t('contacts.deleteText', { name: nameOf(contact) })" :action="t('action.delete')" :act="remove" @done="emit('gone')">
+      <ul class="mt-4 list-disc ps-6">
+        <li>{{ t('contacts.deleteAll', { count: goes.conversations }) }}</li>
+        <li v-if="goes.shared">{{ t('contacts.deleteShared', { count: goes.shared }) }}</li>
+      </ul>
+    </ConfirmDialog>
+    <ExportDialog :id="id" v-model:open="exporting" :name="nameOf(contact)" />
     <ConfirmDialog v-model:open="merging" :title="t('contacts.mergeTitle')" :text="t('contacts.mergeText', names)" :action="t('contacts.merge')" :act="merge" @done="merged" />
   </div>
 </template>

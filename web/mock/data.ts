@@ -6,7 +6,7 @@ export type Contact = Schemas['contact'] & { id: string }
 export type Company = Schemas['company'] & { id: string }
 export type Conversation = Schemas['conversation'] & { id: string; conversation_parts: { conversation_parts: Schemas['conversation_part'][] } }
 
-export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts', 'write_shared_replies'] } }
+export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts', 'write_shared_replies', 'export_contacts'] } }
 
 const start = Date.UTC(2026, 11, 28, 9) / 1000
 const minutes = (n: number) => start + n * 60
@@ -125,6 +125,11 @@ export const seed = () => {
     ] as Schemas['Notification'][],
     noticeSettings: { choices: { assignment: 'all', mention: 'all', message: 'all', unassigned: 'off', due: 'all' }, emails: true, language: null, canEmail: true } as Schemas['NotificationSettings'],
     times: { '12': { zone: 'Europe/Berlin', hours: [1, 2, 3, 4, 5].map((day) => ({ day, from: 540, to: 1020 })), holidays: [{ date: '2026-12-25', name: 'Christmas', annual: true }], firstReply: 240, nextReply: 240, closing: null } } as Record<string, Schemas['ResponseTimes']>,
+    retention: null as number | null,
+    log: [
+      { id: '2', at: start + 600, person: { id: '1', name: 'Ada Bello' }, source: 'app', token: null, action: 'role_changed', subject: '2', label: 'Mechanic', count: null, changes: [{ field: 'conversations', before: 'all', after: 'own' }] },
+      { id: '1', at: start, person: null, source: 'command', token: null, action: 'person_added', subject: '1', label: 'Ada Bello', count: null, changes: [{ field: 'administrator', before: 'false', after: 'true' }] },
+    ] as Schemas['LogEntry'][],
     nextId: 1000,
   }
 }

@@ -28,7 +28,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 22 | 2026-12-30 | V1 | The server fetches `attachment_urls` only for pictures, and only from public addresses. | Otherwise anyone with a token could look around in the private network. |
 | 23 | 2026-12-30 | V1 | A message from a teammate (`in_app`) starts a closed conversation, which opens when the contact answers. | The description starts none until then, but the message would have no place. It isn't in anyone's way. |
 | 24 | 2026-12-30 | V1 | Deleting and redacting are for good, and only for administrators. | The description keeps the data for 7 days, which whoever asked for the deletion wouldn't expect. |
-| 25 | 2026-12-30 | V1 | With a contact go the conversations that only they are in. In others their messages stay, without a name. | What others wrote is theirs too. A2 looks at this again. |
+| 25 | 2026-12-30 | V1 | With a contact go the conversations that only they are in. In others their messages stay, without a name. | What others wrote is theirs too. Changed by 59. |
 | 26 | 2026-12-30 | A1 | Administrators may do everything, and only they manage people and roles. Everyone else has one role. | Nobody can raise their own rights. [Design](../superpowers/specs/2026-12-30-a1-roles-access-design.md) |
 | 27 | 2026-12-30 | A1 | Members see every conversation by default. A role can limit someone to their own and unassigned ones, or to none. | Small teams help each other, and hiding is a choice. Teams come with V2. |
 | 28 | 2026-12-30 | A1 | What someone can't see doesn't exist for them: 404, and lists, searches and counts leave it out. | Otherwise a count or a search would tell that it exists. |
@@ -60,3 +60,8 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 54 | 2026-12-30 | V5 | A search finds beginnings of words, without capitals and accents. All words must be in the conversation. | One inbox has several languages, and word forms need to know which. |
 | 55 | 2026-12-30 | V5 | Private notes are searched too, and a result from one says so. | Everyone who sees a conversation in the app sees its notes. |
 | 56 | 2026-12-30 | V5 | Results are in the order of the inbox, the newest message first, without a total. | "Best match" is hard to explain, and both need every match, which is slow for common words. |
+| 57 | 2026-12-30 | A2 | Conversations are kept forever until an administrator chooses a time. Then closed ones go that long after the last message, the first 24 hours after the change. | An update must not delete anything because nobody changed a setting. [Design](../superpowers/specs/2026-12-30-a2-privacy-log-design.md) |
+| 58 | 2026-12-30 | A2 | An export has private notes only if someone asks for them, in a folder of their own. Otherwise it says how many are missing. | Notes may name others, and the file often goes straight to the customer. |
+| 59 | 2026-12-30 | A2 | When a contact is deleted, their texts and files in conversations with others are removed too. "This text was removed" stays. This changes 25. | What someone wrote often says who they are. |
+| 60 | 2026-12-30 | A2 | The log is written by the code that makes the change, in the same transaction. It has only the ids of contacts. | It can say what was meant, and a deleted contact leaves nothing else behind. |
+| 61 | 2026-12-30 | A2 | Exporting needs its own permission and a role that sees all conversations. | Otherwise an export would be incomplete, or show what someone may not see. |

@@ -329,12 +329,13 @@ func TestParticipants(t *testing.T) {
 	equal(t, "left", len(c.at("contacts", "contacts").([]any)), 2)
 	mei.want(404, "DELETE", "/conversations/"+id+"/customers/"+added, `{"admin_id":"2"}`)
 
-	// Rosa goes, and what they said stays without a name. With Tom goes the rest.
+	// Rosa goes, and so does what they said. With Tom goes the rest.
 	alone := mei.begin(rosa, "Only me")
 	ada.want(200, "DELETE", "/contacts/"+rosa, "")
 	mei.want(404, "GET", "/conversations/"+alone, "")
 	c = as[api.Conversation](mei.want(200, "GET", "/conversations/"+id, ""))
-	equal(t, "body stays", c.at("source", "body"), "<p>Hello</p>")
+	equal(t, "body", c.at("source", "body"), "")
+	equal(t, "redacted", c.at("source", "redacted"), true)
 	equal(t, "name", c.at("source", "author", "name"), nil)
 	ada.want(200, "DELETE", "/contacts/"+tom, "")
 	mei.want(404, "GET", "/conversations/"+id, "")

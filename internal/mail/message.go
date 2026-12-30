@@ -130,7 +130,7 @@ func (s *Sender) build(m Message, now time.Time) ([]byte, error) {
 				items = append(items, line{template.HTML(item.Text.html(m.Language)), item.Link})
 			}
 			view := map[string]any{
-				"Language": m.Language, "Direction": direction(m.Language), "Subject": subject,
+				"Language": m.Language, "Direction": Direction(m.Language), "Subject": subject,
 				"Text": template.HTML(m.Text.html(m.Language)), "Quote": quoteHTML(m.Quote), "Title": clean(m.Title),
 				"Link": m.Link, "Button": m.Button.text(m.Language), "Items": items,
 			}
