@@ -1,7 +1,7 @@
 // What the mock server knows by itself. Types come from the contract. Every other
 // operation gets an answer made from its schema, in sample.ts.
 import type { OperationId, Reply, RequestBody } from './contract.ts'
-import { ada, admins, fromAdmin, fromContact, newContact, newPart, type State } from './data.ts'
+import { ada, admins, fromAdmin, fromContact, newCompany, newContact, newNote, newPart, type Company, type Contact, type State } from './data.ts'
 import { ApiError, notFound } from './errors.ts'
 
 export interface Context<Id extends OperationId> {
@@ -40,6 +40,29 @@ const given = ({ avatar, ...body }: { avatar?: string | null }) => ({
   ...(avatar !== undefined && { avatar: avatar === null ? null : { type: 'avatar', image_url: avatar } }),
 })
 
+const taken = () => new ApiError(409, 'There is already one with these details.')
+/** Users are told apart by external_id, or else by email. Leads may be alike. */
+function refuseTwin(state: State, contact: Contact) {
+  const twin = state.contacts.some((c) => c !== contact && ((contact.external_id && c.external_id === contact.external_id)
+    || (contact.role === 'user' && !contact.external_id && contact.email && c.role === 'user' && c.email === contact.email)))
+  if (twin) throw taken()
+}
+const companiesOf = (state: State, id: string) => state.companies.filter((c) => state.links.some((l) => l.contact === id && l.company === c.id))
+const peopleOf = (state: State, id: string) => state.contacts.filter((c) => !state.archived.has(c.id) && state.links.some((l) => l.company === id && l.contact === c.id))
+const usersOf = (state: State, id: string) => peopleOf(state, id).filter((c) => c.role === 'user').length
+const showCompany = (state: State, company: Company): Company => ({ ...company, user_count: usersOf(state, company.id) })
+const summary = (state: State, c: Contact) => ({ id: c.id, role: c.role as 'user' | 'lead', name: c.name ?? null, email: c.email || null, phone: c.phone ?? null, archived: state.archived.has(c.id), blocked: state.blocked.has(c.id) })
+const short = (c: Contact) => ({ type: 'contact' as const, id: c.id, external_id: c.external_id })
+/** Each word of the search is in one of the texts. */
+const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]) =>
+  (query.get('q') ?? '').toLowerCase().split(/\s+/).every((word) => texts.some((text) => text?.toLowerCase().includes(word)))
+/** Everything about a contact but the contact. */
+function forget(state: State, id: string) {
+  state.contacts = state.contacts.filter((c) => c.id !== id)
+  state.links = state.links.filter((l) => l.contact !== id)
+  state.notes = state.notes.filter((n) => n.contact.id !== id)
+}
+
 export const handlers: Handlers = {
   health: () => ({ status: 'ok' }),
   getSession: ({ state }) => ({ user: state.user }),
@@ -72,7 +95,7 @@ export const handlers: Handlers = {
   retrieveAdmin: ({ params }) => find(admins, params.admin_id),
 
   ListContacts: ({ state, query }) => {
-    const { shown, ...rest } = page(state.contacts, query)
+    const { shown, ...rest } = page(state.contacts.filter((c) => !state.archived.has(c.id)), query)
     return { type: 'list', data: shown, ...rest }
   },
   ShowContact: ({ state, params }) => find(state.contacts, params.contact_id),
@@ -83,21 +106,128 @@ export const handlers: Handlers = {
   },
   CreateContact: ({ state, body }) => {
     const contact = newContact(state.nextId++, body.role ?? 'user', null, '', { ...given(body), created_at: now(), updated_at: now() })
+    refuseTwin(state, contact)
     state.contacts.push(contact)
     return contact
   },
-  UpdateContact: ({ state, params, body }) => Object.assign(find(state.contacts, params.contact_id), given(body), { updated_at: now() }),
+  UpdateContact: ({ state, params, body }) => {
+    const contact = find(state.contacts, params.contact_id)
+    const before = { ...contact }
+    // Null empties a field here.
+    const emptied = Object.fromEntries(Object.entries(body).filter(([, value]) => value === null).map(([name]) => [name, name === 'email' ? '' : null]))
+    Object.assign(contact, given(body), emptied, { updated_at: now() })
+    try {
+      refuseTwin(state, contact)
+    } catch (error) {
+      Object.assign(contact, before)
+      throw error
+    }
+    return contact
+  },
   DeleteContact: ({ state, params }) => {
     const contact = find(state.contacts, params.contact_id)
-    state.contacts = state.contacts.filter((c) => c !== contact)
-    return { type: 'contact', id: contact.id, external_id: contact.external_id, deleted: true }
+    forget(state, contact.id)
+    return { ...short(contact), deleted: true }
+  },
+  ArchiveContact: ({ state, params }) => {
+    const contact = find(state.contacts, params.contact_id)
+    state.archived.add(contact.id)
+    return { ...short(contact), archived: true }
+  },
+  UnarchiveContact: ({ state, params }) => {
+    const contact = find(state.contacts, params.contact_id)
+    state.archived.delete(contact.id)
+    return { ...short(contact), archived: false }
+  },
+  BlockContact: ({ state, params }) => {
+    const contact = find(state.contacts, params.contact_id)
+    state.blocked.add(contact.id)
+    return { ...short(contact), blocked: true }
+  },
+  unblockContact: ({ state, params }) => {
+    state.blocked.delete(find(state.contacts, params.id).id)
+    return undefined
+  },
+  MergeContact: ({ state, body }) => {
+    const [from, into] = [find(state.contacts, body.from), find(state.contacts, body.into)]
+    if (from.role !== 'lead') throw new ApiError(400, 'Some fields need another value.', { from: 'It must be a lead.' })
+    if (into.role !== 'user') throw new ApiError(400, 'Some fields need another value.', { into: 'It must be a user.' })
+    for (const name of ['name', 'email', 'phone', 'owner_id'] as const) Object.assign(into, { [name]: into[name] || from[name] })
+    for (const note of state.notes) if (note.contact.id === from.id) note.contact.id = into.id
+    for (const company of companiesOf(state, from.id)) if (!companiesOf(state, into.id).includes(company)) state.links.push({ contact: into.id, company: company.id })
+    forget(state, from.id)
+    return into
+  },
+  findContacts: ({ state, query }) => {
+    const view = query.get('view')
+    const found = state.contacts.map((c) => summary(state, c)).filter((c) => c.archived === (view === 'archived') && (view !== 'users' || c.role === 'user') && (view !== 'leads' || c.role === 'lead'))
+    return { contacts: found.filter((c) => matches(query, c.name, c.email, c.phone)).reverse(), next: null }
+  },
+  getContactDetails: ({ state, params }) => {
+    const contact = find(state.contacts, params.id)
+    const { archived, blocked } = summary(state, contact)
+    return { archived, blocked, duplicates: state.contacts.filter((c) => c !== contact && contact.email && c.email === contact.email).map((c) => summary(state, c)) }
   },
 
-  listAllCompanies: ({ state, query }) => {
-    const { shown, ...rest } = page(state.companies, query)
+  listNotes: ({ state, params, query }) => {
+    const contact = find(state.contacts, params.contact_id)
+    const { shown, ...rest } = page(state.notes.filter((n) => n.contact.id === contact.id).reverse(), query)
     return { type: 'list', data: shown, ...rest }
   },
-  RetrieveACompanyById: ({ state, params }) => find(state.companies, params.company_id),
+  createNote: ({ state, params, body }) => {
+    const note = newNote(state.nextId++, find(state.contacts, params.contact_id).id, '', now(), admins.find((a) => a.id === String(body.admin_id)))
+    note.body = body.body.startsWith('<') ? body.body : `<p>${body.body.replaceAll('\n\n', '</p><p>').replaceAll('\n', '<br>')}</p>`
+    state.notes.push(note)
+    return note
+  },
+  retrieveNote: ({ state, params }) => find(state.notes, params.note_id),
+
+  listAllCompanies: ({ state, query }) => {
+    const { shown, ...rest } = page(state.companies.map((c) => showCompany(state, c)), query)
+    return { type: 'list', data: shown, ...rest }
+  },
+  RetrieveACompanyById: ({ state, params }) => showCompany(state, find(state.companies, params.company_id)),
+  UpdateCompany: ({ state, params, body }) => {
+    const { plan, ...rest } = (body ?? {}) as Record<string, unknown>
+    const company = Object.assign(find(state.companies, params.company_id), rest, { updated_at: now() })
+    if (plan !== undefined) company.plan = plan ? { type: 'plan', id: String(plan), name: String(plan) } : {}
+    return showCompany(state, company)
+  },
+  deleteCompany: ({ state, params }) => {
+    const company = find(state.companies, params.company_id)
+    state.companies = state.companies.filter((c) => c !== company)
+    state.links = state.links.filter((l) => l.company !== company.id)
+    return { id: company.id, object: 'company', deleted: true }
+  },
+  ListAttachedContacts: ({ state, params, query }) => {
+    const { shown, ...rest } = page(peopleOf(state, find(state.companies, params.company_id).id), query)
+    return { type: 'list', data: shown, ...rest }
+  },
+  listCompaniesForAContact: ({ state, params, query }) => {
+    const { shown, total_count, pages } = page(companiesOf(state, find(state.contacts, params.contact_id).id), query)
+    return { type: 'list', companies: shown.map((c) => showCompany(state, c)), total_count, pages: { ...pages, next: null } }
+  },
+  attachContactToACompany: ({ state, params, body }) => {
+    const [contact, company] = [find(state.contacts, params.contact_id), find(state.companies, body.id)]
+    if (!companiesOf(state, contact.id).includes(company)) state.links.push({ contact: contact.id, company: company.id })
+    return showCompany(state, company)
+  },
+  detachContactFromACompany: ({ state, params }) => {
+    const [contact, company] = [find(state.contacts, params.contact_id), find(state.companies, params.company_id)]
+    state.links = state.links.filter((l) => l.contact !== contact.id || l.company !== company.id)
+    return showCompany(state, company)
+  },
+  findCompanies: ({ state, query }) => ({
+    companies: state.companies.filter((c) => matches(query, c.name, c.company_id)).map((c) => ({ id: c.id, companyId: c.company_id!, name: c.name ?? null, users: usersOf(state, c.id) })).reverse(),
+    next: null,
+  }),
+  addCompany: ({ state, body }) => {
+    const id = String(state.nextId++)
+    const { companyId = id, name, plan, ...rest } = body
+    if (state.companies.some((c) => c.company_id === companyId)) throw taken()
+    state.companies.push({ ...newCompany(id, companyId, name), ...rest, ...(plan && { plan: { type: 'plan', id: plan, name: plan } }) } as Company)
+    return { id, companyId, name, users: 0 }
+  },
 
   listConversations: ({ state, query }) => {
     const { shown, ...rest } = page(state.conversations.toSorted((a, b) => b.updated_at! - a.updated_at!), query)

@@ -92,7 +92,7 @@ test('the address without a path leads to the app, and other addresses are not p
   await page.goto('/')
   await expect(page).toHaveURL(/\/app\/$/)
   await expect(page.getByRole('heading', { name: 'Welcome to Greetwell' })).toBeVisible()
-  const reply = await page.request.get('/contacts')
+  const reply = await page.request.get('/conversations')
   expect(reply.status()).toBe(404)
   expect(reply.headers()['content-type']).toContain('application/json')
 })

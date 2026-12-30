@@ -45,7 +45,7 @@ func TestRoutes(t *testing.T) {
 		{"missing asset", "GET", "/app/assets/old.js", 404, "", ""},
 		{"asset directory", "GET", "/app/assets/", 200, "the app", "no-cache"},
 		// These belong to the compatible API, the widget and the help center.
-		{"compatible API", "GET", "/contacts", 404, `"error.list"`, "no-store"},
+		{"compatible API", "GET", "/contacts", 401, `"error.list"`, "no-store"},
 		{"compatible API by POST", "POST", "/conversations", 404, `"error.list"`, "no-store"},
 		{"widget", "GET", "/widget/x.js", 404, `"error.list"`, "no-store"},
 		{"help center", "GET", "/help/x", 404, `"error.list"`, "no-store"},
@@ -201,9 +201,9 @@ func declared(t *testing.T) []string {
 	t.Helper()
 	names := map[string]string{"Path": "/api/greetwell/1", "oidcPath": "/api/greetwell/1/oidc",
 		"callbackPath": "/api/greetwell/1/oidc/callback", "signedOutPath": "/api/greetwell/1/oidc/signed-out"}
-	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(\w+))?(?:\+"([^"]*)")?`)
+	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(?:auth\.)?(\w+))?(?:\+"([^"]*)")?`)
 	var all []string
-	for _, pattern := range []string{"*.go", "../auth/*.go"} {
+	for _, pattern := range []string{"*.go", "../auth/*.go", "../contacts/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
@@ -219,6 +219,11 @@ func declared(t *testing.T) []string {
 			for _, m := range route.FindAllStringSubmatch(string(source), -1) {
 				if m[3] != "" && names[m[3]] == "" {
 					t.Errorf("%s: unknown name %s in a route", file, m[3])
+				}
+				// contacts.contactPart says why these share a route.
+				if m[2] == "/contacts/{contact_id}/{part}" {
+					all = append(all, "GET /contacts/find_by_external_id/{external_id}", "GET /contacts/{contact_id}/companies", "GET /contacts/{contact_id}/notes")
+					continue
 				}
 				all = append(all, m[1]+" "+m[2]+names[m[3]]+m[4])
 			}

@@ -28,6 +28,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+Path+"/tokens", s.RequireSession(s.listTokens))
 	mux.HandleFunc("POST "+Path+"/tokens", s.RequireSession(s.createToken))
 	mux.HandleFunc("DELETE "+Path+"/tokens/{id}", s.RequireSession(s.deleteToken))
+	mux.HandleFunc("GET /admins", s.Require(s.listAdmins))
 }
 
 type session struct {

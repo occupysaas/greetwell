@@ -566,6 +566,13 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -628,6 +635,13 @@
       "name": "order",
       "in": "query",
       "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
       "schema": {
        "type": "string"
       }
@@ -862,6 +876,27 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -1022,7 +1057,30 @@
        }
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
    }
   },
   "/contacts/find_by_external_id/{external_id}": {
@@ -1463,6 +1521,27 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -1567,7 +1646,7 @@
       "in": "path",
       "required": true,
       "schema": {
-       "type": "integer"
+       "type": "string"
       }
      }
     ],
@@ -1585,7 +1664,10 @@
           "type": "string"
          },
          "admin_id": {
-          "type": "string"
+          "type": [
+           "string",
+           "integer"
+          ]
          }
         }
        }
@@ -1624,6 +1706,27 @@
       "name": "contact_id",
       "in": "path",
       "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "per_page",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "starting_after",
+      "in": "query",
       "schema": {
        "type": "string"
       }
@@ -4557,15 +4660,13 @@
    "type": "object",
    "properties": {
     "type": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     },
     "id": {
      "type": "string"
     },
     "url": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     }
    }
   },
@@ -4615,8 +4716,7 @@
      "type": [
       "string",
       "null"
-     ],
-     "format": "uri"
+     ]
     },
     "team_priority_level": {
      "$ref": "#/components/schemas/team_priority_level"
@@ -4698,8 +4798,7 @@
     "attachment_urls": {
      "type": "array",
      "items": {
-      "type": "string",
-      "format": "uri"
+      "type": "string"
      },
      "maxItems": 10
     },
@@ -4764,8 +4863,7 @@
     "attachment_urls": {
      "type": "array",
      "items": {
-      "type": "string",
-      "format": "uri"
+      "type": "string"
      },
      "maxItems": 10
     },
@@ -4826,8 +4924,7 @@
        "type": [
         "string",
         "null"
-       ],
-       "format": "uri"
+       ]
       }
      }
     },
@@ -5746,8 +5843,7 @@
      ]
     },
     "url": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     }
    }
   },
@@ -6021,8 +6117,7 @@
        "type": [
         "string",
         "null"
-       ],
-       "format": "uri"
+       ]
       }
      }
     },
@@ -6101,8 +6196,7 @@
      }
     },
     "url": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     },
     "total_count": {
      "type": "integer"
@@ -6186,8 +6280,7 @@
      }
     },
     "url": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     },
     "total_count": {
      "type": "integer"
@@ -6241,8 +6334,7 @@
     "attachment_urls": {
      "type": "array",
      "items": {
-      "type": "string",
-      "format": "uri"
+      "type": "string"
      },
      "maxItems": 10
     },
@@ -6453,8 +6545,7 @@
      }
     },
     "url": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     },
     "total_count": {
      "type": "integer"
@@ -7497,8 +7588,7 @@
     "attachment_urls": {
      "type": "array",
      "items": {
-      "type": "string",
-      "format": "uri"
+      "type": "string"
      },
      "maxItems": 10
     },
@@ -8811,8 +8901,7 @@
      "type": [
       "string",
       "null"
-     ],
-     "format": "uri"
+     ]
     },
     "per_page": {
      "type": "integer"
@@ -9145,8 +9234,7 @@
      "type": "string"
     },
     "url": {
-     "type": "string",
-     "format": "uri"
+     "type": "string"
     }
    }
   },

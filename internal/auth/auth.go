@@ -35,6 +35,7 @@ type User struct {
 	Email         string `json:"email"`
 	Name          string `json:"name"`
 	Administrator bool   `json:"administrator"`
+	Number        int64  `json:"-"` // the id in the compatible API
 }
 
 // Service signs people in and checks requests.
@@ -114,11 +115,11 @@ func (s *Service) userByToken(ctx context.Context, email, token string) (User, b
 }
 
 // columns are the columns of users, as u, that one reads.
-const columns = "replace(u.id::text, '-', ''), u.email, u.name, u.administrator"
+const columns = "replace(u.id::text, '-', ''), u.email, u.name, u.administrator, u.number"
 
 func (s *Service) one(ctx context.Context, sql string, args ...any) (User, bool, error) {
 	var u User
-	err := s.DB.QueryRow(ctx, sql, args...).Scan(&u.ID, &u.Email, &u.Name, &u.Administrator)
+	err := s.DB.QueryRow(ctx, sql, args...).Scan(&u.ID, &u.Email, &u.Name, &u.Administrator, &u.Number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, false, nil
 	}

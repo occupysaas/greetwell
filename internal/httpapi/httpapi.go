@@ -16,8 +16,10 @@ import (
 const maxBody = 1 << 20
 
 // Error is an answer other than success. Fields maps field names to messages.
+// Code is for the compatible API, where the usual one for Status isn't right.
 type Error struct {
 	Status  int
+	Code    string
 	Message string
 	Fields  map[string]string
 }

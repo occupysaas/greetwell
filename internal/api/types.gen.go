@@ -13,6 +13,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ContactSummaryRole.
+const (
+	ContactSummaryRoleLead ContactSummaryRole = "lead"
+	ContactSummaryRoleUser ContactSummaryRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the ContactSummaryRole enum.
+func (e ContactSummaryRole) Valid() bool {
+	switch e {
+	case ContactSummaryRoleLead:
+		return true
+	case ContactSummaryRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -2209,6 +2227,27 @@ func (e UpdateTicketTypeRequestCategory) Valid() bool {
 	}
 }
 
+// Defines values for FindContactsParamsView.
+const (
+	Archived FindContactsParamsView = "archived"
+	Leads    FindContactsParamsView = "leads"
+	Users    FindContactsParamsView = "users"
+)
+
+// Valid indicates whether the value is a known member of the FindContactsParamsView enum.
+func (e FindContactsParamsView) Valid() bool {
+	switch e {
+	case Archived:
+		return true
+	case Leads:
+		return true
+	case Users:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateConversation200JSONResponseBodyMessageType.
 const (
 	CreateConversation200JSONResponseBodyMessageTypeEmail    CreateConversation200JSONResponseBodyMessageType = "email"
@@ -2269,6 +2308,37 @@ func (e CreateTicketJSONBodyChannel) Valid() bool {
 	}
 }
 
+// CompanySummary defines model for CompanySummary.
+type CompanySummary struct {
+	CompanyId string  `json:"companyId"`
+	Id        string  `json:"id"`
+	Name      *string `json:"name"`
+	Users     int     `json:"users"`
+}
+
+// ContactDetails defines model for ContactDetails.
+type ContactDetails struct {
+	Archived bool `json:"archived"`
+	Blocked  bool `json:"blocked"`
+
+	// Duplicates At most 20 other contacts with the same email address.
+	Duplicates []ContactSummary `json:"duplicates"`
+}
+
+// ContactSummary defines model for ContactSummary.
+type ContactSummary struct {
+	Archived bool               `json:"archived"`
+	Blocked  bool               `json:"blocked"`
+	Email    *string            `json:"email"`
+	Id       string             `json:"id"`
+	Name     *string            `json:"name"`
+	Phone    *string            `json:"phone"`
+	Role     ContactSummaryRole `json:"role"`
+}
+
+// ContactSummaryRole defines model for ContactSummary.Role.
+type ContactSummaryRole string
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	Email    string `json:"email"`
@@ -2286,6 +2356,22 @@ type Error struct {
 	} `json:"error"`
 }
 
+// FoundCompanies defines model for FoundCompanies.
+type FoundCompanies struct {
+	Companies []CompanySummary `json:"companies"`
+
+	// Next The address of the next part.
+	Next *string `json:"next"`
+}
+
+// FoundContacts defines model for FoundContacts.
+type FoundContacts struct {
+	Contacts []ContactSummary `json:"contacts"`
+
+	// Next The address of the next part.
+	Next *string `json:"next"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -2293,6 +2379,17 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// NewCompany defines model for NewCompany.
+type NewCompany struct {
+	// CompanyId Made up if it is empty.
+	CompanyId *string `json:"companyId,omitempty"`
+	Industry  *string `json:"industry,omitempty"`
+	Name      string  `json:"name"`
+	Plan      *string `json:"plan,omitempty"`
+	Size      *int    `json:"size"`
+	Website   *string `json:"website,omitempty"`
+}
 
 // NewToken defines model for NewToken.
 type NewToken struct {
@@ -4761,6 +4858,30 @@ type SetAwayAdminJSONBody struct {
 	AwayStatusReasonId *int `json:"away_status_reason_id,omitempty"`
 }
 
+// FindCompaniesParams defines parameters for FindCompanies.
+type FindCompaniesParams struct {
+	// Q Every word must be in the name or company_id.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor Where the next part starts, from `next`.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// FindContactsParams defines parameters for FindContacts.
+type FindContactsParams struct {
+	// Q Every word must be in the name, email address or phone.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// View Which contacts. Without it, all that are not archived.
+	View *FindContactsParamsView `form:"view,omitempty" json:"view,omitempty"`
+
+	// Cursor Where the next part starts, from `next`.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// FindContactsParamsView defines parameters for FindContacts.
+type FindContactsParamsView string
+
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {
 	// State As sent to the provider.
@@ -4798,19 +4919,21 @@ type SearchArticlesParams struct {
 
 // RetrieveCompanyParams defines parameters for RetrieveCompany.
 type RetrieveCompanyParams struct {
-	Name      *string `form:"name,omitempty" json:"name,omitempty"`
-	CompanyId *string `form:"company_id,omitempty" json:"company_id,omitempty"`
-	TagId     *string `form:"tag_id,omitempty" json:"tag_id,omitempty"`
-	SegmentId *string `form:"segment_id,omitempty" json:"segment_id,omitempty"`
-	Page      *int    `form:"page,omitempty" json:"page,omitempty"`
-	PerPage   *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	Name          *string `form:"name,omitempty" json:"name,omitempty"`
+	CompanyId     *string `form:"company_id,omitempty" json:"company_id,omitempty"`
+	TagId         *string `form:"tag_id,omitempty" json:"tag_id,omitempty"`
+	SegmentId     *string `form:"segment_id,omitempty" json:"segment_id,omitempty"`
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
 }
 
 // ListAllCompaniesParams defines parameters for ListAllCompanies.
 type ListAllCompaniesParams struct {
-	Page    *int    `form:"page,omitempty" json:"page,omitempty"`
-	PerPage *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
-	Order   *string `form:"order,omitempty" json:"order,omitempty"`
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	Order         *string `form:"order,omitempty" json:"order,omitempty"`
+	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
 }
 
 // ScrollOverAllCompaniesParams defines parameters for ScrollOverAllCompanies.
@@ -4818,9 +4941,30 @@ type ScrollOverAllCompaniesParams struct {
 	ScrollParam *string `form:"scroll_param,omitempty" json:"scroll_param,omitempty"`
 }
 
+// ListAttachedContactsParams defines parameters for ListAttachedContacts.
+type ListAttachedContactsParams struct {
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
+}
+
+// ListContactsParams defines parameters for ListContacts.
+type ListContactsParams struct {
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
+}
+
 // UpdateContactJSONBody defines body for UpdateContact for application/json ContentType.
 type UpdateContactJSONBody struct {
 	union json.RawMessage
+}
+
+// ListCompaniesForAContactParams defines parameters for ListCompaniesForAContact.
+type ListCompaniesForAContactParams struct {
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
 }
 
 // AttachContactToACompanyJSONBody defines body for AttachContactToACompany for application/json ContentType.
@@ -4828,10 +4972,17 @@ type AttachContactToACompanyJSONBody struct {
 	Id string `json:"id"`
 }
 
+// ListNotesParams defines parameters for ListNotes.
+type ListNotesParams struct {
+	Page          *int    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage       *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	StartingAfter *string `form:"starting_after,omitempty" json:"starting_after,omitempty"`
+}
+
 // CreateNoteJSONBody defines body for CreateNote for application/json ContentType.
 type CreateNoteJSONBody struct {
-	AdminId *string `json:"admin_id,omitempty"`
-	Body    string  `json:"body"`
+	AdminId any    `json:"admin_id,omitempty"`
+	Body    string `json:"body"`
 }
 
 // AttachTagToContactJSONBody defines body for AttachTagToContact for application/json ContentType.
@@ -4965,6 +5116,9 @@ type DetachTagFromTicketJSONBody struct {
 
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
 type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
+
+// AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
+type AddCompanyJSONRequestBody = NewCompany
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials
