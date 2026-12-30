@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch'
 import type { components, paths } from './schema'
 
-/** The shapes in the API contract, for example Schemas['Page']. */
+/** The shapes in the API contract, for example Schemas['contact']. */
 export type Schemas = components['schemas']
 export type User = Schemas['User']
 

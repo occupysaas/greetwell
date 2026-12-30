@@ -6,9 +6,11 @@ This page splits Greetwell into items that several people and their agents can b
 
 ## Free now
 
-F1 and F3 are done. That frees:
+F1, F3 and F4 are done. That frees:
 
-- [F4](f4-api-contract.md) API contract and mock server
+- [F5](f5-live-updates.md) Live updates
+- [C1](c1-contacts-companies.md) Contacts and companies
+- [W1](w1-widget-shell.md) Widget for websites
 - [L1](l1-release-pipeline.md) Release pipeline
 
 The live status is always the issue list:
