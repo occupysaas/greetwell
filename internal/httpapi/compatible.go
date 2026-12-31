@@ -20,7 +20,7 @@ var versions = strings.Fields("1.0 1.1 1.2 1.3 1.4 2.0 2.1 2.2 2.3 2.4 2.5 2.6 2
 // IsCompatible says whether a path belongs to the API that follows Intercom's. It
 // has the root of the site, except for the web app and what is only ours.
 func IsCompatible(path string) bool {
-	for _, ours := range []string{"/app", "/api/greetwell", "/healthz", "/widget"} {
+	for _, ours := range []string{"/app", "/api/greetwell", "/healthz", "/help", "/widget"} {
 		if path == ours || strings.HasPrefix(path, ours+"/") {
 			return false
 		}

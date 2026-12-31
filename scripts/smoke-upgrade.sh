@@ -81,8 +81,8 @@ compare() {
 					elif type == "array" and ($b | type) == "array" and length == ($b | length) then
 						range(length) as $i | "[\($i)]" + ($a[$i] | changes($b[$i]))
 					elif $a == $b then empty
-					# New with reports. Only administrators have it without being given it.
-					elif ($where | startswith("ada ")) and ($a | type) == "array" and ($b | type) == "array" and $a - $b == [] and $b - $a == ["see_teammate_numbers"] then empty
+					# New with reports and help center. Only administrators have them without being given them.
+					elif ($where | startswith("ada ")) and ($a | type) == "array" and ($b | type) == "array" and $a - $b == [] and (($b - $a) - ["see_teammate_numbers", "write_help_center"]) == [] then empty
 					else ": \($a | tojson | .[:300]) became \($b | tojson | .[:300])" end;
 				# Every restart answers errors with another request_id, and what is deleted again is changed later.
 				def steady: walk(if type == "object" then del(.request_id, .updated_at, .updatedAt, .last_used_at, .lastUsedAt) else . end);

@@ -490,6 +490,242 @@ export const handlers: Handlers = {
     return { id, object: 'conversation', deleted: true }
   },
 
+  // Help center (H1)
+  listHelpCenters: ({ state }) => ({
+    type: 'list',
+    data: [{
+      id: state.helpCenter.id, workspace_id: 'greetwell', created_at: state.helpCenter.updatedAt, updated_at: state.helpCenter.updatedAt,
+      identifier: state.helpCenter.identifier, website_turned_on: state.helpCenter.websiteTurnedOn, display_name: state.helpCenter.displayName,
+      url: state.helpCenter.url, custom_domain: null,
+    }],
+  }),
+  retrieveHelpCenter: ({ state, params }) => {
+    if (params.help_center_id !== state.helpCenter.id) throw notFound()
+    return {
+      id: state.helpCenter.id, workspace_id: 'greetwell', created_at: state.helpCenter.updatedAt, updated_at: state.helpCenter.updatedAt,
+      identifier: state.helpCenter.identifier, website_turned_on: state.helpCenter.websiteTurnedOn, display_name: state.helpCenter.displayName,
+      url: state.helpCenter.url, custom_domain: null,
+    }
+  },
+  listAllCollections: ({ state, query }) => {
+    const { shown, ...rest } = page(state.helpCollections, query)
+    return {
+      type: 'list',
+      data: shown.map((c) => ({
+        id: c.id, workspace_id: 'greetwell', name: c.name, description: c.description || null,
+        created_at: c.createdAt, updated_at: c.updatedAt, url: c.url, icon: null, order: c.position,
+        default_locale: 'en', translated_content: null, parent_id: c.parentId, help_center_id: 1,
+      })),
+      ...rest,
+    }
+  },
+  createCollection: ({ state, body }) => {
+    const id = String(state.nextId++)
+    const slug = (body.name ?? 'collection').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const c: Schemas['HelpCollection'] = {
+      id, name: body.name ?? 'Collection', description: body.description ?? '', slug,
+      parentId: body.parent_id ?? null, position: state.helpCollections.length,
+      publishedCount: 0, articleCount: 0, url: `http://localhost/help/collections/${slug}`,
+      createdAt: now(), updatedAt: now(),
+    }
+    state.helpCollections.push(c)
+    return {
+      id: c.id, workspace_id: 'greetwell', name: c.name, description: c.description || null,
+      created_at: c.createdAt, updated_at: c.updatedAt, url: c.url, icon: null, order: c.position,
+      default_locale: 'en', translated_content: null, parent_id: c.parentId, help_center_id: 1,
+    }
+  },
+  retrieveCollection: ({ state, params }) => {
+    const c = find(state.helpCollections, params.collection_id)
+    return {
+      id: c.id, workspace_id: 'greetwell', name: c.name, description: c.description || null,
+      created_at: c.createdAt, updated_at: c.updatedAt, url: c.url, icon: null, order: c.position,
+      default_locale: 'en', translated_content: null, parent_id: c.parentId, help_center_id: 1,
+    }
+  },
+  updateCollection: ({ state, params, body }) => {
+    const c = find(state.helpCollections, params.collection_id)
+    if (body.name) c.name = body.name
+    if (body.description !== undefined) c.description = body.description
+    if (body.parent_id !== undefined) c.parentId = body.parent_id
+    c.updatedAt = now()
+    return {
+      id: c.id, workspace_id: 'greetwell', name: c.name, description: c.description || null,
+      created_at: c.createdAt, updated_at: c.updatedAt, url: c.url, icon: null, order: c.position,
+      default_locale: 'en', translated_content: null, parent_id: c.parentId, help_center_id: 1,
+    }
+  },
+  deleteCollection: ({ state, params }) => {
+    const { id } = find(state.helpCollections, params.collection_id)
+    state.helpCollections = state.helpCollections.filter((c) => c.id !== id)
+    return { id, object: 'collection', deleted: true }
+  },
+  listArticles: ({ state, query }) => {
+    const { shown, ...rest } = page(state.helpArticles, query)
+    return {
+      type: 'list',
+      data: shown.map((a) => ({
+        type: 'article' as const, id: a.id, workspace_id: 'greetwell', title: a.title, description: a.description || null,
+        body: a.bodyHtml || null, author_id: Number(a.authorId), state: a.state, created_at: a.createdAt, updated_at: a.updatedAt,
+        url: a.url, parent_id: a.collectionId ? Number(a.collectionId) : null, parent_ids: a.collectionId ? [Number(a.collectionId)] : [],
+        parent_type: a.collectionId ? 'collection' : null, default_locale: 'en', translated_content: null,
+      })),
+      ...rest,
+    }
+  },
+  createArticle: ({ state, body }) => {
+    const id = String(state.nextId++)
+    const title = body?.title ?? 'Untitled'
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const st = body?.state ?? 'draft'
+    const a: Schemas['HelpArticle'] = {
+      id, title, slug, description: body?.description ?? '', bodyHtml: body?.body ?? '', state: st,
+      collectionId: body?.parent_id ? String(body.parent_id) : null, collectionName: null,
+      authorId: String(body?.author_id ?? 1), authorName: 'Ada Bello', position: state.helpArticles.length,
+      url: st === 'published' ? `http://localhost/help/articles/${slug}` : null,
+      publishedAt: st === 'published' ? now() : null, createdAt: now(), updatedAt: now(),
+    }
+    state.helpArticles.push(a)
+    return {
+      type: 'article' as const, id: a.id, workspace_id: 'greetwell', title: a.title, description: a.description || null,
+      body: a.bodyHtml || null, author_id: Number(a.authorId), state: a.state, created_at: a.createdAt, updated_at: a.updatedAt,
+      url: a.url, parent_id: a.collectionId ? Number(a.collectionId) : null, parent_ids: a.collectionId ? [Number(a.collectionId)] : [],
+      parent_type: a.collectionId ? 'collection' : null, default_locale: 'en', translated_content: null, statistics: null,
+    }
+  },
+  retrieveArticle: ({ state, params }) => {
+    const a = find(state.helpArticles, params.article_id)
+    return {
+      type: 'article' as const, id: a.id, workspace_id: 'greetwell', title: a.title, description: a.description || null,
+      body: a.bodyHtml || null, author_id: Number(a.authorId), state: a.state, created_at: a.createdAt, updated_at: a.updatedAt,
+      url: a.url, parent_id: a.collectionId ? Number(a.collectionId) : null, parent_ids: a.collectionId ? [Number(a.collectionId)] : [],
+      parent_type: a.collectionId ? 'collection' : null, default_locale: 'en', translated_content: null, statistics: null,
+    }
+  },
+  updateArticle: ({ state, params, body }) => {
+    const a = find(state.helpArticles, params.article_id)
+    if (body?.title) a.title = body.title
+    if (body?.description !== undefined) a.description = body.description
+    if (body?.body !== undefined) a.bodyHtml = body.body
+    if (body?.state) a.state = body.state
+    a.updatedAt = now()
+    return {
+      type: 'article' as const, id: a.id, workspace_id: 'greetwell', title: a.title, description: a.description || null,
+      body: a.bodyHtml || null, author_id: Number(a.authorId), state: a.state, created_at: a.createdAt, updated_at: a.updatedAt,
+      url: a.url, parent_id: a.collectionId ? Number(a.collectionId) : null, parent_ids: a.collectionId ? [Number(a.collectionId)] : [],
+      parent_type: a.collectionId ? 'collection' : null, default_locale: 'en', translated_content: null, statistics: null,
+    }
+  },
+  deleteArticle: ({ state, params }) => {
+    const { id } = find(state.helpArticles, params.article_id)
+    state.helpArticles = state.helpArticles.filter((a) => a.id !== id)
+    return { id, object: 'article', deleted: true }
+  },
+  searchArticles: ({ state, query }) => {
+    const phrase = (query.get('phrase') ?? '').toLowerCase()
+    const st = query.get('state')
+    const found = state.helpArticles.filter((a) => (!st || a.state === st) && (!phrase || `${a.title} ${a.description} ${a.bodyHtml}`.toLowerCase().includes(phrase)))
+    const { shown, ...rest } = page(found, query)
+    return {
+      type: 'list',
+      data: {
+        articles: shown.map((a) => ({
+          type: 'article' as const, id: a.id, workspace_id: 'greetwell', title: a.title, description: a.description || null,
+          body: a.bodyHtml || null, author_id: Number(a.authorId), state: a.state, created_at: a.createdAt, updated_at: a.updatedAt,
+          url: a.url, parent_id: a.collectionId ? Number(a.collectionId) : null, parent_ids: a.collectionId ? [Number(a.collectionId)] : [],
+          parent_type: a.collectionId ? 'collection' : null, default_locale: 'en', translated_content: null, statistics: null,
+        })),
+      },
+      ...rest,
+    }
+  },
+  widgetSearchHelp: ({ state, query }) => {
+    if (!state.helpCenter.websiteTurnedOn) return { articles: [] }
+    const q = (query.get('q') ?? '').toLowerCase()
+    const articles = state.helpArticles
+      .filter((a) => a.state === 'published' && (!q || `${a.title} ${a.description} ${a.bodyHtml}`.toLowerCase().includes(q)))
+      .map((a) => ({ id: a.id, title: a.title, description: a.description, slug: a.slug, url: a.url ?? '', collectionName: a.collectionName, snippet: a.description }))
+    return { articles }
+  },
+  getHelpCenter: ({ state }) => state.helpCenter,
+  updateHelpCenter: ({ state, body }) => {
+    state.helpCenter = { ...state.helpCenter, displayName: body.displayName, websiteTurnedOn: body.websiteTurnedOn, updatedAt: now() }
+    return state.helpCenter
+  },
+  listHelpCollections: ({ state }) => ({ collections: state.helpCollections }),
+  addHelpCollection: ({ state, body }) => {
+    const id = String(state.nextId++)
+    const slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const c: Schemas['HelpCollection'] = {
+      id, name: body.name, description: body.description ?? '', slug, parentId: body.parentId ?? null,
+      position: state.helpCollections.length, publishedCount: 0, articleCount: 0,
+      url: `http://localhost/help/collections/${slug}`, createdAt: now(), updatedAt: now(),
+    }
+    state.helpCollections.push(c)
+    return c
+  },
+  changeHelpCollection: ({ state, params, body }) => {
+    const c = find(state.helpCollections, params.id)
+    Object.assign(c, { name: body.name, description: body.description ?? c.description, parentId: body.parentId ?? null, updatedAt: now() })
+    return c
+  },
+  deleteHelpCollection: ({ state, params }) => {
+    const { id } = find(state.helpCollections, params.id)
+    state.helpCollections = state.helpCollections.filter((c) => c.id !== id)
+    return undefined
+  },
+  orderHelpCollections: ({ state, body }) => {
+    const byId = new Map(state.helpCollections.map((c) => [c.id, c]))
+    state.helpCollections = body.ids.map((id, pos) => ({ ...byId.get(id)!, position: pos })).filter(Boolean)
+    return undefined
+  },
+  listHelpArticles: ({ state, query }) => {
+    const st = query.get('state')
+    const cid = query.get('collectionId')
+    const found = state.helpArticles.filter((a) =>
+      (!st || a.state === st)
+      && (!cid || (cid === 'none' ? a.collectionId === null : a.collectionId === cid))
+      && matches(query, a.title, a.description, a.bodyHtml))
+    return { articles: found, next: null }
+  },
+  addHelpArticle: ({ state, body }) => {
+    const id = String(state.nextId++)
+    const slug = body.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const st = body.state ?? 'draft'
+    const coll = state.helpCollections.find((c) => c.id === body.collectionId)
+    const a: Schemas['HelpArticle'] = {
+      id, title: body.title, slug, description: body.description ?? '', bodyHtml: body.bodyHtml ?? '', state: st,
+      collectionId: body.collectionId ?? null, collectionName: coll?.name ?? null,
+      authorId: '1', authorName: 'Ada Bello', position: state.helpArticles.length,
+      url: st === 'published' ? `http://localhost/help/articles/${slug}` : null,
+      publishedAt: st === 'published' ? now() : null, createdAt: now(), updatedAt: now(),
+    }
+    state.helpArticles.push(a)
+    return a
+  },
+  getHelpArticle: ({ state, params }) => find(state.helpArticles, params.id),
+  changeHelpArticle: ({ state, params, body }) => {
+    const a = find(state.helpArticles, params.id)
+    const coll = state.helpCollections.find((c) => c.id === body.collectionId)
+    const st = body.state ?? a.state
+    Object.assign(a, {
+      title: body.title, description: body.description ?? a.description, bodyHtml: body.bodyHtml ?? a.bodyHtml,
+      state: st, ...(body.collectionId !== undefined && { collectionId: body.collectionId, collectionName: coll?.name ?? null }),
+      url: st === 'published' ? `http://localhost/help/articles/${a.slug}` : null, updatedAt: now(),
+    })
+    return a
+  },
+  deleteHelpArticle: ({ state, params }) => {
+    const { id } = find(state.helpArticles, params.id)
+    state.helpArticles = state.helpArticles.filter((a) => a.id !== id)
+    return undefined
+  },
+  orderHelpArticles: ({ state, body }) => {
+    const byId = new Map(state.helpArticles.map((a) => [a.id, a]))
+    state.helpArticles = body.ids.map((id, pos) => ({ ...byId.get(id)!, position: pos })).filter(Boolean)
+    return undefined
+  },
+
   listMailboxes: ({ state }) => ({ mailboxes: state.mailboxes }),
   createMailbox: ({ state, body }) => {
     const ts = now()

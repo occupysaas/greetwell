@@ -48,7 +48,7 @@ func TestRoutes(t *testing.T) {
 		{"compatible API", "GET", "/contacts", 401, `"error.list"`, "no-store"},
 		{"compatible API by POST", "POST", "/nothing", 404, `"error.list"`, "no-store"},
 		{"widget", "GET", "/widget/x.js", 404, `{"error":`, "no-store"},
-		{"help center", "GET", "/help/x", 404, `"error.list"`, "no-store"},
+		{"help center", "GET", "/help/x", 404, "Page not found", "no-store"},
 		{"asset at the root", "GET", "/assets/app-1a.js", 404, `"error.list"`, "no-store"},
 		{"almost the app", "GET", "/application", 404, `"error.list"`, "no-store"},
 		{"missing API path", "GET", "/api/v1/nothing", 404, `"error.list"`, "no-store"},
@@ -203,7 +203,7 @@ func declared(t *testing.T) []string {
 		"callbackPath": "/api/greetwell/1/oidc/callback", "signedOutPath": "/api/greetwell/1/oidc/signed-out"}
 	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(?:auth\.)?(\w+))?(?:\+"([^"]*)")?`)
 	var all []string
-	for _, pattern := range []string{"*.go", "../auth/*.go", "../contacts/*.go", "../live/*.go", "../conversations/*.go", "../teams/*.go", "../replies/*.go", "../reports/*.go", "../notifications/*.go", "../sla/*.go", "../search/*.go", "../audit/*.go", "../export/*.go", "../retention/*.go", "../mailbox/*.go", "../widget/*.go"} {
+	for _, pattern := range []string{"*.go", "../auth/*.go", "../articles/*.go", "../contacts/*.go", "../live/*.go", "../conversations/*.go", "../teams/*.go", "../replies/*.go", "../reports/*.go", "../notifications/*.go", "../sla/*.go", "../search/*.go", "../audit/*.go", "../export/*.go", "../retention/*.go", "../mailbox/*.go", "../widget/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)

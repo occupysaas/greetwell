@@ -15,6 +15,8 @@ func TestIsCompatible(t *testing.T) {
 		"/contacts": true, "/conversations/1/reply": true, "/nothing": true, "/application": true,
 		"/api/greetwellx": true, "/api/v1/x": true, "/healthzz": true,
 		"/": false, "/app": false, "/app/": false, "/app/contacts": false, "/healthz": false,
+		"/help": false, "/help/": false, "/help/articles/a": false, "/widget/help/search": false,
+		"/help_center/collections": true, "/help_center/help_centers": true, "/articles": true,
 		"/api/greetwell": false, "/api/greetwell/1/session": false,
 		"/widget": false, "/widget/config": false, "/widget/loader.js": false, "/widgetx": true,
 	} {

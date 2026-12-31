@@ -70,6 +70,24 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HelpArticleState.
+const (
+	HelpArticleStateDraft     HelpArticleState = "draft"
+	HelpArticleStatePublished HelpArticleState = "published"
+)
+
+// Valid indicates whether the value is a known member of the HelpArticleState enum.
+func (e HelpArticleState) Valid() bool {
+	switch e {
+	case HelpArticleStateDraft:
+		return true
+	case HelpArticleStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IgnoredEmailReason.
 const (
 	AutoSubmitted     IgnoredEmailReason = "auto_submitted"
@@ -382,6 +400,7 @@ const (
 	SeeTeammateNumbers  Permission = "see_teammate_numbers"
 	WriteContacts       Permission = "write_contacts"
 	WriteConversations  Permission = "write_conversations"
+	WriteHelpCenter     Permission = "write_help_center"
 	WriteSharedReplies  Permission = "write_shared_replies"
 )
 
@@ -401,6 +420,8 @@ func (e Permission) Valid() bool {
 	case WriteContacts:
 		return true
 	case WriteConversations:
+		return true
+	case WriteHelpCenter:
 		return true
 	case WriteSharedReplies:
 		return true
@@ -502,6 +523,24 @@ func (e ResponseClockResult) Valid() bool {
 	case ResponseClockResultMet:
 		return true
 	case ResponseClockResultMissed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveHelpArticleState.
+const (
+	SaveHelpArticleStateDraft     SaveHelpArticleState = "draft"
+	SaveHelpArticleStatePublished SaveHelpArticleState = "published"
+)
+
+// Valid indicates whether the value is a known member of the SaveHelpArticleState enum.
+func (e SaveHelpArticleState) Valid() bool {
+	switch e {
+	case SaveHelpArticleStateDraft:
+		return true
+	case SaveHelpArticleStatePublished:
 		return true
 	default:
 		return false
@@ -2992,6 +3031,24 @@ func (e FindConversationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListHelpArticlesParamsState.
+const (
+	ListHelpArticlesParamsStateDraft     ListHelpArticlesParamsState = "draft"
+	ListHelpArticlesParamsStatePublished ListHelpArticlesParamsState = "published"
+)
+
+// Valid indicates whether the value is a known member of the ListHelpArticlesParamsState enum.
+func (e ListHelpArticlesParamsState) Valid() bool {
+	switch e {
+	case ListHelpArticlesParamsStateDraft:
+		return true
+	case ListHelpArticlesParamsStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Access   ListLogParamsKind = "access"
@@ -3310,6 +3367,58 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HelpArticle defines model for HelpArticle.
+type HelpArticle struct {
+	AuthorId       string           `json:"authorId"`
+	AuthorName     string           `json:"authorName"`
+	BodyHtml       string           `json:"bodyHtml"`
+	CollectionId   *string          `json:"collectionId"`
+	CollectionName *string          `json:"collectionName"`
+	CreatedAt      int              `json:"createdAt"`
+	Description    string           `json:"description"`
+	Id             string           `json:"id"`
+	Position       int              `json:"position"`
+	PublishedAt    *int             `json:"publishedAt"`
+	Slug           string           `json:"slug"`
+	State          HelpArticleState `json:"state"`
+	Title          string           `json:"title"`
+	UpdatedAt      int              `json:"updatedAt"`
+	Url            *string          `json:"url"`
+}
+
+// HelpArticleState defines model for HelpArticle.State.
+type HelpArticleState string
+
+// HelpCenterSettings defines model for HelpCenterSettings.
+type HelpCenterSettings struct {
+	DisplayName     string `json:"displayName"`
+	Id              string `json:"id"`
+	Identifier      string `json:"identifier"`
+	UpdatedAt       int    `json:"updatedAt"`
+	Url             string `json:"url"`
+	WebsiteTurnedOn bool   `json:"websiteTurnedOn"`
+}
+
+// HelpCollection defines model for HelpCollection.
+type HelpCollection struct {
+	ArticleCount   int     `json:"articleCount"`
+	CreatedAt      int     `json:"createdAt"`
+	Description    string  `json:"description"`
+	Id             string  `json:"id"`
+	Name           string  `json:"name"`
+	ParentId       *string `json:"parentId"`
+	Position       int     `json:"position"`
+	PublishedCount int     `json:"publishedCount"`
+	Slug           string  `json:"slug"`
+	UpdatedAt      int     `json:"updatedAt"`
+	Url            string  `json:"url"`
+}
+
+// HelpOrder defines model for HelpOrder.
+type HelpOrder struct {
+	Ids []string `json:"ids"`
+}
 
 // Holiday defines model for Holiday.
 type Holiday struct {
@@ -3978,6 +4087,25 @@ type RoleChange struct {
 	Permissions   []Permission  `json:"permissions"`
 }
 
+// SaveHelpArticle defines model for SaveHelpArticle.
+type SaveHelpArticle struct {
+	BodyHtml     *string               `json:"bodyHtml,omitempty"`
+	CollectionId *string               `json:"collectionId"`
+	Description  *string               `json:"description,omitempty"`
+	State        *SaveHelpArticleState `json:"state,omitempty"`
+	Title        string                `json:"title"`
+}
+
+// SaveHelpArticleState defines model for SaveHelpArticle.State.
+type SaveHelpArticleState string
+
+// SaveHelpCollection defines model for SaveHelpCollection.
+type SaveHelpCollection struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	ParentId    *string `json:"parentId"`
+}
+
 // SavedReply defines model for SavedReply.
 type SavedReply struct {
 	Id   string `json:"id"`
@@ -4056,6 +4184,12 @@ type Tokens struct {
 	Tokens []Token `json:"tokens"`
 }
 
+// UpdateHelpCenter defines model for UpdateHelpCenter.
+type UpdateHelpCenter struct {
+	DisplayName     string `json:"displayName"`
+	WebsiteTurnedOn bool   `json:"websiteTurnedOn"`
+}
+
 // User defines model for User.
 type User struct {
 	Access        Rights `json:"access"`
@@ -4065,6 +4199,17 @@ type User struct {
 	// Id 32 hexadecimal digits.
 	Id   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// WidgetHelpArticle defines model for WidgetHelpArticle.
+type WidgetHelpArticle struct {
+	CollectionName *string `json:"collectionName"`
+	Description    string  `json:"description"`
+	Id             string  `json:"id"`
+	Slug           string  `json:"slug"`
+	Snippet        string  `json:"snippet"`
+	Title          string  `json:"title"`
+	Url            string  `json:"url"`
 }
 
 // WidgetPublicConfig defines model for WidgetPublicConfig.
@@ -6596,6 +6741,17 @@ type FindConversationsParams struct {
 // FindConversationsParamsState defines parameters for FindConversations.
 type FindConversationsParamsState string
 
+// ListHelpArticlesParams defines parameters for ListHelpArticles.
+type ListHelpArticlesParams struct {
+	Q            *string                      `form:"q,omitempty" json:"q,omitempty"`
+	State        *ListHelpArticlesParamsState `form:"state,omitempty" json:"state,omitempty"`
+	CollectionId *string                      `form:"collectionId,omitempty" json:"collectionId,omitempty"`
+	Cursor       *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListHelpArticlesParamsState defines parameters for ListHelpArticles.
+type ListHelpArticlesParamsState string
+
 // ListInboxParams defines parameters for ListInbox.
 type ListInboxParams struct {
 	State     *InboxState `form:"state,omitempty" json:"state,omitempty"`
@@ -6973,11 +7129,38 @@ type DetachTagFromTicketJSONBody struct {
 	AdminId string `json:"admin_id"`
 }
 
+// WidgetSearchHelpParams defines parameters for WidgetSearchHelp.
+type WidgetSearchHelpParams struct {
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
 type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
 // AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
 type AddCompanyJSONRequestBody = NewCompany
+
+// AddHelpArticleJSONRequestBody defines body for AddHelpArticle for application/json ContentType.
+type AddHelpArticleJSONRequestBody = SaveHelpArticle
+
+// OrderHelpArticlesJSONRequestBody defines body for OrderHelpArticles for application/json ContentType.
+type OrderHelpArticlesJSONRequestBody = HelpOrder
+
+// ChangeHelpArticleJSONRequestBody defines body for ChangeHelpArticle for application/json ContentType.
+type ChangeHelpArticleJSONRequestBody = SaveHelpArticle
+
+// UpdateHelpCenterJSONRequestBody defines body for UpdateHelpCenter for application/json ContentType.
+type UpdateHelpCenterJSONRequestBody = UpdateHelpCenter
+
+// AddHelpCollectionJSONRequestBody defines body for AddHelpCollection for application/json ContentType.
+type AddHelpCollectionJSONRequestBody = SaveHelpCollection
+
+// OrderHelpCollectionsJSONRequestBody defines body for OrderHelpCollections for application/json ContentType.
+type OrderHelpCollectionsJSONRequestBody = HelpOrder
+
+// ChangeHelpCollectionJSONRequestBody defines body for ChangeHelpCollection for application/json ContentType.
+type ChangeHelpCollectionJSONRequestBody = SaveHelpCollection
 
 // AddInboxViewJSONRequestBody defines body for AddInboxView for application/json ContentType.
 type AddInboxViewJSONRequestBody = InboxViewChange
