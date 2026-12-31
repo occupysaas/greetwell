@@ -146,6 +146,7 @@ type contact struct {
 	Archived         bool            `json:"archived"`
 	Blocked          bool            `json:"blocked"`
 	SignedUp         *time.Time      `json:"signedUpAt"`
+	WidgetLastUsed   []time.Time     `json:"widgetLastUsed"`
 	LastSeen         *time.Time      `json:"lastSeenAt"`
 	Created          time.Time       `json:"createdAt"`
 	Updated          time.Time       `json:"updatedAt"`
@@ -175,12 +176,13 @@ func (e *export) read(ctx context.Context) error {
 	c := &e.contact
 	err := e.tx.QueryRow(ctx, `SELECT c.id, c.role, c.external_id, c.email, c.phone, c.name, c.avatar_url, u.name, c.unsubscribed_from_emails, c.marked_email_as_spam,
 			c.has_hard_bounced, c.archived, c.blocked, c.signed_up_at, c.last_seen_at, c.created_at, c.updated_at, c.custom_attributes,
+			ARRAY(SELECT used_at FROM visitor_sessions WHERE contact_id = c.id ORDER BY used_at),
 			ARRAY(SELECT t.name FROM contact_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.contact_id = c.id ORDER BY lower(t.name), t.id),
 			ARRAY(SELECT m.id FROM merged_contacts m WHERE m.into_id = c.id ORDER BY m.id),
 			(SELECT count(*) FROM contact_notes n WHERE n.contact_id = c.id) + (SELECT count(*) FROM conversation_parts p WHERE `+private+`)
 		FROM contacts c LEFT JOIN users u ON u.number = c.owner WHERE c.id = $1`, e.id).
 		Scan(&c.ID, &c.Role, &c.ExternalID, &c.Email, &c.Phone, &c.Name, &c.Avatar, &c.Owner, &c.Unsubscribed, &c.Spam, &c.Bounced, &c.Archived, &c.Blocked,
-			&c.SignedUp, &c.LastSeen, &c.Created, &c.Updated, &c.CustomAttributes, &c.Tags, &c.Merged, &c.LeftOut)
+			&c.SignedUp, &c.LastSeen, &c.Created, &c.Updated, &c.CustomAttributes, &c.WidgetLastUsed, &c.Tags, &c.Merged, &c.LeftOut)
 	if err != nil {
 		return err
 	}

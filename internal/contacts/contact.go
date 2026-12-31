@@ -410,6 +410,47 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, p *person, do f
 	return nil
 }
 
+func NewVisitor(ctx context.Context, tx pgx.Tx) (string, error) {
+	p := person{id: compat.NewID(), role: "lead"}
+	return p.id, store(ctx, tx, &p)
+}
+
+// SignedIn matches only the id the site vouched for, never an email address.
+func SignedIn(ctx context.Context, tx pgx.Tx, externalID string, email, name *string) (string, error) {
+	const find = "c.external_id = $1 FOR UPDATE"
+	p, err := getPerson(ctx, tx, find, externalID)
+	if err == errContact {
+		p = person{id: compat.NewID(), role: "user", externalID: &externalID, email: email, name: name}
+		// Release the advisory locks before taking the row lock if another tab won.
+		err = pgx.BeginFunc(ctx, tx, func(create pgx.Tx) error {
+			return store(ctx, create, &p)
+		})
+		var conflict *httpapi.Error
+		if !errors.As(err, &conflict) || conflict.Code != "conflict" {
+			return p.id, err
+		}
+		p, err = getPerson(ctx, tx, find, externalID)
+	}
+	if err != nil {
+		return "", err
+	}
+	if p.blocked {
+		return "", httpapi.Fail(http.StatusForbidden, "blocked")
+	}
+	changed := p.role != "user"
+	p.role = "user"
+	if email != nil && (p.email == nil || *email != *p.email) {
+		p.email, changed = email, true
+	}
+	if name != nil && (p.name == nil || *name != *p.name) {
+		p.name, changed = name, true
+	}
+	if changed {
+		err = store(ctx, tx, &p)
+	}
+	return p.id, err
+}
+
 // mergeContact moves everything of a lead to a user, and removes the lead.
 func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
@@ -431,42 +472,64 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.Us
 	}
 	var into person
 	return s.change(w, r, &into, func(ctx context.Context, tx pgx.Tx) error {
-		if err := lockConversations(ctx, tx, body.From, body.Into); err != nil {
-			return err
-		}
-		// In one order, so that two merges don't wait for each other.
-		if _, err := tx.Exec(ctx, "SELECT FROM contacts WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", body.From, body.Into); err != nil {
-			return err
-		}
-		from, err := getPerson(ctx, tx, "c.id = $1", body.From)
-		if err != nil {
-			return err
-		}
-		if into, err = getPerson(ctx, tx, "c.id = $1", body.Into); err != nil {
-			return err
+		into.id = body.Into
+		return Merge(ctx, tx, body.From, body.Into, true, u.Actor())
+	})
+}
+
+// Merge moves a lead to a user. Only a teammate can fill in missing details.
+func Merge(ctx context.Context, tx pgx.Tx, fromID, intoID string, fillDetails bool, by audit.Actor) error {
+	if err := lockConversations(ctx, tx, fromID, intoID); err != nil {
+		return err
+	}
+	// In one order, so that two merges don't wait for each other.
+	if _, err := tx.Exec(ctx, "SELECT FROM contacts WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", fromID, intoID); err != nil {
+		return err
+	}
+	from, err := getPerson(ctx, tx, "c.id = $1", fromID)
+	if !fillDetails && err == errContact {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	into, err := getPerson(ctx, tx, "c.id = $1", intoID)
+	if err != nil {
+		return err
+	}
+
+	if !fillDetails {
+		if from.blocked || into.blocked {
+			return httpapi.Fail(http.StatusForbidden, "blocked")
 		}
 		if from.role != "lead" {
-			wrong["from"] = "It must be a lead."
+			return nil
 		}
-		if into.role != "user" {
-			wrong["into"] = "It must be a user."
-		}
-		if err := wrong.Err(); err != nil {
-			return err
-		}
-		batch := &pgx.Batch{}
-		batch.Queue("UPDATE contact_notes SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
-		batch.Queue("INSERT INTO contact_companies SELECT $2, company_id FROM contact_companies WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
-		batch.Queue("INSERT INTO contact_tags (contact_id, tag_id, applied_at, applied_by) SELECT $2, tag_id, applied_at, applied_by FROM contact_tags WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
-		batch.Queue("UPDATE conversation_parts SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
-		batch.Queue("INSERT INTO conversation_contacts (conversation_id, contact_id, added_at) SELECT conversation_id, $2, added_at FROM conversation_contacts WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
-		batch.Queue("DELETE FROM conversation_contacts WHERE contact_id = $1", from.id)
-		batch.Queue("UPDATE merged_contacts SET into_id = $2 WHERE into_id = $1", from.id, into.id)
-		batch.Queue("INSERT INTO merged_contacts (id, into_id) VALUES ($1, $2)", from.id, into.id)
-		batch.Queue("DELETE FROM contacts WHERE id = $1", from.id)
-		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
-			return err
-		}
+	}
+	wrong := compat.Problems{}
+	if from.role != "lead" {
+		wrong["from"] = "It must be a lead."
+	}
+	if into.role != "user" {
+		wrong["into"] = "It must be a user."
+	}
+	if err := wrong.Err(); err != nil {
+		return err
+	}
+	batch := &pgx.Batch{}
+	batch.Queue("UPDATE contact_notes SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
+	batch.Queue("INSERT INTO contact_companies SELECT $2, company_id FROM contact_companies WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+	batch.Queue("INSERT INTO contact_tags (contact_id, tag_id, applied_at, applied_by) SELECT $2, tag_id, applied_at, applied_by FROM contact_tags WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+	batch.Queue("UPDATE conversation_parts SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
+	batch.Queue("INSERT INTO conversation_contacts (conversation_id, contact_id, added_at) SELECT conversation_id, $2, added_at FROM conversation_contacts WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+	batch.Queue("DELETE FROM conversation_contacts WHERE contact_id = $1", from.id)
+	batch.Queue("UPDATE merged_contacts SET into_id = $2 WHERE into_id = $1", from.id, into.id)
+	batch.Queue("INSERT INTO merged_contacts (id, into_id) VALUES ($1, $2)", from.id, into.id)
+	batch.Queue("DELETE FROM contacts WHERE id = $1", from.id)
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	if fillDetails {
 		fill(&into.externalID, from.externalID)
 		fill(&into.email, from.email)
 		fill(&into.phone, from.phone)
@@ -474,11 +537,13 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.Us
 		fill(&into.avatar, from.avatar)
 		fill(&into.owner, from.owner)
 		fill(&into.signedUp, from.signedUp)
-		if into.lastSeen == nil || (from.lastSeen != nil && from.lastSeen.After(*into.lastSeen)) {
-			into.lastSeen = from.lastSeen
-		}
-		// Whoever said no to email once must not get it again.
-		into.unsubscribed = into.unsubscribed || from.unsubscribed
+	}
+	if into.lastSeen == nil || (from.lastSeen != nil && from.lastSeen.After(*into.lastSeen)) {
+		into.lastSeen = from.lastSeen
+	}
+	// Whoever said no to email once must not get it again.
+	into.unsubscribed = into.unsubscribed || from.unsubscribed
+	if fillDetails {
 		// Fill custom attributes missing on into, preserving into's own values.
 		if into.customAttrs == nil {
 			into.customAttrs = map[string]any{}
@@ -488,13 +553,13 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.Us
 				into.customAttrs[k] = v
 			}
 		}
-		if err := store(ctx, tx, &into); err != nil {
-			return err
-		}
-		e := audit.Entry{Action: audit.ContactMerged, Subject: into.id}
-		e.Changes.Text("merged", from.id, "")
-		return audit.Record(ctx, tx, u.Actor(), e)
-	})
+	}
+	if err := store(ctx, tx, &into); err != nil {
+		return err
+	}
+	e := audit.Entry{Action: audit.ContactMerged, Subject: into.id}
+	e.Changes.Text("merged", from.id, "")
+	return audit.Record(ctx, tx, by, e)
 }
 
 func fill[T any](to **T, from *T) {

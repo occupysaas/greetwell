@@ -868,6 +868,24 @@ func (e WidgetSettingsInputPosition) Valid() bool {
 	}
 }
 
+// Defines values for WidgetVisitorKind.
+const (
+	WidgetVisitorKindAnonymous WidgetVisitorKind = "anonymous"
+	WidgetVisitorKindUser      WidgetVisitorKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the WidgetVisitorKind enum.
+func (e WidgetVisitorKind) Valid() bool {
+	switch e {
+	case WidgetVisitorKindAnonymous:
+		return true
+	case WidgetVisitorKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminReplyConversationRequestMessageType.
 const (
 	AdminReplyConversationRequestMessageTypeComment    AdminReplyConversationRequestMessageType = "comment"
@@ -4483,6 +4501,17 @@ type WidgetSettingsInputLanguages string
 // WidgetSettingsInputPosition defines model for WidgetSettingsInput.Position.
 type WidgetSettingsInputPosition string
 
+// WidgetVisitor defines model for WidgetVisitor.
+type WidgetVisitor struct {
+	// Contact For a signed-in user, whether the contact exists.
+	Contact *bool             `json:"contact,omitempty"`
+	Kind    WidgetVisitorKind `json:"kind"`
+	Name    *string           `json:"name,omitempty"`
+}
+
+// WidgetVisitorKind defines model for WidgetVisitor.Kind.
+type WidgetVisitorKind string
+
 // AddressableList defines model for addressable_list.
 type AddressableList struct {
 	Id   *string `json:"id,omitempty"`
@@ -7354,6 +7383,11 @@ type WidgetSearchHelpParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// BeginVisitorJSONBody defines body for BeginVisitor for application/json ContentType.
+type BeginVisitorJSONBody struct {
+	Visitor *string `json:"visitor,omitempty"`
+}
+
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
 type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
@@ -7604,6 +7638,9 @@ type AttachTagToTicketJSONRequestBody AttachTagToTicketJSONBody
 
 // DetachTagFromTicketJSONRequestBody defines body for DetachTagFromTicket for application/json ContentType.
 type DetachTagFromTicketJSONRequestBody DetachTagFromTicketJSONBody
+
+// BeginVisitorJSONRequestBody defines body for BeginVisitor for application/json ContentType.
+type BeginVisitorJSONRequestBody BeginVisitorJSONBody
 
 // AsAttachContactToConversationRequestCustomer0 returns the union data inside the AttachContactToConversationRequest_Customer as a AttachContactToConversationRequestCustomer0
 func (t AttachContactToConversationRequest_Customer) AsAttachContactToConversationRequestCustomer0() (AttachContactToConversationRequestCustomer0, error) {

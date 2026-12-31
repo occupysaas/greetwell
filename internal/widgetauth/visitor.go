@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/widget"
 )
 
 type Visitor struct {
@@ -22,26 +23,13 @@ type Visitor struct {
 var errUnknown = httpapi.Fail(http.StatusUnauthorized, "visitor_unknown")
 
 func (s *Service) Require(h func(http.ResponseWriter, *http.Request, Visitor) error) http.HandlerFunc {
-	return httpapi.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		header := r.Header.Get("Authorization")
-		if header == "" {
-			return errUnknown
-		}
-		scheme, raw, _ := strings.Cut(header, " ")
+	return s.authorize(false, func(w http.ResponseWriter, r *http.Request, raw string) error {
 		var v Visitor
 		var err error
-		switch {
-		case !strings.EqualFold(scheme, "Bearer") || raw == "" || len(r.Header.Values("Authorization")) != 1:
-			err = errUnknown
-		case strings.HasPrefix(raw, "gwv_"):
+		if strings.HasPrefix(raw, "gwv_") {
 			v, err = s.anonymous(r.Context(), raw)
-		default:
+		} else {
 			v, err = s.signedIn(r.Context(), raw)
-		}
-		if err == errUnknown || err == errInvalid || err == errExpired {
-			if limit := s.Auth.Limit(w, r, "widget-guess", 100); limit != nil {
-				return limit
-			}
 		}
 		if err != nil {
 			return err
@@ -53,7 +41,37 @@ func (s *Service) Require(h func(http.ResponseWriter, *http.Request, Visitor) er
 	})
 }
 
-func (s *Service) anonymous(ctx context.Context, secret string) (Visitor, error) {
+func (s *Service) authorize(optional bool, h func(http.ResponseWriter, *http.Request, string) error) http.HandlerFunc {
+	return httpapi.Handle(func(w http.ResponseWriter, r *http.Request) error {
+		if err := widget.Allow(r.Context(), s.DB, w, r); err != nil {
+			return err
+		}
+		headers := r.Header.Values("Authorization")
+		if len(headers) == 0 {
+			if optional {
+				return h(w, r, "")
+			}
+			return errUnknown
+		}
+		scheme, raw, _ := strings.Cut(headers[0], " ")
+		var err error = errUnknown
+		if len(headers) == 1 && strings.EqualFold(scheme, "Bearer") && raw != "" {
+			err = h(w, r, raw)
+		}
+		if err == errUnknown || err == errInvalid || err == errExpired {
+			if limit := s.guess(w, r); limit != nil {
+				return limit
+			}
+		}
+		return err
+	})
+}
+
+func (s *Service) guess(w http.ResponseWriter, r *http.Request) error {
+	return s.Auth.Limit(w, r, "widget-guess", 100)
+}
+
+func (s *Service) lookup(ctx context.Context, secret string) (Visitor, error) {
 	sum := sha256.Sum256([]byte(secret))
 	var v Visitor
 	err := s.DB.QueryRow(ctx, `SELECT c.id, coalesce(c.name, ''), c.blocked
@@ -62,9 +80,15 @@ func (s *Service) anonymous(ctx context.Context, secret string) (Visitor, error)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Visitor{}, errUnknown
 	}
+	return v, err
+}
+
+func (s *Service) anonymous(ctx context.Context, secret string) (Visitor, error) {
+	v, err := s.lookup(ctx, secret)
 	if err != nil || v.Blocked {
 		return v, err
 	}
+	sum := sha256.Sum256([]byte(secret))
 	_, err = s.DB.Exec(ctx, `UPDATE visitor_sessions SET used_at = now()
 		WHERE hash = $1 AND used_at <= now() - interval '1 hour'`, sum[:])
 	return v, err

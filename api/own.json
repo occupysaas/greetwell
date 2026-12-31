@@ -4027,6 +4027,268 @@
         }
       }
     },
+    "/widget/visitor": {
+      "options": {
+        "operationId": "visitorPreflight",
+        "summary": "Check the site before a widget request",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getVisitor",
+        "summary": "Identify a visitor without creating a contact",
+        "security": [
+          {
+            "widgetBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Widget identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetVisitor"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "visitor_unknown, token_invalid or token_expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "beginVisitor",
+        "summary": "Create a visitor or sign in with a token from the site",
+        "security": [
+          {
+            "widgetBearer": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "description": "With a signed token, move this visitor’s conversations to the user.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visitor": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Widget identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetVisitor"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The visitor secret is shown only once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "secret"
+                  ],
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "visitor_unknown, token_invalid or token_expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "forgetVisitor",
+        "summary": "Forget a visitor secret",
+        "security": [
+          {
+            "widgetBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "401": {
+            "description": "visitor_unknown, token_invalid or token_expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/widget/config": {
       "get": {
         "operationId": "getWidgetConfig",
@@ -6081,6 +6343,11 @@
   },
   "components": {
     "securitySchemes": {
+      "widgetBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A visitor secret or a signed user token from the site."
+      },
       "session": {
         "type": "apiKey",
         "in": "cookie",
@@ -8875,6 +9142,28 @@
           },
           "intercom_compat": {
             "type": "boolean"
+          }
+        }
+      },
+      "WidgetVisitor": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "anonymous",
+              "user"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "contact": {
+            "type": "boolean",
+            "description": "For a signed-in user, whether the contact exists."
           }
         }
       },

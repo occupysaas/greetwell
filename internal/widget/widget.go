@@ -3,6 +3,7 @@
 package widget
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -168,22 +169,47 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User) er
 	return s.show(w, r, u)
 }
 
+// Allow checks whether this site can use the widget.
+func Allow(ctx context.Context, db *pgxpool.Pool, w http.ResponseWriter, r *http.Request) error {
+	var enabled bool
+	var origins []string
+	if err := db.QueryRow(ctx, "SELECT enabled, allowed_origins FROM widget_settings").Scan(&enabled, &origins); err != nil {
+		return err
+	}
+	if !enabled {
+		return httpapi.Fail(http.StatusNotFound, "The widget is off.")
+	}
+	if err := allowOrigin(w, r, origins); err != nil {
+		return err
+	}
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
+	return nil
+}
+
+func allowOrigin(w http.ResponseWriter, r *http.Request, origins []string) error {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if len(origins) == 0 {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	} else {
+		w.Header().Add("Vary", "Origin")
+		if origin != "" {
+			if !slices.Contains(origins, origin) {
+				return httpapi.Fail(http.StatusForbidden, "This origin is not allowed to load the widget.")
+			}
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		}
+	}
+	return nil
+}
+
 func (s *Service) publicConfig(w http.ResponseWriter, r *http.Request) error {
 	cfg, err := s.read(r)
 	if err != nil {
 		return err
 	}
-	origin := strings.TrimSpace(r.Header.Get("Origin"))
-	if len(cfg.AllowedOrigins) == 0 {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-	} else {
-		w.Header().Add("Vary", "Origin")
-		if origin != "" {
-			if !slices.Contains(cfg.AllowedOrigins, origin) {
-				return httpapi.Fail(http.StatusForbidden, "This origin is not allowed to load the widget configuration.")
-			}
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-		}
+	if err := allowOrigin(w, r, cfg.AllowedOrigins); err != nil {
+		return err
 	}
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	httpapi.JSON(w, http.StatusOK, PublicConfig{

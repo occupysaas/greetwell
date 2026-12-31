@@ -59,6 +59,8 @@ func New(c Config) (http.Handler, error) {
 	// Browsers send the session cookie by themselves, so another site must not
 	// be able to make them change anything here.
 	crossOrigin := http.NewCrossOriginProtection()
+	// The widget uses only credentials supplied by the page.
+	crossOrigin.AddInsecureBypassPattern("/widget/visitor")
 	if c.URL != "" {
 		if err := crossOrigin.AddTrustedOrigin(c.URL); err != nil {
 			return nil, err
@@ -118,7 +120,9 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&widgetapi.Service{DB: c.DB, Auth: accounts, Files: c.Widget}).Routes(mux)
-	(&widgetauth.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	identity := &widgetauth.Service{DB: c.DB, Auth: accounts}
+	identity.Routes(mux)
+	identity.VisitorRoutes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&articles.Service{DB: c.DB, Auth: accounts, Origin: accounts.Origin}).Routes(mux)

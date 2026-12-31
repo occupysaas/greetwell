@@ -1,17 +1,22 @@
 package server
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/widgetauth"
 )
@@ -239,4 +244,312 @@ func TestWidgetConversations(t *testing.T) {
 			t.Fatal("unsafe alias")
 		}
 	}
+}
+
+const visitorPath = "/widget/visitor"
+
+func (s *site) widgetToken(details string) string {
+	key := rand.Text() + rand.Text()
+	s.exec("INSERT INTO widget_secrets(secret) VALUES ($1)", []byte(key))
+	encode := base64.RawURLEncoding.EncodeToString
+	body := fmt.Sprintf(`{"exp":%d,%s}`, time.Now().Unix()+3600, details)
+	input := encode([]byte(`{"alg":"HS256"}`)) + "." + encode([]byte(body))
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(input))
+	return input + "." + encode(mac.Sum(nil))
+}
+
+func (s *site) widgetRequest(method, token, body, origin string) *httptest.ResponseRecorder {
+	h, err := New(Config{DB: s.db})
+	if err != nil {
+		s.t.Error(err)
+		return httptest.NewRecorder()
+	}
+	r := httptest.NewRequest(method, visitorPath, strings.NewReader(body))
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if origin != "" {
+		r.Header.Set("Origin", origin)
+		r.Header.Set("Sec-Fetch-Site", "cross-site")
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Header().Get("Set-Cookie") != "" || w.Header().Get("Access-Control-Allow-Credentials") != "" {
+		s.t.Error("widget uses cookies")
+	}
+	if w.Body.Len() > 0 && w.Header().Get("Cache-Control") != "no-store" {
+		s.t.Error("cacheable visitor answer")
+	}
+	if token != "" && strings.Contains(w.Body.String(), token) {
+		s.t.Error("credential disclosed")
+	}
+	return w
+}
+
+func (s *site) visit(status int, method, token, body string) reply {
+	s.t.Helper()
+	w := s.widgetRequest(method, token, body, "")
+	if w.Code != status {
+		s.t.Fatalf("%s visitor = %d, want %d", method, w.Code, status)
+	}
+	r := reply{t: s.t}
+	if w.Body.Len() > 0 {
+		if err := json.Unmarshal(w.Body.Bytes(), &r.body); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	return r
+}
+
+func (s *site) visitorCheck(sql string, args ...any) {
+	s.t.Helper()
+	var ok bool
+	if err := s.db.QueryRow(s.t.Context(), sql, args...).Scan(&ok); err != nil {
+		s.t.Fatal(err)
+	}
+	if !ok {
+		s.t.Fatal(sql)
+	}
+}
+
+func TestVisitor(t *testing.T) {
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	var out output
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	defer slog.SetDefault(old)
+	secret := s.visit(201, "POST", "", "").at("secret").(string)
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(secret, "gwv_"))
+	if err != nil || len(raw) < 32 || !strings.HasPrefix(secret, "gwv_") {
+		t.Fatal("invalid visitor secret")
+	}
+	sum := sha256.Sum256([]byte(secret))
+	var id string
+	if err := s.db.QueryRow(t.Context(), "SELECT contact_id FROM visitor_sessions WHERE hash=$1", sum[:]).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	s.visitorCheck("SELECT count(*)=1 AND bool_and(role='lead') FROM contacts")
+	equal(t, "kind", s.visit(200, "GET", secret, "").at("kind"), "anonymous")
+	files := ada.export(id, "")
+	var contact struct{ WidgetLastUsed []time.Time }
+	if err := json.Unmarshal([]byte(files["contact.json"]), &contact); err != nil || len(contact.WidgetLastUsed) != 1 {
+		t.Fatal("missing widget last use")
+	}
+	s.visit(204, "DELETE", secret, "")
+	s.visit(401, "GET", secret, "")
+	out.Lock()
+	defer out.Unlock()
+	for _, value := range []string{secret, fmt.Sprintf("%x", sum), base64.StdEncoding.EncodeToString(sum[:])} {
+		if strings.Contains(everything(files)+out.String(), value) {
+			t.Fatal("visitor credential or hash disclosed")
+		}
+	}
+}
+
+func TestSignedInVisitor(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	token := s.widgetToken(`"user_id":42,"email":"rosa@example.com","name":"Rosa"`)
+	equal(t, "contact", s.visit(200, "GET", token, "").at("contact"), false)
+	s.visit(401, "POST", token+"bad", "")
+	s.visitorCheck("SELECT count(*)=0 FROM contacts")
+	ada := s.signIn("ada@example.com")
+	ada.contact(`{"email":"rosa@example.com"}`)
+	s.visit(200, "POST", token, "")
+	s.visitorCheck("SELECT count(*)=2 FROM contacts")
+	s.visitorCheck("SELECT role='user' AND name='Rosa' AND email='rosa@example.com' FROM contacts WHERE external_id='42'")
+	s.visit(200, "POST", s.widgetToken(`"user_id":"42","name":"Rose"`), "")
+	bare := s.widgetToken(`"user_id":42`)
+	s.visit(200, "POST", bare, "")
+	equal(t, "name", s.visit(200, "GET", bare, "").at("name"), "Rose")
+	s.exec("UPDATE contacts SET blocked=true WHERE external_id='42'")
+	for _, method := range []string{"GET", "POST", "DELETE"} {
+		equal(t, "blocked", s.visit(403, method, token, "").at("error", "message"), "blocked")
+	}
+	s.visitorCheck("SELECT name='Rose' FROM contacts WHERE external_id='42'")
+	id := ada.contact(`{"role":"lead","external_id":"43"}`)
+	secret := s.visitor(id)
+	s.visit(200, "POST", s.widgetToken(`"user_id":43`), "")
+	s.visitorCheck("SELECT role='user' FROM contacts WHERE id=$1", id)
+	s.visit(401, "GET", secret, "")
+}
+
+func TestVisitorSignsIn(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	lead := ada.contact(`{"role":"lead","email":"other@example.com","phone":"123","name":"Other"}`)
+	ada.begin(lead, "Hello")
+	ada.want(200, "POST", "/contacts/"+lead+"/notes", `{"body":"Private"}`)
+	secret := s.visitor(lead)
+	token := s.widgetToken(`"user_id":"new"`)
+	signIn := func(secret string) { s.visit(200, "POST", token, fmt.Sprintf(`{"visitor":%q}`, secret)) }
+	signIn(secret)
+	s.visit(401, "GET", secret, "")
+	s.visitorCheck(`SELECT email IS NULL AND phone IS NULL AND name IS NULL AND
+		EXISTS(SELECT FROM conversation_contacts WHERE contact_id=c.id) AND
+		EXISTS(SELECT FROM conversation_parts WHERE contact_id=c.id) AND
+		EXISTS(SELECT FROM contact_notes WHERE contact_id=c.id) AND
+		EXISTS(SELECT FROM log WHERE subject=c.id AND action='contact_merged' AND source='server')
+		FROM contacts c WHERE external_id='new'`)
+	signIn(secret)
+	signIn("gwv_unknown")
+	signIn(s.visitor(ada.contact(`{"external_id":"another"}`)))
+	expired := s.visitor(ada.contact(`{"role":"lead"}`))
+	s.exec("UPDATE visitor_sessions SET used_at=now()-interval '91 days'")
+	signIn(expired)
+	s.visitorCheck("SELECT count(*)=3 FROM contacts")
+}
+
+func TestVisitorSignsInConcurrent(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	token := s.widgetToken(`"user_id":"new"`)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 8 {
+		id := ada.contact(`{"role":"lead"}`)
+		ada.begin(id, "Hello")
+		body := fmt.Sprintf(`{"visitor":%q}`, s.visitor(id))
+		wg.Go(func() {
+			<-start
+			equal(t, "sign in", s.widgetRequest("POST", token, body, "").Code, 200)
+		})
+	}
+	close(start)
+	wg.Wait()
+	s.visitorCheck("SELECT count(*)=1 FROM contacts")
+	s.visitorCheck("SELECT count(*)=8 FROM conversation_contacts JOIN contacts c ON contact_id=c.id WHERE external_id='new'")
+}
+
+// Wait until the merge needs a lock held by the writer.
+func (s *site) signInWhileWriting(tx pgx.Tx, token, body string) <-chan int {
+	t := s.t
+	ctx := t.Context()
+	done := make(chan int, 1)
+	go func() { done <- s.widgetRequest("POST", token, body, "").Code }()
+	for {
+		select {
+		case code := <-done:
+			t.Fatalf("sign-in ended before write with %d", code)
+		default:
+		}
+		var waiting bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			return done
+		}
+	}
+}
+
+func TestVisitorSignsInDuringFirstMessage(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	lead := s.signIn("ada@example.com").contact(`{"role":"lead"}`)
+	token := s.widgetToken(`"user_id":42`)
+	body := fmt.Sprintf(`{"visitor":%q}`, s.visitor(lead))
+	ctx := t.Context()
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// The new conversation is still invisible when the merge starts.
+	if _, err := tx.Exec(ctx, `WITH first AS (
+		INSERT INTO conversations(delivered_as,state,from_widget) VALUES ('customer_initiated','open',true) RETURNING id
+	), member AS (
+		INSERT INTO conversation_contacts(conversation_id,contact_id) SELECT id,$1 FROM first
+	)
+	INSERT INTO conversation_parts(conversation_id,kind,public,author_type,contact_id,body_text,state)
+	SELECT id,'source',true,'lead',$1,'Hello','open' FROM first`, lead); err != nil {
+		t.Fatal(err)
+	}
+	done := s.signInWhileWriting(tx, token, body)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "sign in", <-done, 200)
+	s.visitorCheck("SELECT count(*)=1 FROM contacts")
+	s.visitorCheck(`SELECT count(*)=1 FROM conversation_parts JOIN conversation_contacts USING(conversation_id,contact_id)
+		JOIN contacts c ON c.id=contact_id WHERE external_id='42'`)
+}
+
+func TestVisitorSignsInDuringReply(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	lead := ada.contact(`{"role":"lead"}`)
+	user := ada.contact(`{"external_id":"42"}`)
+	id := ada.begin(lead, "Hello")
+	ada.talk(200, id, "customers", fmt.Sprintf(`{"admin_id":"1","customer":{"intercom_user_id":%q}}`, user))
+	token := s.widgetToken(`"user_id":42,"name":"Rose"`)
+	body := fmt.Sprintf(`{"visitor":%q}`, s.visitor(lead))
+	ctx := t.Context()
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id=$1 FOR UPDATE", id); err != nil {
+		t.Fatal(err)
+	}
+	done := s.signInWhileWriting(tx, token, body)
+	// The foreign key takes a lock on the user while the merge waits.
+	if _, err := tx.Exec(ctx, `INSERT INTO conversation_parts(conversation_id,kind,public,author_type,contact_id,body_text,state)
+		VALUES ($1,'comment',true,'user',$2,'Reply','open')`, id, user); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "sign in", <-done, 200)
+	s.visitorCheck("SELECT count(*)=2 FROM conversation_parts WHERE contact_id=$1", user)
+}
+
+func TestVisitorOrigins(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	const allowed = "https://shop.example.com"
+	s.exec("UPDATE widget_settings SET allowed_origins=ARRAY[$1::text]", allowed)
+	for _, method := range []string{"OPTIONS", "GET", "POST", "DELETE"} {
+		equal(t, method, s.widgetRequest(method, "", "", "https://other.example.com").Code, 403)
+	}
+	w := s.widgetRequest("OPTIONS", "", "", allowed)
+	equal(t, "preflight", w.Code, 204)
+	equal(t, "origin", w.Header().Get("Access-Control-Allow-Origin"), allowed)
+	for _, name := range []string{"Authorization", "Content-Type"} {
+		if !strings.Contains(w.Header().Get("Access-Control-Allow-Headers"), name) {
+			t.Error(name)
+		}
+	}
+	created := s.widgetRequest("POST", "", "", allowed)
+	equal(t, "create", created.Code, 201)
+	equal(t, "origin", created.Header().Get("Access-Control-Allow-Origin"), allowed)
+	c := s.anonymous()
+	c.header.Set("Origin", allowed)
+	c.header.Set("Sec-Fetch-Site", "cross-site")
+	c.want(403, "POST", sessionPath, "")
+	c.want(403, "POST", "/widget/visitor/other", "")
+	s.exec("UPDATE widget_settings SET enabled=false")
+	for _, method := range []string{"OPTIONS", "GET", "POST", "DELETE"} {
+		equal(t, method, s.widgetRequest(method, "", "", allowed).Code, 404)
+	}
+}
+
+func TestVisitorCreationLimit(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	for range 30 {
+		s.visit(201, "POST", "", "")
+	}
+	s.visit(429, "POST", "", "")
+	for range 100 {
+		s.visit(401, "POST", "bad.token.signature", "")
+	}
+	s.visit(429, "GET", "gwv_wrong", "")
 }
