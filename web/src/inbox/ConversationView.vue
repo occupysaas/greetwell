@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import ContactProfile from '../contacts/ContactProfile.vue'
+import TagBar from '../contacts/TagBar.vue'
 import { nameOf, showTime } from '../contacts/text'
 import PresentPeople from '../live/PresentPeople.vue'
 import { useLive } from '../live/useLive'
@@ -141,6 +142,20 @@ async function act(body: Parameters<typeof manage>[0]) {
 }
 const toggle = () => act({ message_type: item.value?.state === 'closed' ? 'open' : 'close' })
 const remove = () => api.DELETE('/conversations/{conversation_id}', { params: { path: { conversation_id: Number(props.id) } } })
+const attachConvTag = async (tagId: string) => {
+  const res = await api.POST('/conversations/{conversation_id}/tags', {
+    params: { path: { conversation_id: props.id } },
+    body: { id: tagId, admin_id: props.me },
+  })
+  return !!res.data
+}
+const detachConvTag = async (tagId: string) => {
+  const res = await api.DELETE('/conversations/{conversation_id}/tags/{tag_id}', {
+    params: { path: { conversation_id: props.id, tag_id: tagId } },
+    body: { admin_id: props.me },
+  })
+  return !!res.data
+}
 
 const tab = ref('talk')
 useTabs(() => [{ key: 'talk', label: t('inbox.conversation') }, ...(session.may('see_contacts') ? [{ key: 'contact', label: t('contacts.person') }] : [])], tab)
@@ -200,6 +215,7 @@ useKeys(1, {
         <dd class="font-bold wrap-anywhere" :class="{ 'text-accent': isLate(c, now) || c.result === 'missed' }">{{ clockText(c, item.state, now) }}</dd>
       </div>
     </dl>
+    <TagBar :tags="item.tags" :editable="mayWrite" :attach="attachConvTag" :detach="detachConvTag" @changed="load" />
     <PresentPeople :people="others" />
     <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     <TabList :label="t('inbox.conversation')" />

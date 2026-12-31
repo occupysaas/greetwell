@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/sla"
@@ -111,30 +112,30 @@ type linkedObjects struct {
 
 // item is a conversation in a list. What we don't fill yet is empty or missing.
 type item struct {
-	Type            string        `json:"type"`
-	ID              string        `json:"id"`
-	Title           *string       `json:"title"`
-	CreatedAt       int64         `json:"created_at"`
-	UpdatedAt       int64         `json:"updated_at"`
-	WaitingSince    *int64        `json:"waiting_since"`
-	SnoozedUntil    *int64        `json:"snoozed_until"`
-	Open            bool          `json:"open"`
-	State           string        `json:"state"`
-	Read            bool          `json:"read"`
-	Priority        string        `json:"priority"`
-	AdminAssigneeID *int64        `json:"admin_assignee_id"`
-	TeamAssigneeID  *int64        `json:"team_assignee_id"`
-	Tags            any           `json:"tags"`
-	Source          source        `json:"source"`
-	Contacts        any           `json:"contacts"`
-	Teammates       any           `json:"teammates"`
-	Attributes      struct{}      `json:"custom_attributes"`
-	FirstReply      *firstReply   `json:"first_contact_reply,omitempty"`
-	LinkedObjects   linkedObjects `json:"linked_objects"`
-	AgentTookPart   bool          `json:"ai_agent_participated"`
-	Agent           *string       `json:"ai_agent"`
-	SLA             *sla.Applied  `json:"sla_applied"`
-	Statistics      *statistics   `json:"statistics"`
+	Type            string         `json:"type"`
+	ID              string         `json:"id"`
+	Title           *string        `json:"title"`
+	CreatedAt       int64          `json:"created_at"`
+	UpdatedAt       int64          `json:"updated_at"`
+	WaitingSince    *int64         `json:"waiting_since"`
+	SnoozedUntil    *int64         `json:"snoozed_until"`
+	Open            bool           `json:"open"`
+	State           string         `json:"state"`
+	Read            bool           `json:"read"`
+	Priority        string         `json:"priority"`
+	AdminAssigneeID *int64         `json:"admin_assignee_id"`
+	TeamAssigneeID  *int64         `json:"team_assignee_id"`
+	Tags            any            `json:"tags"`
+	Source          source         `json:"source"`
+	Contacts        any            `json:"contacts"`
+	Teammates       any            `json:"teammates"`
+	Attributes      map[string]any `json:"custom_attributes"`
+	FirstReply      *firstReply    `json:"first_contact_reply,omitempty"`
+	LinkedObjects   linkedObjects  `json:"linked_objects"`
+	AgentTookPart   bool           `json:"ai_agent_participated"`
+	Agent           *string        `json:"ai_agent"`
+	SLA             *sla.Applied   `json:"sla_applied"`
+	Statistics      *statistics    `json:"statistics"`
 
 	number int64
 }
@@ -226,7 +227,7 @@ func (v viewer) attach(ctx context.Context, parts []shownPart) error {
 
 // items returns conversations in the order of ids.
 func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
-	rows, err := v.db.Query(ctx, `SELECT c.id, c.title, c.created_at, c.updated_at, c.waiting_since, c.snoozed_until, c.state, c.read, c.priority, c.assignee, c.team, c.subject, c.delivered_as,
+	rows, err := v.db.Query(ctx, `SELECT c.id, c.title, c.created_at, c.updated_at, c.waiting_since, c.snoozed_until, c.state, c.read, c.priority, c.assignee, c.team, c.subject, c.delivered_as, c.custom_attributes,
 			ARRAY(SELECT DISTINCT p.admin FROM conversation_parts p WHERE p.conversation_id = c.id AND p.admin IS NOT NULL ORDER BY p.admin),
 			(SELECT min(p.created_at) FROM conversation_parts p WHERE p.conversation_id = c.id AND p.author_type IN ('user', 'lead'))
 		FROM conversations c WHERE c.id = ANY ($1) ORDER BY array_position($1, c.id)`, ids)
@@ -235,12 +236,14 @@ func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
 	}
 	people := map[int64][]contactReference{}
 	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (item, error) {
-		c := item{Type: "conversation", Priority: "not_priority", Tags: map[string]any{"type": "tag.list", "tags": []any{}}, LinkedObjects: linkedObjects{Type: "list", Data: []struct{}{}}}
+		c := item{Type: "conversation", Priority: "not_priority", Tags: map[string]any{"type": "tag.list", "tags": []contacts.ShownTag{}}, LinkedObjects: linkedObjects{Type: "list", Data: []struct{}{}}}
 		var created, updated time.Time
 		var waiting, snoozed, first *time.Time
 		var priority bool
 		var teammates []int64
-		err := row.Scan(&c.number, &c.Title, &created, &updated, &waiting, &snoozed, &c.State, &c.Read, &priority, &c.AdminAssigneeID, &c.TeamAssigneeID, &c.Source.Subject, &c.Source.DeliveredAs, &teammates, &first)
+		var rawAttrs []byte
+		err := row.Scan(&c.number, &c.Title, &created, &updated, &waiting, &snoozed, &c.State, &c.Read, &priority, &c.AdminAssigneeID, &c.TeamAssigneeID, &c.Source.Subject, &c.Source.DeliveredAs, &rawAttrs, &teammates, &first)
+		c.Attributes = contacts.ParseStoredAttributes(rawAttrs)
 		c.ID, c.CreatedAt, c.UpdatedAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), created.Unix(), updated.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		c.Open = c.State == "open"
 		if priority {
@@ -290,9 +293,34 @@ func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
 	if err != nil {
 		return nil, err
 	}
+	tagMap := map[int64][]contacts.ShownTag{}
+	if len(ids) > 0 {
+		trows, err := v.db.Query(ctx, `SELECT l.conversation_id, t.id, t.name, l.applied_at, l.applied_by
+			FROM conversation_tags l JOIN tags t ON t.id = l.tag_id
+			WHERE l.conversation_id = ANY ($1) ORDER BY lower(t.name), t.id`, ids)
+		if err != nil {
+			return nil, err
+		}
+		var cid, tid int64
+		var tname string
+		var appliedAt time.Time
+		var appliedBy *int64
+		if _, err := pgx.ForEachRow(trows, []any{&cid, &tid, &tname, &appliedAt, &appliedBy}, func() error {
+			at := appliedAt.Unix()
+			st := contacts.ShownTag{Type: "tag", ID: strconv.FormatInt(tid, 10), Name: tname, AppliedAt: &at}
+			if appliedBy != nil {
+				st.AppliedBy = &contacts.TagRef{Type: "admin", ID: strconv.FormatInt(*appliedBy, 10)}
+			}
+			tagMap[cid] = append(tagMap[cid], st)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
 	for i := range all {
 		c := &all[i]
 		c.SLA, c.Statistics = applied[c.number], counted[c.number]
+		c.Tags = map[string]any{"type": "tag.list", "tags": append([]contacts.ShownTag{}, tagMap[c.number]...)}
 		c.Contacts = map[string]any{"type": "contact.list", "contacts": append([]contactReference{}, people[c.number]...)}
 		for _, p := range sources {
 			if p.conversation != c.number {
@@ -412,10 +440,11 @@ func (s *Service) conversations(w http.ResponseWriter, r *http.Request, u auth.U
 const (
 	inContacts  = "EXISTS (SELECT FROM conversation_contacts l WHERE l.conversation_id = c.id AND %s)"
 	byTeammates = "EXISTS (SELECT FROM conversation_parts t WHERE t.conversation_id = c.id AND t.admin IS NOT NULL AND %s)"
+	inTags      = "EXISTS (SELECT FROM conversation_tags ct WHERE ct.conversation_id = c.id AND %s)"
 )
 
-// searchable are the fields that a search can use. Tags (C2) are refused until we have
-// them, and statistics because they are only counted for conversations that are shown.
+// searchable are the fields that a search can use. Statistics are refused because
+// they are only counted for conversations that are shown.
 var searchable = map[string]compat.SearchField{
 	"id":                  {Column: "c.id", Kind: compat.Number},
 	"created_at":          {Column: "c.created_at", Kind: compat.Date},
@@ -433,6 +462,7 @@ var searchable = map[string]compat.SearchField{
 	"source.author.email": {Column: "coalesce((SELECT email FROM users WHERE number = s.admin), (SELECT email FROM contacts WHERE id = s.contact_id))", Kind: compat.Text, Lower: true},
 	"contact_ids":         {Column: "l.contact_id", Kind: compat.Text, Lower: true, Within: inContacts},
 	"teammate_ids":        {Column: "t.admin::text", Kind: compat.Text, Lower: true, Within: byTeammates},
+	"tag_ids":             {Column: "ct.tag_id", Kind: compat.Number, Within: inTags},
 	"admin_assignee_id":   {Column: "c.assignee", Kind: compat.Number},
 	"team_assignee_id":    {Column: "c.team", Kind: compat.Number},
 	"open":                {Column: "(c.state = 'open')", Kind: compat.Boolean},
@@ -442,11 +472,18 @@ var searchable = map[string]compat.SearchField{
 }
 
 func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	condition, args, p, err := compat.ReadSearch(w, r, searchable, 20)
+	defs, err := contacts.LoadAttributes(r.Context(), s.DB, "conversation")
 	if err != nil {
 		return err
 	}
-	return s.conversations(w, r, u, p, condition, args...)
+	q := &compat.Query{Fields: searchable, Lookup: func(q *compat.Query, name string) (compat.SearchField, bool) {
+		return contacts.AttributeSearchField(defs, "c", name, q)
+	}}
+	condition, p, err := compat.ReadSearch(w, r, q, 20)
+	if err != nil {
+		return err
+	}
+	return s.conversations(w, r, u, p, condition, q.Args...)
 }
 
 // file sends a file. Only pictures open in the browser: anything else could be a page

@@ -547,6 +547,84 @@ func (e SaveHelpArticleState) Valid() bool {
 	}
 }
 
+// Defines values for SaveSegmentRequestModel.
+const (
+	SaveSegmentRequestModelCompany SaveSegmentRequestModel = "company"
+	SaveSegmentRequestModelContact SaveSegmentRequestModel = "contact"
+)
+
+// Valid indicates whether the value is a known member of the SaveSegmentRequestModel enum.
+func (e SaveSegmentRequestModel) Valid() bool {
+	switch e {
+	case SaveSegmentRequestModelCompany:
+		return true
+	case SaveSegmentRequestModelContact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveSegmentRequestPersonType.
+const (
+	SaveSegmentRequestPersonTypeCompany SaveSegmentRequestPersonType = "company"
+	SaveSegmentRequestPersonTypeContact SaveSegmentRequestPersonType = "contact"
+	SaveSegmentRequestPersonTypeUser    SaveSegmentRequestPersonType = "user"
+)
+
+// Valid indicates whether the value is a known member of the SaveSegmentRequestPersonType enum.
+func (e SaveSegmentRequestPersonType) Valid() bool {
+	switch e {
+	case SaveSegmentRequestPersonTypeCompany:
+		return true
+	case SaveSegmentRequestPersonTypeContact:
+		return true
+	case SaveSegmentRequestPersonTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSegmentModel.
+const (
+	SavedSegmentModelCompany SavedSegmentModel = "company"
+	SavedSegmentModelContact SavedSegmentModel = "contact"
+)
+
+// Valid indicates whether the value is a known member of the SavedSegmentModel enum.
+func (e SavedSegmentModel) Valid() bool {
+	switch e {
+	case SavedSegmentModelCompany:
+		return true
+	case SavedSegmentModelContact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSegmentPersonType.
+const (
+	SavedSegmentPersonTypeCompany SavedSegmentPersonType = "company"
+	SavedSegmentPersonTypeContact SavedSegmentPersonType = "contact"
+	SavedSegmentPersonTypeUser    SavedSegmentPersonType = "user"
+)
+
+// Valid indicates whether the value is a known member of the SavedSegmentPersonType enum.
+func (e SavedSegmentPersonType) Valid() bool {
+	switch e {
+	case SavedSegmentPersonTypeCompany:
+		return true
+	case SavedSegmentPersonTypeContact:
+		return true
+	case SavedSegmentPersonTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TeamChangeDistribution.
 const (
 	LoadBalanced TeamChangeDistribution = "load_balanced"
@@ -3166,6 +3244,24 @@ func (e ListSavedRepliesParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for AppSegmentsParamsModel.
+const (
+	AppSegmentsParamsModelCompany AppSegmentsParamsModel = "company"
+	AppSegmentsParamsModelContact AppSegmentsParamsModel = "contact"
+)
+
+// Valid indicates whether the value is a known member of the AppSegmentsParamsModel enum.
+func (e AppSegmentsParamsModel) Valid() bool {
+	switch e {
+	case AppSegmentsParamsModelCompany:
+		return true
+	case AppSegmentsParamsModelContact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateConversation200JSONResponseBodyMessageType.
 const (
 	CreateConversation200JSONResponseBodyMessageTypeEmail    CreateConversation200JSONResponseBodyMessageType = "email"
@@ -3343,9 +3439,12 @@ type FoundConversation struct {
 	Read         bool       `json:"read"`
 	SnoozedUntil *int       `json:"snoozedUntil"`
 	State        InboxState `json:"state"`
-	Team         *InboxName `json:"team"`
-	Title        string     `json:"title"`
-	WaitingSince *int       `json:"waitingSince"`
+
+	// Tags Tags attached to the conversation.
+	Tags         []InboxName `json:"tags"`
+	Team         *InboxName  `json:"team"`
+	Title        string      `json:"title"`
+	WaitingSince *int        `json:"waitingSince"`
 }
 
 // FoundMessage defines model for FoundMessage.
@@ -3511,9 +3610,12 @@ type InboxItem struct {
 	Read         bool       `json:"read"`
 	SnoozedUntil *int       `json:"snoozedUntil"`
 	State        InboxState `json:"state"`
-	Team         *InboxName `json:"team"`
-	Title        string     `json:"title"`
-	WaitingSince *int       `json:"waitingSince"`
+
+	// Tags Tags attached to the conversation.
+	Tags         []InboxName `json:"tags"`
+	Team         *InboxName  `json:"team"`
+	Title        string      `json:"title"`
+	WaitingSince *int        `json:"waitingSince"`
 }
 
 // InboxMessage What was written last, also if it is a note.
@@ -3588,7 +3690,14 @@ type InboxViews struct {
 	Mine    int         `json:"mine"`
 	MyTeams int         `json:"myTeams"`
 	Saved   []InboxView `json:"saved"`
-	Teams   []struct {
+
+	// Tags Tags with counts of open conversations the caller may see.
+	Tags []struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+		Open int    `json:"open"`
+	} `json:"tags"`
+	Teams []struct {
 		Id   string `json:"id"`
 		Name string `json:"name"`
 		Open int    `json:"open"`
@@ -4106,6 +4215,20 @@ type SaveHelpCollection struct {
 	ParentId    *string `json:"parentId"`
 }
 
+// SaveSegmentRequest defines model for SaveSegmentRequest.
+type SaveSegmentRequest struct {
+	Model      SaveSegmentRequestModel       `json:"model"`
+	Name       string                        `json:"name"`
+	PersonType *SaveSegmentRequestPersonType `json:"personType,omitempty"`
+	Query      SegmentFilter                 `json:"query"`
+}
+
+// SaveSegmentRequestModel defines model for SaveSegmentRequest.Model.
+type SaveSegmentRequestModel string
+
+// SaveSegmentRequestPersonType defines model for SaveSegmentRequest.PersonType.
+type SaveSegmentRequestPersonType string
+
 // SavedReply defines model for SavedReply.
 type SavedReply struct {
 	Id   string `json:"id"`
@@ -4132,6 +4255,37 @@ type SavedReplyChange struct {
 	Text string `json:"text"`
 }
 
+// SavedSegment defines model for SavedSegment.
+type SavedSegment struct {
+	Count      int                    `json:"count"`
+	CountedAt  *int                   `json:"countedAt"`
+	CreatedAt  int                    `json:"createdAt"`
+	Id         string                 `json:"id"`
+	Model      SavedSegmentModel      `json:"model"`
+	Name       string                 `json:"name"`
+	PersonType SavedSegmentPersonType `json:"personType"`
+	Query      SegmentFilter          `json:"query"`
+	UpdatedAt  int                    `json:"updatedAt"`
+}
+
+// SavedSegmentModel defines model for SavedSegment.Model.
+type SavedSegmentModel string
+
+// SavedSegmentPersonType defines model for SavedSegment.PersonType.
+type SavedSegmentPersonType string
+
+// SavedSegmentList defines model for SavedSegmentList.
+type SavedSegmentList struct {
+	Segments []SavedSegment `json:"segments"`
+}
+
+// SegmentFilter defines model for SegmentFilter.
+type SegmentFilter struct {
+	Field    *string `json:"field,omitempty"`
+	Operator string  `json:"operator"`
+	Value    any     `json:"value"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	User *User `json:"user"`
@@ -4148,6 +4302,20 @@ type SignIn struct {
 type SignedOut struct {
 	// Url Where to go on to sign out at the provider too, or empty.
 	Url string `json:"url"`
+}
+
+// TagSummary defines model for TagSummary.
+type TagSummary struct {
+	Companies     int    `json:"companies"`
+	Contacts      int    `json:"contacts"`
+	Conversations int    `json:"conversations"`
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+}
+
+// TagSummaryList defines model for TagSummaryList.
+type TagSummaryList struct {
+	Tags []TagSummary `json:"tags"`
 }
 
 // TeamChange defines model for TeamChange.
@@ -6704,6 +6872,12 @@ type FindCompaniesParams struct {
 
 	// Cursor Where the next part starts, from `next`.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Tag Only companies with this tag id.
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// Segment Only companies matching this segment id.
+	Segment *string `form:"segment,omitempty" json:"segment,omitempty"`
 }
 
 // FindContactsParams defines parameters for FindContacts.
@@ -6716,6 +6890,12 @@ type FindContactsParams struct {
 
 	// Cursor Where the next part starts, from `next`.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Tag Only contacts with this tag id.
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// Segment Only contacts matching this segment id.
+	Segment *string `form:"segment,omitempty" json:"segment,omitempty"`
 }
 
 // FindContactsParamsView defines parameters for FindContacts.
@@ -6760,6 +6940,9 @@ type ListInboxParams struct {
 	Sort      *InboxSort  `form:"sort,omitempty" json:"sort,omitempty"`
 	Mentioned *bool       `form:"mentioned,omitempty" json:"mentioned,omitempty"`
 	Cursor    *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Tag Only conversations with this tag id.
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
 // ListLogParams defines parameters for ListLog.
@@ -6912,6 +7095,14 @@ type ListSavedRepliesParams struct {
 
 // ListSavedRepliesParamsKind defines parameters for ListSavedReplies.
 type ListSavedRepliesParamsKind string
+
+// AppSegmentsParams defines parameters for AppSegments.
+type AppSegmentsParams struct {
+	Model *AppSegmentsParamsModel `form:"model,omitempty" json:"model,omitempty"`
+}
+
+// AppSegmentsParamsModel defines parameters for AppSegments.
+type AppSegmentsParamsModel string
 
 // SearchArticlesParams defines parameters for SearchArticles.
 type SearchArticlesParams struct {
@@ -7218,6 +7409,12 @@ type AddSavedReplyJSONRequestBody = SavedReplyChange
 
 // ChangeSavedReplyJSONRequestBody defines body for ChangeSavedReply for application/json ContentType.
 type ChangeSavedReplyJSONRequestBody = SavedReplyChange
+
+// CreateSegmentJSONRequestBody defines body for CreateSegment for application/json ContentType.
+type CreateSegmentJSONRequestBody = SaveSegmentRequest
+
+// UpdateSegmentJSONRequestBody defines body for UpdateSegment for application/json ContentType.
+type UpdateSegmentJSONRequestBody = SaveSegmentRequest
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

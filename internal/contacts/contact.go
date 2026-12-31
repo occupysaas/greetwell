@@ -27,24 +27,29 @@ type person struct {
 	signedUp, lastSeen                     *time.Time
 	created, updated                       time.Time
 	archived, blocked                      bool
-	companies, notes                       int
+	customAttrs                            map[string]any
+	companies, notes, tags                 int
 	firstCompanies                         []string
-	firstNotes                             []int64
+	firstNotes, firstTags                  []int64
 }
 
 const personColumns = `c.id, c.seq, c.role, c.external_id, c.email, c.phone, c.name, c.avatar_url, c.owner,
 	c.unsubscribed_from_emails, c.marked_email_as_spam, c.has_hard_bounced, c.signed_up_at, c.last_seen_at,
-	c.created_at, c.updated_at, c.archived, c.blocked,
+	c.created_at, c.updated_at, c.archived, c.blocked, c.custom_attributes,
 	(SELECT count(*) FROM contact_companies l WHERE l.contact_id = c.id),
 	(SELECT count(*) FROM contact_notes n WHERE n.contact_id = c.id),
+	(SELECT count(*) FROM contact_tags t WHERE t.contact_id = c.id),
 	ARRAY(SELECT l.company_id FROM contact_companies l WHERE l.contact_id = c.id ORDER BY l.company_id LIMIT 10),
-	ARRAY(SELECT n.id FROM contact_notes n WHERE n.contact_id = c.id ORDER BY n.id DESC LIMIT 10)`
+	ARRAY(SELECT n.id FROM contact_notes n WHERE n.contact_id = c.id ORDER BY n.id DESC LIMIT 10),
+	ARRAY(SELECT t.tag_id FROM contact_tags t WHERE t.contact_id = c.id ORDER BY t.tag_id LIMIT 10)`
 
 func scanPerson(row pgx.CollectableRow) (person, error) {
 	var p person
+	var rawAttrs []byte
 	err := row.Scan(&p.id, &p.seq, &p.role, &p.externalID, &p.email, &p.phone, &p.name, &p.avatar, &p.owner,
-		&p.unsubscribed, &p.spam, &p.bounced, &p.signedUp, &p.lastSeen, &p.created, &p.updated, &p.archived, &p.blocked,
-		&p.companies, &p.notes, &p.firstCompanies, &p.firstNotes)
+		&p.unsubscribed, &p.spam, &p.bounced, &p.signedUp, &p.lastSeen, &p.created, &p.updated, &p.archived, &p.blocked, &rawAttrs,
+		&p.companies, &p.notes, &p.tags, &p.firstCompanies, &p.firstNotes, &p.firstTags)
+	p.customAttrs = ParseStoredAttributes(rawAttrs)
 	return p, err
 }
 
@@ -133,7 +138,7 @@ type contact struct {
 	IOSOSVersion           *string        `json:"ios_os_version"`
 	IOSSDKVersion          *string        `json:"ios_sdk_version"`
 	IOSLastSeenAt          *int64         `json:"ios_last_seen_at"`
-	CustomAttributes       struct{}       `json:"custom_attributes"`
+	CustomAttributes       map[string]any `json:"custom_attributes"`
 	Location               location       `json:"location"`
 	SocialProfiles         map[string]any `json:"social_profiles"`
 	Tags                   linkedList     `json:"tags"`
@@ -143,12 +148,17 @@ type contact struct {
 
 func (p person) contact() contact {
 	address := "/contacts/" + p.id
+	attrs := p.customAttrs
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
 	c := contact{
 		Type: "contact", ID: p.id, WorkspaceID: compat.Workspace, ExternalID: p.externalID, Role: p.role, Phone: p.phone, Name: p.name,
 		OwnerID: p.owner, HasHardBounced: p.bounced, MarkedEmailAsSpam: p.spam, UnsubscribedFromEmails: p.unsubscribed,
 		CreatedAt: p.created.Unix(), UpdatedAt: p.updated.Unix(), SignedUpAt: compat.Seconds(p.signedUp), LastSeenAt: compat.Seconds(p.lastSeen),
-		Location: location{Type: "location"}, SocialProfiles: map[string]any{"data": []any{}},
-		Tags:      linkedList{Data: []linked{}, URL: address + "/tags"},
+		CustomAttributes: attrs,
+		Location:         location{Type: "location"}, SocialProfiles: map[string]any{"data": []any{}},
+		Tags:      linkedList{Data: []linked{}, URL: address + "/tags", TotalCount: p.tags, HasMore: p.tags > len(p.firstTags)},
 		Notes:     linkedList{Data: []linked{}, URL: address + "/notes", TotalCount: p.notes, HasMore: p.notes > len(p.firstNotes)},
 		Companies: linkedList{Data: []linked{}, URL: address + "/companies", TotalCount: p.companies, HasMore: p.companies > len(p.firstCompanies)},
 	}
@@ -158,6 +168,9 @@ func (p person) contact() contact {
 	}
 	if p.avatar != nil {
 		c.Avatar = &avatar{"avatar", *p.avatar}
+	}
+	for _, id := range p.firstTags {
+		c.Tags.Data = append(c.Tags.Data, linked{"tag", fmt.Sprint(id), fmt.Sprintf("/tags/%d", id)})
 	}
 	for _, id := range p.firstCompanies {
 		c.Companies.Data = append(c.Companies.Data, linked{"company", id, "/companies/" + id})
@@ -270,7 +283,13 @@ func (c contactRequest) apply(ctx context.Context, tx pgx.Tx, p *person) error {
 	wrong.Time("signed_up_at", c.SignedUpAt, &p.signedUp)
 	wrong.Time("last_seen_at", c.LastSeenAt, &p.lastSeen)
 	wrong.Flag(c.UnsubscribedFromEmails, &p.unsubscribed)
-	wrong.NoAttributes(c.CustomAttributes)
+	attrs, changed, err := ValidateAttributes(ctx, tx, "contact", c.CustomAttributes, p.customAttrs, wrong)
+	if err != nil {
+		return err
+	}
+	if changed {
+		p.customAttrs = attrs
+	}
 	if c.OwnerID.Sent {
 		p.owner = c.OwnerID.Value
 		if p.owner != nil {
@@ -320,12 +339,23 @@ func store(ctx context.Context, tx pgx.Tx, p *person) error {
 	if err := unique(ctx, tx, p); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO contacts (id, role, external_id, email, phone, name, avatar_url, owner, unsubscribed_from_emails, signed_up_at, last_seen_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	attrs := p.customAttrs
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
+	rawAttrs, err := json.Marshal(attrs)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO contacts (id, role, external_id, email, phone, name, avatar_url, owner, unsubscribed_from_emails, signed_up_at, last_seen_at, custom_attributes)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (id) DO UPDATE SET role = $2, external_id = $3, email = $4, phone = $5, name = $6, avatar_url = $7, owner = $8,
-			unsubscribed_from_emails = $9, signed_up_at = $10, last_seen_at = $11, updated_at = now()`,
-		p.id, p.role, p.externalID, p.email, p.phone, p.name, p.avatar, p.owner, p.unsubscribed, p.signedUp, p.lastSeen)
-	return err
+			unsubscribed_from_emails = $9, signed_up_at = $10, last_seen_at = $11, custom_attributes = $12, updated_at = now()`,
+		p.id, p.role, p.externalID, p.email, p.phone, p.name, p.avatar, p.owner, p.unsubscribed, p.signedUp, p.lastSeen, rawAttrs)
+	if err != nil {
+		return err
+	}
+	return invalidateSegmentCounts(ctx, tx, "contact")
 }
 
 func (s *Service) createContact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
@@ -427,6 +457,7 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.Us
 		batch := &pgx.Batch{}
 		batch.Queue("UPDATE contact_notes SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
 		batch.Queue("INSERT INTO contact_companies SELECT $2, company_id FROM contact_companies WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+		batch.Queue("INSERT INTO contact_tags (contact_id, tag_id, applied_at, applied_by) SELECT $2, tag_id, applied_at, applied_by FROM contact_tags WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
 		batch.Queue("UPDATE conversation_parts SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
 		batch.Queue("INSERT INTO conversation_contacts (conversation_id, contact_id, added_at) SELECT conversation_id, $2, added_at FROM conversation_contacts WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
 		batch.Queue("DELETE FROM conversation_contacts WHERE contact_id = $1", from.id)
@@ -448,6 +479,15 @@ func (s *Service) mergeContact(w http.ResponseWriter, r *http.Request, u auth.Us
 		}
 		// Whoever said no to email once must not get it again.
 		into.unsubscribed = into.unsubscribed || from.unsubscribed
+		// Fill custom attributes missing on into, preserving into's own values.
+		if into.customAttrs == nil {
+			into.customAttrs = map[string]any{}
+		}
+		for k, v := range from.customAttrs {
+			if _, exists := into.customAttrs[k]; !exists {
+				into.customAttrs[k] = v
+			}
+		}
 		if err := store(ctx, tx, &into); err != nil {
 			return err
 		}
@@ -477,11 +517,17 @@ type reference struct {
 func (s *Service) mark(column string, on bool) handler {
 	return func(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 		out := reference{Type: "contact"}
-		err := s.DB.QueryRow(r.Context(), "UPDATE contacts SET "+column+" = $2, updated_at = now() WHERE id = $1 RETURNING id, external_id",
-			r.PathValue("contact_id"), on).Scan(&out.ID, &out.ExternalID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errContact
-		}
+		err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+			err := tx.QueryRow(r.Context(), "UPDATE contacts SET "+column+" = $2, updated_at = now() WHERE id = $1 RETURNING id, external_id",
+				r.PathValue("contact_id"), on).Scan(&out.ID, &out.ExternalID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errContact
+			}
+			if err != nil {
+				return err
+			}
+			return invalidateSegmentCounts(r.Context(), tx, "contact")
+		})
 		if err != nil {
 			return err
 		}

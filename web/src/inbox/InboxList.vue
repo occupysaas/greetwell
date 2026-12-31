@@ -89,6 +89,7 @@ defineExpose({ enter, move, beside, refresh: list.refresh })
           <span v-if="due(c)" data-due class="font-bold" :class="isLate(due(c)!, now) ? 'text-accent' : 'text-ink'">{{ dueText(due(c)!, now) }}</span>
           <span v-if="c.snoozedUntil">{{ t('inbox.until', { time: showTime(c.snoozedUntil) }) }}</span>
           <span v-else-if="c.waitingSince">{{ t('inbox.waiting', { time: when(c.waitingSince) }) }}</span>
+          <span v-for="tg in c.tags" :key="tg.id" class="rounded bg-tag px-1.5 text-xs"><bdi>{{ tg.name }}</bdi></span>
           <span v-if="c.assignee || c.team" class="wrap-anywhere"><bdi>{{ [c.assignee?.name, c.team?.name].filter(Boolean).join(' · ') }}</bdi></span>
           <span v-else>{{ t('inbox.unassigned') }}</span>
         </p>

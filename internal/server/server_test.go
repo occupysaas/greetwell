@@ -222,7 +222,7 @@ func declared(t *testing.T) []string {
 				}
 				// contacts.contactPart says why these share a route.
 				if m[2] == "/contacts/{contact_id}/{part}" {
-					all = append(all, "GET /contacts/find_by_external_id/{external_id}", "GET /contacts/{contact_id}/companies", "GET /contacts/{contact_id}/notes")
+					all = append(all, "GET /contacts/find_by_external_id/{external_id}", "GET /contacts/{contact_id}/companies", "GET /contacts/{contact_id}/notes", "GET /contacts/{contact_id}/tags", "GET /contacts/{contact_id}/segments")
 					continue
 				}
 				all = append(all, m[1]+" "+m[2]+names[m[3]]+m[4])

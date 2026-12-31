@@ -502,6 +502,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only contacts with this tag id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "description": "Only contacts matching this segment id.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -644,6 +660,22 @@
             "name": "cursor",
             "in": "query",
             "description": "Where the next part starts, from `next`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only companies with this tag id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "description": "Only companies matching this segment id.",
             "schema": {
               "type": "string"
             }
@@ -1754,6 +1786,14 @@
             "schema": {
               "type": "string",
               "description": "Where the part starts, from `next`."
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Only conversations with this tag id.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -4379,6 +4419,298 @@
         }
       }
     },
+    "/api/greetwell/1/tags": {
+      "get": {
+        "operationId": "appTags",
+        "summary": "List tags with counts visible to the caller",
+        "responses": {
+          "200": {
+            "description": "All tags with counts that never include hidden conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagSummaryList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/segments": {
+      "get": {
+        "operationId": "appSegments",
+        "summary": "List saved segments with cached counts",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "company"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved segments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSegmentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSegment",
+        "summary": "Create a saved segment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSegmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created segment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSegment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate segment name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/segments/{id}": {
+      "put": {
+        "operationId": "updateSegment",
+        "summary": "Update a saved segment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSegmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated segment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSegment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate segment name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSegment",
+        "summary": "Delete a saved segment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/widget/help/search": {
       "get": {
         "operationId": "widgetSearchHelp",
@@ -6590,8 +6922,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/contacts": {
@@ -7414,8 +7745,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/contacts/{contact_id}/tags": {
@@ -7482,8 +7812,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       },
       "get": {
         "operationId": "listTagsForAContact",
@@ -7530,8 +7859,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/contacts/{contact_id}/tags/{tag_id}": {
@@ -7588,8 +7916,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/contacts/{contact_id}/unarchive": {
@@ -8465,8 +8792,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/conversations/{conversation_id}/tags/{tag_id}": {
@@ -8541,8 +8867,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/data_attributes": {
@@ -8591,8 +8916,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       },
       "get": {
         "operationId": "lisDataAttributes",
@@ -8642,8 +8966,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/data_attributes/{data_attribute_id}": {
@@ -8722,8 +9045,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/help_center/collections": {
@@ -9206,8 +9528,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/segments/{segment_id}": {
@@ -9256,8 +9577,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/tags": {
@@ -9329,8 +9649,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       },
       "get": {
         "operationId": "listTags",
@@ -9357,8 +9676,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/tags/{tag_id}": {
@@ -9410,8 +9728,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       },
       "get": {
         "operationId": "findTag",
@@ -9458,8 +9775,7 @@
               }
             }
           }
-        },
-        "x-planned": "C2"
+        }
       }
     },
     "/teams": {
@@ -11096,7 +11412,8 @@
           "notified",
           "mentions",
           "emailParts",
-          "clocks"
+          "clocks",
+          "tags"
         ],
         "properties": {
           "id": {
@@ -11224,6 +11541,13 @@
             "description": "Its response targets, the newest of each kind.",
             "items": {
               "$ref": "#/components/schemas/ResponseClock"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags attached to the conversation.",
+            "items": {
+              "$ref": "#/components/schemas/InboxName"
             }
           }
         }
@@ -11358,7 +11682,8 @@
           "all",
           "teams",
           "saved",
-          "mentions"
+          "mentions",
+          "tags"
         ],
         "properties": {
           "mine": {
@@ -11420,6 +11745,29 @@
               }
             },
             "description": "Conversations with mentions of oneself that one hasn't looked at."
+          },
+          "tags": {
+            "type": "array",
+            "description": "Tags with counts of open conversations the caller may see.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "open"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         }
       },
@@ -12405,6 +12753,162 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReportWork"
+            }
+          }
+        }
+      },
+      "TagSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "contacts",
+          "companies",
+          "conversations"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contacts": {
+            "type": "integer"
+          },
+          "companies": {
+            "type": "integer"
+          },
+          "conversations": {
+            "type": "integer"
+          }
+        }
+      },
+      "TagSummaryList": {
+        "type": "object",
+        "required": [
+          "tags"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagSummary"
+            }
+          }
+        }
+      },
+      "SegmentFilter": {
+        "type": "object",
+        "required": [
+          "operator",
+          "value"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "value": {}
+        }
+      },
+      "SaveSegmentRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "model",
+          "query"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "company"
+            ]
+          },
+          "personType": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "company"
+            ]
+          },
+          "query": {
+            "$ref": "#/components/schemas/SegmentFilter"
+          }
+        }
+      },
+      "SavedSegment": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "model",
+          "personType",
+          "query",
+          "count",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "company"
+            ]
+          },
+          "personType": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "company"
+            ]
+          },
+          "query": {
+            "$ref": "#/components/schemas/SegmentFilter"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "countedAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        }
+      },
+      "SavedSegmentList": {
+        "type": "object",
+        "required": [
+          "segments"
+        ],
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedSegment"
             }
           }
         }

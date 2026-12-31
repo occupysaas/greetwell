@@ -1,14 +1,15 @@
 package contacts
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 )
 
-// searchable are the fields that a search can use. Others of Intercom's are
-// refused, because we don't fill them yet.
+// searchable are the built-in fields that a contact search can use.
 var searchable = map[string]compat.SearchField{
 	"id":                       {Column: "c.id", Kind: compat.Text, Lower: true},
 	"role":                     {Column: "c.role", Kind: compat.Text, Lower: true},
@@ -28,10 +29,36 @@ var searchable = map[string]compat.SearchField{
 	"has_hard_bounced":         {Column: "c.has_hard_bounced", Kind: compat.Boolean},
 }
 
+// inSegment answers segment_id with the condition of the segment. It isn't written into the
+// query as filters, because a segment can have as many levels as a query.
+func (s *Service) inSegment(ctx context.Context) func(*compat.Query, compat.Filter) (string, bool, error) {
+	return func(q *compat.Query, f compat.Filter) (string, bool, error) {
+		if f.Field != "segment_id" {
+			return "", false, nil
+		}
+		if f.Operator != "=" {
+			return "", true, compat.WrongQuery("segment_id only supports the operator =.")
+		}
+		var id string
+		if err := json.Unmarshal(f.Value, &id); err != nil || id == "" {
+			return "", true, compat.WrongQuery("The value of segment_id must be a segment id.")
+		}
+		condition, err := s.segmentConditionInto(ctx, "contact", id, q)
+		return "(" + condition + ")", true, err
+	}
+}
+
 func (s *Service) searchContacts(w http.ResponseWriter, r *http.Request, _ auth.User) error {
-	condition, args, p, err := compat.ReadSearch(w, r, searchable, 50)
+	defs, err := LoadAttributes(r.Context(), s.DB, "contact")
 	if err != nil {
 		return err
 	}
-	return s.people(w, r, p, "NOT c.archived AND "+condition, args...)
+	q := &compat.Query{Fields: contactSegmentFields(), Ready: s.inSegment(r.Context()), Lookup: func(q *compat.Query, name string) (compat.SearchField, bool) {
+		return AttributeSearchField(defs, "c", name, q)
+	}}
+	condition, p, err := compat.ReadSearch(w, r, q, 50)
+	if err != nil {
+		return err
+	}
+	return s.people(w, r, p, "NOT c.archived AND "+condition, q.Args...)
 }

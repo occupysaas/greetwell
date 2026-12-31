@@ -3,24 +3,6 @@
   "version": "2.14",
   "sha256": "d75cc4fcb4a8a860fe82acd6476d52855ed0a96362cac26ad2225e1cca55b5ae",
   "planned": {
-    "C2": [
-      "lisDataAttributes",
-      "createDataAttribute",
-      "updateDataAttribute",
-      "listTags",
-      "createTag",
-      "findTag",
-      "deleteTag",
-      "attachTagToContact",
-      "detachTagFromContact",
-      "listTagsForAContact",
-      "attachTagToConversation",
-      "detachTagFromConversation",
-      "listSegments",
-      "retrieveSegment",
-      "listSegmentsForAContact",
-      "ListAttachedSegmentsForCompanies"
-    ],
     "V6": [
       "convertConversationToTicket",
       "listTicketTypes",
@@ -91,6 +73,24 @@
       "setAwayAdmin",
       "listTeams",
       "retrieveTeam"
+    ],
+    "C2": [
+      "lisDataAttributes",
+      "createDataAttribute",
+      "updateDataAttribute",
+      "listTags",
+      "createTag",
+      "findTag",
+      "deleteTag",
+      "attachTagToContact",
+      "detachTagFromContact",
+      "listTagsForAContact",
+      "attachTagToConversation",
+      "detachTagFromConversation",
+      "listSegments",
+      "retrieveSegment",
+      "listSegmentsForAContact",
+      "ListAttachedSegmentsForCompanies"
     ],
     "H1": [
       "listArticles",

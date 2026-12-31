@@ -3,6 +3,7 @@ package compat
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ type Kind int
 const (
 	Text Kind = iota
 	Number
+	Float
 	Date
 	Boolean
 	// Words is a text of which = finds one whole word.
@@ -49,7 +51,23 @@ type Filter struct {
 // Query collects the values of a search among Fields. They never become a part of the SQL.
 type Query struct {
 	Fields map[string]SearchField
-	Args   []any
+	// Lookup resolves dynamic fields (such as custom_attributes.<name>) on demand.
+	Lookup func(q *Query, name string) (SearchField, bool)
+	// Ready can answer a whole comparison with SQL of its own. It gets each one first.
+	Ready func(q *Query, f Filter) (condition string, ok bool, err error)
+	Args  []any
+}
+
+// Compile turns a filter AST into a parameterized SQL condition.
+func (q *Query) Compile(f Filter) (string, error) {
+	condition, err := q.condition(f, 0)
+	if err != nil {
+		return "", err
+	}
+	if len(q.Args) > 10_000 {
+		return "", WrongQuery("It has too many values.")
+	}
+	return condition, nil
 }
 
 // Arg adds a value and returns its place in the SQL.
@@ -92,7 +110,15 @@ func (q *Query) condition(f Filter, level int) (string, error) {
 }
 
 func (q *Query) compare(f Filter) (string, error) {
+	if q.Ready != nil {
+		if condition, ok, err := q.Ready(q, f); ok || err != nil {
+			return condition, err
+		}
+	}
 	field, ok := q.Fields[f.Field]
+	if !ok && q.Lookup != nil {
+		field, ok = q.Lookup(q, f.Field)
+	}
 	if !ok {
 		return "", WrongQuery("Searching by %q isn't supported.", f.Field)
 	}
@@ -177,7 +203,7 @@ func (q *Query) compareOne(f Filter, field SearchField) (string, error) {
 		}
 		return "(" + column + " IS DISTINCT FROM " + value + ")", nil
 	case "<", ">", "<=", ">=":
-		if field.Kind != Number {
+		if field.Kind != Number && field.Kind != Float {
 			return "", refused
 		}
 		value, err := q.value(f.Field, field.Kind, f.Value)
@@ -232,6 +258,11 @@ func (q *Query) value(name string, k Kind, raw json.RawMessage) (string, error) 
 			return q.Arg(n) + "::bigint", nil
 		}
 		return "", WrongQuery("The value of %s must be a whole number.", name)
+	case Float:
+		if f, ok := decimal(raw); ok {
+			return q.Arg(f) + "::double precision", nil
+		}
+		return "", WrongQuery("The value of %s must be a number.", name)
 	case Boolean:
 		var b bool
 		if json.Unmarshal(raw, &b) != nil {
@@ -254,6 +285,11 @@ func whole(raw json.RawMessage) (int64, bool) {
 	return n, err == nil
 }
 
+func decimal(raw json.RawMessage) (float64, bool) {
+	f, err := strconv.ParseFloat(strings.Trim(string(raw), `"`), 64)
+	return f, err == nil && !math.IsNaN(f) && !math.IsInf(f, 0)
+}
+
 // compareDate compares whole days in UTC.
 func (q *Query) compareDate(f Filter, field SearchField, refused error) (string, error) {
 	at, ok := whole(f.Value)
@@ -274,9 +310,9 @@ func (q *Query) compareDate(f Filter, field SearchField, refused error) (string,
 	return "(" + field.Column + " >= " + q.Arg(after) + ")", nil
 }
 
-// ReadSearch reads the body of a search among fields. standard is how many it shows
-// if the request doesn't say. It returns the condition as SQL, and its values.
-func ReadSearch(w http.ResponseWriter, r *http.Request, fields map[string]SearchField, standard int) (string, []any, Part, error) {
+// ReadSearch reads the body of a search among the fields of q. standard is how many it
+// shows if the request doesn't say. It returns the condition as SQL. q has its values.
+func ReadSearch(w http.ResponseWriter, r *http.Request, q *Query, standard int) (string, Part, error) {
 	p := Part{Size: standard, Page: 1}
 	body, err := httpapi.ReadKnown[struct {
 		Query      *Filter `json:"query"`
@@ -286,31 +322,27 @@ func ReadSearch(w http.ResponseWriter, r *http.Request, fields map[string]Search
 		} `json:"pagination"`
 	}](w, r)
 	if err != nil {
-		return "", nil, p, err
+		return "", p, err
 	}
 	if body.Query == nil {
-		return "", nil, p, WrongQuery("It is missing.")
+		return "", p, WrongQuery("It is missing.")
 	}
-	q := &Query{Fields: fields}
-	condition, err := q.condition(*body.Query, 0)
+	condition, err := q.Compile(*body.Query)
 	if err != nil {
-		return "", nil, p, err
-	}
-	if len(q.Args) > 10_000 {
-		return "", nil, p, WrongQuery("It has too many values.")
+		return "", p, err
 	}
 	if body.Pagination != nil {
 		if n := body.Pagination.PerPage; n != nil {
 			p.Size = *n
 		}
 		if p.Size < 1 || p.Size > LargestPage {
-			return "", nil, p, httpapi.Invalid(map[string]string{"pagination": fmt.Sprintf("per_page must be a whole number from 1 to %d.", LargestPage)})
+			return "", p, httpapi.Invalid(map[string]string{"pagination": fmt.Sprintf("per_page must be a whole number from 1 to %d.", LargestPage)})
 		}
 		if after := body.Pagination.StartingAfter; after != "" {
 			if p.After = p.Cursor(after); p.After == 0 {
-				return "", nil, p, httpapi.Invalid(map[string]string{"pagination": "Use the starting_after from the answer before."})
+				return "", p, httpapi.Invalid(map[string]string{"pagination": "Use the starting_after from the answer before."})
 			}
 		}
 	}
-	return condition, q.Args, p, nil
+	return condition, p, nil
 }

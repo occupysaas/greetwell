@@ -25,7 +25,10 @@ type firm struct {
 	size, spend                   *int64
 	remoteCreated                 *time.Time
 	created, updated              time.Time
+	customAttrs                   map[string]any
 	users                         int
+	tags                          []TagBasic
+	segments                      []ShownSegment
 }
 
 // firmUsers counts the users of a company f that aren't archived.
@@ -33,12 +36,16 @@ const firmUsers = `(SELECT count(*) FROM contact_companies l JOIN contacts c ON 
 	WHERE l.company_id = f.id AND c.role = 'user' AND NOT c.archived)`
 
 const firmColumns = `f.id, f.company_id, f.seq, f.name, f.plan, f.website, f.industry, f.size, f.monthly_spend,
-	f.remote_created_at, f.created_at, f.updated_at, ` + firmUsers
+	f.remote_created_at, f.created_at, f.updated_at, f.custom_attributes, ` + firmUsers + `,
+	coalesce((SELECT jsonb_agg(jsonb_build_object('type', 'tag', 'id', t.id::text, 'name', t.name) ORDER BY lower(t.name), t.id)
+		FROM company_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.company_id = f.id), '[]')`
 
 func scanFirm(row pgx.CollectableRow) (firm, error) {
 	var f firm
+	var rawAttrs []byte
 	err := row.Scan(&f.id, &f.companyID, &f.seq, &f.name, &f.plan, &f.website, &f.industry, &f.size, &f.spend,
-		&f.remoteCreated, &f.created, &f.updated, &f.users)
+		&f.remoteCreated, &f.created, &f.updated, &rawAttrs, &f.users, &f.tags)
+	f.customAttrs = ParseStoredAttributes(rawAttrs)
 	return f, err
 }
 
@@ -77,18 +84,31 @@ type company struct {
 	UpdatedAt        int64          `json:"updated_at"`
 	SessionCount     int            `json:"session_count"`
 	UserCount        int            `json:"user_count"`
-	CustomAttributes struct{}       `json:"custom_attributes"`
+	CustomAttributes map[string]any `json:"custom_attributes"`
 	Tags             map[string]any `json:"tags"`
 	Segments         map[string]any `json:"segments"`
 }
 
 func (f firm) company() company {
+	attrs := f.customAttrs
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
+	tags := f.tags
+	if tags == nil {
+		tags = []TagBasic{}
+	}
+	segs := f.segments
+	if segs == nil {
+		segs = []ShownSegment{}
+	}
 	c := company{
 		Type: "company", ID: f.id, CompanyID: f.companyID, AppID: compat.Workspace, Name: f.name, Plan: struct{}{}, Size: f.size,
 		Website: f.website, Industry: f.industry, RemoteCreatedAt: compat.Seconds(f.remoteCreated), CreatedAt: f.created.Unix(),
 		UpdatedAt: f.updated.Unix(), UserCount: f.users,
-		Tags:     map[string]any{"type": "tag.list", "tags": []any{}},
-		Segments: map[string]any{"type": "segment.list", "segments": []any{}},
+		CustomAttributes: attrs,
+		Tags:             map[string]any{"type": "tag.list", "tags": tags},
+		Segments:         map[string]any{"type": "segment.list", "segments": segs},
 	}
 	if f.spend != nil {
 		c.MonthlySpend = *f.spend
@@ -160,9 +180,12 @@ func (s *Service) findCompany(w http.ResponseWriter, r *http.Request, _ auth.Use
 	q := httpapi.ReadQuery(r)
 	p := compat.ReadPart(q, 15)
 	name, companyID := q.Text("name"), q.Text("company_id")
-	for _, later := range []string{"tag_id", "segment_id"} {
-		if q.Text(later) != "" {
-			q.Wrong(later, "This isn't supported yet.")
+	tagIDText, segmentID := q.Text("tag_id"), q.Text("segment_id")
+	var tagID int64
+	if tagIDText != "" {
+		var ok bool
+		if tagID, ok = httpapi.ParseID(tagIDText); !ok {
+			q.Wrong("tag_id", "It must be a tag id.")
 		}
 	}
 	if name != "" && companyID != "" {
@@ -170,6 +193,21 @@ func (s *Service) findCompany(w http.ResponseWriter, r *http.Request, _ auth.Use
 	}
 	if err := q.Err(); err != nil {
 		return err
+	}
+	if tagID > 0 || segmentID != "" {
+		search := &compat.Query{}
+		cond := "true"
+		if tagID > 0 {
+			cond += " AND EXISTS (SELECT FROM company_tags ct WHERE ct.company_id = f.id AND ct.tag_id = " + search.Arg(tagID) + ")"
+		}
+		if segmentID != "" {
+			segCond, err := s.segmentConditionInto(r.Context(), "company", segmentID, search)
+			if err != nil {
+				return err
+			}
+			cond += " AND (" + segCond + ")"
+		}
+		return s.companies(w, r, p, false, cond, search.Args...)
 	}
 	if name == "" && companyID == "" {
 		return s.companies(w, r, p, false, withUsers)
@@ -230,6 +268,9 @@ func (s *Service) showCompany(w http.ResponseWriter, r *http.Request, _ auth.Use
 	if err != nil {
 		return err
 	}
+	if f.segments, err = s.matchingSegments(r.Context(), "company", f.id); err != nil {
+		return err
+	}
 	httpapi.JSON(w, http.StatusOK, f.company())
 	return nil
 }
@@ -244,20 +285,39 @@ type companyRequest struct {
 	CustomAttributes json.RawMessage      `json:"custom_attributes"`
 }
 
-func (c companyRequest) apply(f *firm, wrong compat.Problems) {
+func (c companyRequest) apply(ctx context.Context, db querier, f *firm, wrong compat.Problems) error {
 	wrong.Text("name", c.Name, compat.ShortText, &f.name)
 	wrong.Text("plan", c.Plan, compat.ShortText, &f.plan)
 	wrong.Text("industry", c.Industry, compat.ShortText, &f.industry)
 	wrong.Link("website", c.Website, &f.website)
 	wrong.Amount("size", c.Size, &f.size)
 	wrong.Amount("monthly_spend", c.MonthlySpend, &f.spend)
-	wrong.NoAttributes(c.CustomAttributes)
+	attrs, changed, err := ValidateAttributes(ctx, db, "company", c.CustomAttributes, f.customAttrs, wrong)
+	if err != nil {
+		return err
+	}
+	if changed {
+		f.customAttrs = attrs
+	}
+	return nil
 }
 
 func (f firm) store(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `UPDATE companies SET name = $2, plan = $3, size = $4, website = $5, industry = $6, monthly_spend = $7,
-		remote_created_at = $8, updated_at = now() WHERE id = $1`, f.id, f.name, f.plan, f.size, f.website, f.industry, f.spend, f.remoteCreated)
-	return err
+	attrs := f.customAttrs
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
+	rawAttrs, err := json.Marshal(attrs)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE companies SET name = $2, plan = $3, size = $4, website = $5, industry = $6, monthly_spend = $7,
+		remote_created_at = $8, custom_attributes = $9, updated_at = now() WHERE id = $1`,
+		f.id, f.name, f.plan, f.size, f.website, f.industry, f.spend, f.remoteCreated, rawAttrs)
+	if err != nil {
+		return err
+	}
+	return invalidateSegmentCounts(ctx, tx, "company")
 }
 
 // saveCompany creates the company with this company_id, or changes it.
@@ -287,7 +347,9 @@ func (s *Service) saveCompany(w http.ResponseWriter, r *http.Request, _ auth.Use
 		if err != nil {
 			return f, err
 		}
-		body.apply(&f, wrong)
+		if err := body.apply(ctx, tx, &f, wrong); err != nil {
+			return f, err
+		}
 		wrong.Time("remote_created_at", body.RemoteCreatedAt, &f.remoteCreated)
 		return f, wrong.Err()
 	})
@@ -304,7 +366,9 @@ func (s *Service) updateCompany(w http.ResponseWriter, r *http.Request, _ auth.U
 			return f, err
 		}
 		wrong := compat.Problems{}
-		body.apply(&f, wrong)
+		if err := body.apply(ctx, tx, &f, wrong); err != nil {
+			return f, err
+		}
 		return f, wrong.Err()
 	})
 }
@@ -340,6 +404,9 @@ func (s *Service) deleteCompany(w http.ResponseWriter, r *http.Request, u auth.U
 		}
 		if tag.RowsAffected() == 0 {
 			return errCompany
+		}
+		if err := invalidateSegmentCounts(r.Context(), tx, "company"); err != nil {
+			return err
 		}
 		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.CompanyDeleted, Subject: id})
 	})

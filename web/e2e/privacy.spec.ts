@@ -124,7 +124,7 @@ for (const [locale, theme, width] of [['en', 'light', 1280], ['he', 'dark', 1280
     await page.setViewportSize({ width, height: 800 })
     await open(page, '/app/team', locale, theme)
     const tabs = page.getByRole('tab')
-    for (const [i, ready] of [[4, page.locator('[data-retention]')], [5, page.locator('[data-action]').first()]] as const) {
+    for (const [i, ready] of [[5, page.locator('[data-retention]')], [6, page.locator('[data-action]').first()]] as const) {
       await tabs.nth(i).click()
       await expect(ready).toBeVisible()
       await checkPage(page)

@@ -33,7 +33,8 @@ type filter struct {
 	Team     string `json:"team"`     // any, mine, none or an id
 	Sort     string `json:"sort"`
 
-	mentioned bool // only those with a note that mentions u
+	mentioned bool  // only those with a note that mentions u
+	tag       int64 // optional tag id filter
 }
 
 var (
@@ -70,6 +71,9 @@ func (f filter) sql(u auth.User, q *compat.Query) string {
 	}
 	if f.mentioned {
 		condition += " AND c.id IN (SELECT m.conversation_id FROM mentions m WHERE m.person = " + q.Arg(u.Number) + ")"
+	}
+	if f.tag > 0 {
+		condition += " AND EXISTS (SELECT FROM conversation_tags ct WHERE ct.conversation_id = c.id AND ct.tag_id = " + q.Arg(f.tag) + ")"
 	}
 	switch f.Assignee {
 	case "any":
@@ -150,6 +154,8 @@ type row struct {
 	EmailParts []emailPart `json:"emailParts"`
 	// Clocks are about the response targets: the newest of each kind.
 	Clocks []sla.Shown `json:"clocks"`
+	// Tags attached to the conversation.
+	Tags []named `json:"tags"`
 
 	number int64
 	key    string
@@ -170,7 +176,8 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 					AND (p.body IS NOT NULL OR p.kind IN ('source', 'comment', 'note', 'quick_reply')) ORDER BY p.created_at DESC, p.id DESC LIMIT 1),
 			EXISTS (SELECT FROM mentions m WHERE m.conversation_id = c.id AND m.person = %[5]d AND m.seen_at IS NULL),
 			EXISTS (SELECT FROM notifications n WHERE n.conversation_id = c.id AND n.person = %[5]d AND n.read_at IS NULL),
-			coalesce((SELECT jsonb_agg(jsonb_build_object('part', m.part_id::text, 'name', m.name) ORDER BY m.part_id, m.name) FROM mentions m WHERE m.conversation_id = c.id), '[]')
+			coalesce((SELECT jsonb_agg(jsonb_build_object('part', m.part_id::text, 'name', m.name) ORDER BY m.part_id, m.name) FROM mentions m WHERE m.conversation_id = c.id), '[]'),
+			coalesce((SELECT jsonb_agg(jsonb_build_object('id', tg.id::text, 'name', tg.name) ORDER BY lower(tg.name), tg.id) FROM conversation_tags ct JOIN tags tg ON tg.id = ct.tag_id WHERE ct.conversation_id = c.id), '[]')
 		FROM picked c LEFT JOIN users u ON u.number = c.assignee LEFT JOIN teams t ON t.id = c.team
 		ORDER BY c.key %[3]s, c.id %[3]s`, condition, key, direction, most, u.Number), args...)
 	if err != nil {
@@ -180,7 +187,7 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
-		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions)
+		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.Tags)
 		c.EmailParts = []emailPart{}
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
@@ -206,6 +213,14 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 	q := httpapi.ReadQuery(r)
 	f := filter{State: cmp.Or(q.OneOf("state", states...), "open"), Assignee: cmp.Or(q.Text("assignee"), "any"),
 		Team: cmp.Or(q.Text("team"), "any"), Sort: cmp.Or(q.OneOf("sort", sorts...), "newest"), mentioned: q.Bool("mentioned")}
+	if tagText := q.Text("tag"); tagText != "" {
+		id, ok := httpapi.ParseID(tagText)
+		if !ok {
+			q.Wrong("tag", "It must be a tag id.")
+		} else {
+			f.tag = id
+		}
+	}
 	wrong := map[string]string{}
 	f.check(wrong)
 	for _, name := range []string{"assignee", "team"} {
@@ -339,8 +354,22 @@ func (s *Service) views(w http.ResponseWriter, r *http.Request, u auth.User) err
 	if err != nil {
 		return err
 	}
+	tagRows, err := s.DB.Query(ctx, `SELECT t.id::text, t.name,
+		(SELECT count(*) FROM conversation_tags ct JOIN conversations c ON c.id = ct.conversation_id
+		 WHERE ct.tag_id = t.id AND c.state = 'open' AND `+u.Access.ConversationsSQL("c", u.Number)+`)
+		FROM tags t ORDER BY lower(t.name), t.id`)
+	if err != nil {
+		return err
+	}
+	tagViews, err := pgx.CollectRows(tagRows, func(r pgx.CollectableRow) (teamView, error) {
+		var tv teamView
+		return tv, r.Scan(&tv.ID, &tv.Name, &tv.Open)
+	})
+	if err != nil {
+		return err
+	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"mentions": mentions, "mine": mine, "myTeams": team, "unassigned": unassigned, "all": all,
-		"teams": append([]teamView{}, theirs...), "saved": append([]view{}, saved...)})
+		"teams": append([]teamView{}, theirs...), "saved": append([]view{}, saved...), "tags": append([]teamView{}, tagViews...)})
 	return nil
 }
 

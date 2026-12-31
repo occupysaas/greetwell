@@ -69,6 +69,14 @@ func (s *Service) appContacts(w http.ResponseWriter, r *http.Request, _ auth.Use
 	q := httpapi.ReadQuery(r)
 	text, after := readSearch(q)
 	view := q.OneOf("view", "users", "leads", "archived")
+	tagText, segmentID := q.Text("tag"), q.Text("segment")
+	var tagID int64
+	if tagText != "" {
+		var ok bool
+		if tagID, ok = httpapi.ParseID(tagText); !ok {
+			q.Wrong("tag", "It must be a tag id.")
+		}
+	}
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -81,6 +89,16 @@ func (s *Service) appContacts(w http.ResponseWriter, r *http.Request, _ auth.Use
 	}
 	if view == "users" || view == "leads" {
 		condition += " AND c.role = " + search.Arg(strings.TrimSuffix(view, "s"))
+	}
+	if tagID > 0 {
+		condition += " AND EXISTS (SELECT FROM contact_tags ct WHERE ct.contact_id = c.id AND ct.tag_id = " + search.Arg(tagID) + ")"
+	}
+	if segmentID != "" {
+		segCond, err := s.segmentConditionInto(r.Context(), "contact", segmentID, search)
+		if err != nil {
+			return err
+		}
+		condition += " AND (" + segCond + ")"
 	}
 	if after > 0 {
 		condition += " AND c.seq < " + search.Arg(after)
@@ -144,11 +162,29 @@ type companySummary struct {
 func (s *Service) appCompanies(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	q := httpapi.ReadQuery(r)
 	text, after := readSearch(q)
+	tagText, segmentID := q.Text("tag"), q.Text("segment")
+	var tagID int64
+	if tagText != "" {
+		var ok bool
+		if tagID, ok = httpapi.ParseID(tagText); !ok {
+			q.Wrong("tag", "It must be a tag id.")
+		}
+	}
 	if err := q.Err(); err != nil {
 		return err
 	}
 	search := &compat.Query{}
 	condition := words(search, text, "f.name", "f.company_id")
+	if tagID > 0 {
+		condition += " AND EXISTS (SELECT FROM company_tags ct WHERE ct.company_id = f.id AND ct.tag_id = " + search.Arg(tagID) + ")"
+	}
+	if segmentID != "" {
+		segCond, err := s.segmentConditionInto(r.Context(), "company", segmentID, search)
+		if err != nil {
+			return err
+		}
+		condition += " AND (" + segCond + ")"
+	}
 	if after > 0 {
 		condition += " AND f.seq < " + search.Arg(after)
 	}
@@ -190,7 +226,9 @@ func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User
 	}
 	wrong := compat.Problems{}
 	f := firm{id: compat.NewID()}
-	companyRequest{Name: body.Name, Website: body.Website, Industry: body.Industry, Plan: body.Plan, Size: body.Size}.apply(&f, wrong)
+	if err := (companyRequest{Name: body.Name, Website: body.Website, Industry: body.Industry, Plan: body.Plan, Size: body.Size}).apply(r.Context(), s.DB, &f, wrong); err != nil {
+		return err
+	}
 	var companyID *string
 	wrong.Text("companyId", body.CompanyID, compat.ShortText, &companyID)
 	if f.name == nil && wrong["name"] == "" {
@@ -211,6 +249,7 @@ func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User
 	if err != nil {
 		return err
 	}
+	_, _ = s.DB.Exec(r.Context(), "UPDATE segments SET counted_at = NULL WHERE model = 'company' AND counted_at IS NOT NULL")
 	httpapi.JSON(w, http.StatusCreated, companySummary{ID: f.id, CompanyID: *companyID, Name: f.name})
 	return nil
 }

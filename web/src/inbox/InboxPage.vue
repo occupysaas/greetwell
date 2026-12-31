@@ -102,12 +102,13 @@ const all = computed<View[]>(() => {
     ...(v?.teams ?? []).map((team) => one(`team-${team.id}`, team.name, team.open, { team: team.id })),
     one('unassigned', t('inbox.unassigned'), v?.unassigned, { assignee: 'none' }),
     one('all', t('inbox.all'), v?.all, {}),
+    ...(v?.tags ?? []).map((tg) => one(`tag-${tg.id}`, `#${tg.name}`, tg.open, { tag: tg.id })),
     ...(v?.saved ?? []).map((saved) => ({ key: `saved-${saved.id}`, label: saved.name, open: saved.open, filter: { state: saved.state, assignee: saved.assignee, team: saved.team, sort: saved.sort }, saved })),
   ]
 })
 /** The saved view that is shown, or else the standard one with this person and team. */
 const current = computed(() => search.value ? undefined : all.value.find((v) => v.saved && sameFilter(v.filter, filter.value))
-  ?? all.value.find((v) => !v.saved && v.filter.assignee === filter.value.assignee && v.filter.team === filter.value.team && !v.filter.mentioned === !filter.value.mentioned))
+  ?? all.value.find((v) => !v.saved && v.filter.assignee === filter.value.assignee && v.filter.team === filter.value.team && !v.filter.mentioned === !filter.value.mentioned && (v.filter.tag ?? '') === (filter.value.tag ?? '')))
 const chosen = computed({
   get: () => current.value?.key ?? '',
   set: (key) => {

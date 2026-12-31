@@ -2,7 +2,7 @@ import type { LocationQuery } from 'vue-router'
 import type { Schemas } from '../api/client'
 
 /** What a view shows. It is in the address, so a view is only a link. */
-export type Filter = Omit<Schemas['InboxViewChange'], 'name'> & { mentioned?: boolean }
+export type Filter = Omit<Schemas['InboxViewChange'], 'name'> & { mentioned?: boolean; tag?: string }
 export const states = ['open', 'snoozed', 'closed'] as const
 export const sorts = ['newest', 'waiting', 'due'] as const
 export const standard: Filter = { state: 'open', assignee: 'me', team: 'any', sort: 'newest' }
@@ -16,7 +16,8 @@ export const readFilter = (query: LocationQuery): Filter => ({
   team: idOr(['any', 'mine', 'none'], query.team, standard.team),
   sort: oneOf(sorts, query.sort, standard.sort),
   ...(query.mentioned === 'true' && { mentioned: true }),
+  ...(typeof query.tag === 'string' && /^[1-9]\d{0,17}$/.test(query.tag) && { tag: query.tag }),
 })
 /** The query of an address, without what is standard. */
 export const writeFilter = (f: Filter) => Object.fromEntries((Object.keys({ ...standard, ...f }) as (keyof Filter)[]).filter((k) => f[k] !== standard[k]).map((k) => [k, String(f[k])]))
-export const sameFilter = (a: Filter, b: Filter) => !a.mentioned === !b.mentioned && (Object.keys(standard) as (keyof Filter)[]).every((k) => a[k] === b[k])
+export const sameFilter = (a: Filter, b: Filter) => !a.mentioned === !b.mentioned && (a.tag ?? '') === (b.tag ?? '') && (Object.keys(standard) as (keyof Filter)[]).every((k) => a[k] === b[k])

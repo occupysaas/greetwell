@@ -12,13 +12,23 @@ import ContactMarks from './ContactMarks.vue'
 import PersonAvatar from './PersonAvatar.vue'
 import { nameOf } from './text'
 
-const props = defineProps<{ view: 'users' | 'leads' | 'archived'; search: string }>()
+const props = defineProps<{ view: 'users' | 'leads' | 'archived'; search: string; tag?: string; segment?: string }>()
 const { t } = useI18n()
 const list = useCursorList<Schemas['ContactSummary']>(async (cursor) => {
-  const { data } = await api.GET('/api/greetwell/1/contacts', { params: { query: { view: props.view, ...(props.search && { q: props.search }), ...(cursor && { cursor }) } } })
+  const { data } = await api.GET('/api/greetwell/1/contacts', {
+    params: {
+      query: {
+        view: props.view,
+        ...(props.search && { q: props.search }),
+        ...(props.tag && { tag: props.tag }),
+        ...(props.segment && { segment: props.segment }),
+        ...(cursor && { cursor }),
+      },
+    },
+  })
   return data && { results: data.contacts, _links: { next: data.next ?? undefined } }
 })
-watch(() => props.search, list.restart, { immediate: true })
+watch(() => [props.search, props.tag, props.segment], list.restart, { immediate: true })
 useLive((change) => change.kind === 'contact', list.refresh)
 defineExpose({ reload: list.reload })
 </script>

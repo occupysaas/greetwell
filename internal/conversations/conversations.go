@@ -6,6 +6,7 @@ package conversations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/access"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/notifications"
@@ -73,6 +75,8 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /conversations/{conversation_id}/parts", s.may(edit, s.manage))
 	mux.HandleFunc("POST /conversations/{conversation_id}/customers", s.may(edit, s.addContact))
 	mux.HandleFunc("DELETE /conversations/{conversation_id}/customers/{contact_id}", s.may(edit, s.removeContact))
+	mux.HandleFunc("POST /conversations/{conversation_id}/tags", s.may(edit, s.attachTag))
+	mux.HandleFunc("DELETE /conversations/{conversation_id}/tags/{tag_id}", s.may(edit, s.detachTag))
 	mux.HandleFunc("POST /messages", s.may(edit, s.message))
 	mux.HandleFunc("GET "+auth.Path+"/files/{id}", s.may(see, s.file))
 	mux.HandleFunc("GET "+auth.Path+"/inbox", s.may(see, s.inbox))
@@ -115,9 +119,11 @@ type talk struct {
 	snoozedUntil *time.Time
 	waitingSince *time.Time
 	read         bool
-	title        *string
-	assignee     *int64
-	team         *int64
+	// title, assignee, team and custom attributes.
+	title       *string
+	assignee    *int64
+	team        *int64
+	customAttrs map[string]any
 	// queued waits until someone in the team is free.
 	queued bool
 	// from is the team before the change.
@@ -145,11 +151,13 @@ type assigned struct{ part, person int64 }
 // open reads and locks a conversation, if the condition sees allows it.
 func open(ctx context.Context, tx pgx.Tx, id int64, sees string) (*talk, error) {
 	t := &talk{id: id}
-	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee, team, team, queued, due_at FROM conversations c WHERE id = $1 AND "+sees+" FOR UPDATE", id).
-		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.from, &t.queued, &t.due)
+	var rawAttrs []byte
+	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee, team, team, queued, due_at, custom_attributes FROM conversations c WHERE id = $1 AND "+sees+" FOR UPDATE", id).
+		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.from, &t.queued, &t.due, &rawAttrs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errConversation
 	}
+	t.customAttrs = contacts.ParseStoredAttributes(rawAttrs)
 	return t, err
 }
 
@@ -160,8 +168,16 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	if err := t.follow(ctx, tx); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, active_at = greatest(active_at, $10), due_at = $11, updated_at = now() WHERE id = $1",
-		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote, t.due)
+	attrs := t.customAttrs
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
+	rawAttrs, err := json.Marshal(attrs)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "UPDATE conversations SET state = $2, snoozed_until = $3, waiting_since = $4, read = $5, title = $6, assignee = $7, team = $8, queued = $9, active_at = greatest(active_at, $10), due_at = $11, custom_attributes = $12, updated_at = now() WHERE id = $1",
+		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote, t.due, rawAttrs)
 	if err != nil {
 		return err
 	}
