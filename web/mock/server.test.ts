@@ -96,6 +96,11 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   deleteConversation: { path: { conversation_id: '101' } },
   manageConversation: { path: { conversation_id: '101' }, body: { message_type: 'close', type: 'admin', admin_id: '1' } },
   replyConversation: { path: { conversation_id: '101' }, body: { message_type: 'comment', type: 'admin', admin_id: '1', body: '<p>Hello</p>' } },
+  createMailbox: { body: { name: 'Billing', address: 'billing@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: false, handoff_delay_seconds: 120 } },
+  updateMailbox: { path: { id: '61' }, body: { name: 'Support Desk', address: 'support@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: true, handoff_delay_seconds: 90 } },
+  deleteMailbox: { path: { id: '61' } },
+  rotateMailboxToken: { path: { id: '61' } },
+  ingestMailboxEmail: { path: { id: '61' }, body: { raw: 'From: rosa@example.com\r\nTo: support@example.com\r\nSubject: Hi\r\n\r\nHello\r\n' } },
 }
 const redirects = new Set<OperationId>(['startSingleSignOn', 'finishSingleSignOn', 'signedOut'])
 

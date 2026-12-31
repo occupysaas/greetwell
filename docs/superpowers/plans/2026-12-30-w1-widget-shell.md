@@ -2,7 +2,7 @@
 
 **Goal:** deliver a fast, Shadow-DOM-isolated, accessible, translatable embeddable website widget shell (`<= 3 KiB` gzip loader, `<= 25 KiB` gzip widget), its public config & script endpoints, administrator customization UI, and optional sanitized `window.intercomSettings` adapter.
 
-**Architecture:** Migration `0015_widget.sql` adds the single-row `widget_settings` table. `internal/widget` serves `GET/PUT /api/greetwell/1/widget/settings` (administrator-only, audited via `audit.WidgetChanged`), public `GET /widget/config` (CORS + origin allowlist), and `/widget/{loader,widget}.js` embedded from `widget/dist/` (`widget/embed.go`). `widget/` builds zero-dependency vanilla TypeScript bundles via `widget/build.mjs` enforcing gzip size budgets. `web/src/admin/WidgetSettings.vue` + `WidgetForm.vue` provide the administrator UI inside `TeamPage.vue`.
+**Architecture:** Migration `0016_widget.sql` adds the single-row `widget_settings` table. `internal/widget` serves `GET/PUT /api/greetwell/1/widget/settings` (administrator-only, audited via `audit.WidgetChanged`), public `GET /widget/config` (CORS + origin allowlist), and `/widget/{loader,widget}.js` embedded from `widget/dist/` (`widget/embed.go`). `widget/` builds zero-dependency vanilla TypeScript bundles via `widget/build.mjs` enforcing gzip size budgets. `web/src/admin/WidgetSettings.vue` + `WidgetForm.vue` provide the administrator UI inside `TeamPage.vue`.
 
 **Spec:** [W1 design](../specs/2026-12-30-w1-widget-shell-design.md)
 
@@ -23,7 +23,7 @@
 
 ## Tasks
 
-- [x] **1. Storage, audit & OpenAPI contract:** migration `0015_widget.sql`, `audit.WidgetChanged`, `internal/httpapi` `/widget` exemption, `api/own.json` + generated OpenAPI/Go/TS types.
+- [x] **1. Storage, audit & OpenAPI contract:** migration `0016_widget.sql`, `audit.WidgetChanged`, `internal/httpapi` `/widget` exemption, `api/own.json` + generated OpenAPI/Go/TS types.
 - [x] **2. Go widget service & server wiring:** `internal/widget` (`GET/PUT /api/greetwell/1/widget/settings`, `GET /widget/config`, `/widget/*` static serving with cross-origin CORP), `internal/server` & `cmd/greetwell` wiring, Go + Postgres 18 tests.
 - [x] **3. Embeddable widget (`widget/`):** `settings.ts`, `i18n.ts`, `styles.ts`, `widget.ts`, `loader.ts`, `build.mjs` (with gzip budget check), `embed.go`, `Dockerfile` & `web/package.json` integration, Vitest unit & budget tests.
 - [x] **4. Admin UI & locales (`web/`):** `WidgetSettings.vue`, `WidgetForm.vue`, `TeamPage.vue` tab, `LogList.vue` field formatting, all 5 locale files (`en`, `de`, `fr`, `pt-BR`, `he`), mock server handlers & contract tests.

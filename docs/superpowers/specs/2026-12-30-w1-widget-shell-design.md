@@ -52,7 +52,7 @@ No other `window.intercomSettings` fields (such as user identity or custom attri
 
 ## Storage
 
-Migration `0015_widget.sql` (leaving `0014` for R1 `#63`) adds the single-row `widget_settings` table (`only_one boolean PRIMARY KEY DEFAULT true CHECK (only_one)`) seeded with accessible defaults (`enabled = true`, `accent_color = '#1a56db'`, `background_color = '#ffffff'`, `position = 'right'`, paddings `20`, title `'Support'`, greeting `'Hi! How can we help?'`, `default_language = 'en'`, all 5 locales enabled, `allowed_origins = '{}'`, `intercom_compat = false`).
+Migration `0016_widget.sql` (leaving `0014` for R1 `#63`) adds the single-row `widget_settings` table (`only_one boolean PRIMARY KEY DEFAULT true CHECK (only_one)`) seeded with accessible defaults (`enabled = true`, `accent_color = '#1a56db'`, `background_color = '#ffffff'`, `position = 'right'`, paddings `20`, title `'Support'`, greeting `'Hi! How can we help?'`, `default_language = 'en'`, all 5 locales enabled, `allowed_origins = '{}'`, `intercom_compat = false`).
 
 ## Accessibility, RTL & mobile behavior
 

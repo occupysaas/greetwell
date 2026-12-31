@@ -489,4 +489,56 @@ export const handlers: Handlers = {
     state.conversations = state.conversations.filter((c) => c.id !== id)
     return { id, object: 'conversation', deleted: true }
   },
+
+  listMailboxes: ({ state }) => ({ mailboxes: state.mailboxes }),
+  createMailbox: ({ state, body }) => {
+    const ts = now()
+    if (body.is_default) state.mailboxes.forEach((m) => { m.is_default = false })
+    const mb: Schemas['Mailbox'] = {
+      id: String(state.nextId++),
+      name: body.name,
+      address: body.address.toLowerCase(),
+      reply_domain: (body.reply_domain ?? '').toLowerCase(),
+      enabled: body.enabled ?? true,
+      is_default: body.is_default ?? false,
+      handoff_delay_seconds: body.handoff_delay_seconds ?? 120,
+      created_at: ts,
+      updated_at: ts,
+    }
+    state.mailboxes.push(mb)
+    return { ...mb, ingest_token: `gw_in_mock_${mb.id}` }
+  },
+  updateMailbox: ({ state, params, body }) => {
+    const mb = find(state.mailboxes, params.id)
+    if (body.is_default) state.mailboxes.forEach((m) => { if (m.id !== mb.id) m.is_default = false })
+    Object.assign(mb, {
+      name: body.name,
+      address: body.address.toLowerCase(),
+      reply_domain: (body.reply_domain ?? '').toLowerCase(),
+      ...(body.enabled !== undefined && { enabled: body.enabled }),
+      ...(body.is_default !== undefined && { is_default: body.is_default }),
+      ...(body.handoff_delay_seconds !== undefined && { handoff_delay_seconds: body.handoff_delay_seconds }),
+      updated_at: now(),
+    })
+    return mb
+  },
+  deleteMailbox: ({ state, params }) => {
+    const mb = find(state.mailboxes, params.id)
+    state.mailboxes = state.mailboxes.filter((m) => m.id !== mb.id)
+    return undefined
+  },
+  rotateMailboxToken: ({ state, params }) => {
+    const mb = find(state.mailboxes, params.id)
+    return { ...mb, ingest_token: `gw_in_rotated_${mb.id}` }
+  },
+  listIgnoredEmails: ({ state, query }) => {
+    const reason = query.get('reason')
+    const mailboxID = query.get('mailbox_id')
+    const items = state.ignoredEmails.filter((item) => (!reason || item.reason === reason) && (!mailboxID || item.mailbox_id === mailboxID))
+    return { ignored_emails: items, next: null }
+  },
+  ingestMailboxEmail: ({ state, params }) => {
+    find(state.mailboxes, params.id)
+    return { status: 'created', conversation_id: '101', part_id: '1011' }
+  },
 }

@@ -171,7 +171,9 @@ export function resolveSettings(opts: {
   const accentColor = sanitizeHex(gw.accentColor, sanitizeHex(srv.accent_color, '#1a56db'))
   const backgroundColor = sanitizeHex(gw.backgroundColor, sanitizeHex(srv.background_color, '#ffffff'))
   const title = sanitizeText(gw.title, 80, sanitizeText(srv.title, 80, 'Support'))
-  const greeting = sanitizeText(gw.greeting, 300, sanitizeText(srv.greeting, 300, 'Hi! How can we help?'))
+  // Administrators can leave the greeting empty.
+  const serverGreeting = typeof srv.greeting === 'string' ? sanitizeText(srv.greeting, 300, '') : 'Hi! How can we help?'
+  const greeting = sanitizeText(gw.greeting, 300, serverGreeting)
   const customLauncherSelector = sanitizeSelector(
     gw.customLauncherSelector ?? ic.custom_launcher_selector,
   )

@@ -27,6 +27,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/conversations"
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/mail"
+	"github.com/occupysaas/greetwell/internal/mailbox"
 	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/server"
@@ -250,10 +251,23 @@ func run(ctx context.Context, ready func(address string)) error {
 	go func() { conversations.Wake(ctx, db); close(waking) }()
 	telling := make(chan struct{})
 	go func() { notifications.Emails{DB: db, Mail: post, Site: site}.Run(ctx); close(telling) }()
+	mailing := make(chan struct{})
+	go func() { mailbox.Worker{DB: db, Mail: post}.Run(ctx); close(mailing) }()
 	cleaning := make(chan struct{})
 	go func() { retention.Run(ctx, db); close(cleaning) }()
-	defer func() { stop(); <-listening; <-waking; <-telling; <-cleaning }()
-	handler, err := server.New(server.Config{App: web.Dist(), Widget: widget.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, OIDC: oidc, Proxies: networks})
+	defer func() {
+		stop()
+		<-listening
+		<-waking
+		<-telling
+		<-mailing
+		<-cleaning
+	}()
+	var notifFrom string
+	if post != nil {
+		notifFrom = post.FromAddress()
+	}
+	handler, err := server.New(server.Config{App: web.Dist(), Widget: widget.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, NotificationFrom: notifFrom, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}
@@ -459,6 +473,9 @@ func deleteContacts(ctx context.Context, args []string, in io.Reader, out io.Wri
 	}
 	if *restored {
 		if err := notifications.Drop(ctx, db); err != nil {
+			return err
+		}
+		if err := mailbox.DropOutbox(ctx, db); err != nil {
 			return err
 		}
 	}

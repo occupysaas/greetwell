@@ -107,6 +107,7 @@ function happened(p: Part) {
   return ''
 }
 const named = (p: Part) => item.value?.mentions.filter((m) => m.part === p.id).map((m) => m.name) ?? []
+const emailMeta = (p: Part) => item.value?.emailParts.find((e) => e.part === p.id)
 const picture = (a: Schemas['part_attachment']) => /^image\/(png|jpeg|gif|webp)$/.test(a.content_type ?? '')
 /** Files come from the site that the page is from, whatever address it has. */
 const fileAddress = (a: Schemas['part_attachment']) => (URL.canParse(a.url ?? '') ? new URL(a.url!).pathname : undefined)
@@ -216,6 +217,16 @@ useKeys(1, {
             <p v-if="p.part_type === 'source' && conversation.source?.subject" dir="auto" class="mb-2 font-bold wrap-anywhere">{{ conversation.source.subject }}</p>
             <p v-if="p.redacted" class="italic">{{ t('inbox.redacted') }}</p>
             <MessageText v-if="p.body" :html="p.body" :names="p.part_type === 'note' ? named(p) : []" />
+            <details v-if="emailMeta(p)?.quotedHtml" class="mt-2 border-t border-hair pt-2 text-sm" data-quoted-email>
+              <summary class="cursor-pointer font-bold text-muted">{{ t('inbox.quotedText') }}</summary>
+              <div class="mt-2 text-muted"><MessageText :html="emailMeta(p)!.quotedHtml!" /></div>
+            </details>
+            <p v-if="emailMeta(p)?.droppedFiles?.length" class="mt-2 rounded border border-hair px-2 py-1 text-sm text-muted wrap-anywhere" data-dropped-files>
+              {{ t('inbox.droppedFiles', { files: emailMeta(p)!.droppedFiles!.join(', ') }) }}
+            </p>
+            <p v-if="emailMeta(p)?.sendError" role="alert" class="mt-2 rounded border border-accent bg-accent-soft px-2 py-1 text-sm font-bold text-accent wrap-anywhere" data-send-error>
+              {{ t('inbox.emailNotSent', { reason: emailMeta(p)!.sendError }) }}
+            </p>
             <ul v-if="p.metadata?.quick_reply_options?.length" class="mt-2 flex flex-wrap gap-2" :aria-label="t('inbox.choices')">
               <li v-for="o in p.metadata.quick_reply_options" :key="o.uuid" class="rounded border border-hair px-2 py-1 text-sm wrap-anywhere"><bdi>{{ o.text }}</bdi></li>
             </ul>

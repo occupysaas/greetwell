@@ -30,6 +30,11 @@ describe('W1 widget settings & Intercom compatibility adapter', () => {
     expect(out.languageOverride).toBeNull()
   })
 
+  it('keeps a greeting that an administrator left empty', () => {
+    expect(resolveSettings({ server: { ...DEFAULT_PUBLIC_CONFIG, greeting: '' } }).greeting).toBe('')
+    expect(resolveSettings({ server: {} }).greeting).not.toBe('')
+  })
+
   it('accepts and sanitizes the 7 documented window.intercomSettings keys when opted in', () => {
     const out = resolveSettings({
       server: { ...DEFAULT_PUBLIC_CONFIG, intercom_compat: true },
