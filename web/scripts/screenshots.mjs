@@ -65,8 +65,8 @@ execFileSync('docker', ['exec', 'greetwell-test-db', 'psql', '-qU', 'postgres', 
 // It is always about half past two in the pictures.
 const offset = new Date().getUTCHours() - 14
 const timezoneId = `Etc/GMT${offset < 0 ? offset : `+${offset}`}`
-async function picture(file, { path, locale = 'en', theme = 'light', width = 1280, height = 800, before }) {
-  const context = await browser.newContext({ baseURL: site, storageState: await signedIn.storageState(), viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1.5, locale, timezoneId, reducedMotion: 'reduce' })
+async function picture(file, { path, locale = 'en', theme = 'light', width = 1280, height = 800, zone = timezoneId, before }) {
+  const context = await browser.newContext({ baseURL: site, storageState: await signedIn.storageState(), viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1.5, locale, timezoneId: zone, reducedMotion: 'reduce' })
   await context.addInitScript(([l, t]) => {
     localStorage.setItem('greetwell.locale', l)
     localStorage.setItem('greetwell.theme', t)
@@ -92,4 +92,20 @@ await picture('conversation', { path: `${inbox}&conversation=${main}`, height: 8
 } })
 await picture('contact', { path: `/app/contacts?contact=${rosa}`, height: 830, before: (page) => page.getByRole('dialog').getByText('Lakeside Cycling Club').first().waitFor() })
 await picture('inbox-hebrew-phone', { path: inbox, locale: 'he', width: 390, height: 780, before: rows })
+
+// Two months of closed conversations for the reports, after the pictures of the inbox. The
+// numbers go up and down in the same way each time, with fewer at weekends.
+execFileSync('docker', ['exec', 'greetwell-test-db', 'psql', '-qU', 'postgres', '-v', 'ON_ERROR_STOP=1', process.env.DATABASE, '-c', `
+  WITH days AS (SELECT d, date_trunc('day', now(), 'UTC') - d * interval '1 day' AS day FROM generate_series(1, 59) d),
+  begun AS (
+    INSERT INTO conversations (delivered_as, state, read, team, created_at, active_at)
+    SELECT 'customer_initiated', 'closed', true, CASE WHEN n % 3 = 0 THEN ${workshop} ELSE ${desk} END, at, at + interval '6 hours'
+    FROM days, generate_series(1, CASE WHEN extract(isodow FROM day) > 5 THEN 1 + d % 2 ELSE 4 + d * 7 % 5 - d / 20 END) n, LATERAL (SELECT day + interval '9 hours' + n * interval '47 minutes' AS at) t
+    RETURNING id, created_at),
+  known AS (INSERT INTO conversation_contacts (conversation_id, contact_id) SELECT id, '${noa}' FROM begun)
+  INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, state, created_at)
+  SELECT b.id, s.kind, s.kind <> 'close', s.author, CASE WHEN s.author = 'user' THEN '${noa}' END, CASE WHEN s.author = 'admin' THEN 1 + b.id % 3 END, s.body, s.body, CASE WHEN s.kind = 'close' THEN 'closed' ELSE 'open' END, b.created_at + s.after * interval '1 minute'
+  FROM begun b, LATERAL (VALUES (1, 'source', 'user', 'A question', 0), (2, 'comment', 'admin', 'An answer', 12 + b.id * 17 % 90), (3, 'close', 'admin', '', 150 + b.id * 31 % 400)) s (n, kind, author, body, after)
+  ORDER BY b.id, s.n`])
+await picture('reports', { path: '/app/reports', height: 1024, zone: 'Europe/Berlin', before: (page) => page.locator('[data-report] figure svg[role=img]').waitFor() })
 await browser.close()
