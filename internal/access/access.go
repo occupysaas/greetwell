@@ -22,10 +22,11 @@ const (
 	WriteSharedReplies  Permission = "write_shared_replies"
 	ExportContacts      Permission = "export_contacts"
 	SeeTeammateNumbers  Permission = "see_teammate_numbers"
+	WriteHelpCenter     Permission = "write_help_center"
 )
 
 // Permissions are all there are.
-var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies, ExportContacts, SeeTeammateNumbers}
+var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies, ExportContacts, SeeTeammateNumbers, WriteHelpCenter}
 
 // needs are permissions that make no sense without another.
 var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts: SeeContacts, WriteSharedReplies: WriteConversations, ExportContacts: SeeContacts}
@@ -79,6 +80,7 @@ var refusals = map[Permission]string{
 	WriteSharedReplies:  "Your role doesn't let you change shared replies.",
 	ExportContacts:      "Your role doesn't let you export contacts.",
 	SeeTeammateNumbers:  "Your role doesn't let you see numbers about single teammates.",
+	WriteHelpCenter:     "Your role doesn't let you write or publish help articles.",
 }
 
 // May says whether someone has the permission.

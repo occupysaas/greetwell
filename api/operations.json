@@ -21,21 +21,6 @@
       "listSegmentsForAContact",
       "ListAttachedSegmentsForCompanies"
     ],
-    "H1": [
-      "listArticles",
-      "createArticle",
-      "retrieveArticle",
-      "updateArticle",
-      "deleteArticle",
-      "searchArticles",
-      "listAllCollections",
-      "createCollection",
-      "retrieveCollection",
-      "updateCollection",
-      "deleteCollection",
-      "listHelpCenters",
-      "retrieveHelpCenter"
-    ],
     "V6": [
       "convertConversationToTicket",
       "listTicketTypes",
@@ -106,6 +91,21 @@
       "setAwayAdmin",
       "listTeams",
       "retrieveTeam"
+    ],
+    "H1": [
+      "listArticles",
+      "createArticle",
+      "retrieveArticle",
+      "updateArticle",
+      "deleteArticle",
+      "searchArticles",
+      "listAllCollections",
+      "createCollection",
+      "retrieveCollection",
+      "updateCollection",
+      "deleteCollection",
+      "listHelpCenters",
+      "retrieveHelpCenter"
     ]
   }
 }
