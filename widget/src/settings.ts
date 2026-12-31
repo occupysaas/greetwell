@@ -22,6 +22,7 @@ export interface PublicWidgetConfig {
 
 export interface ResolvedWidgetSettings {
   enabled: boolean
+  userJwt?: string | (() => string | Promise<string>)
   baseUrl: string
   appId: string
   accentColor: string
@@ -128,7 +129,7 @@ export const DEFAULT_PUBLIC_CONFIG: PublicWidgetConfig = {
 
 /**
  * Merges server public config with window.greetwellSettings and (strictly when
- * opted-in) the 7 documented layout/locale keys of window.intercomSettings.
+ * opted-in) the supported keys of window.intercomSettings.
  */
 export function resolveSettings(opts: {
   server: Partial<PublicWidgetConfig> | null | undefined
@@ -155,6 +156,10 @@ export function resolveSettings(opts: {
     sanitizeBaseUrl(opts.scriptBaseUrl) ||
     ''
 
+  const jwt = gw.userJwt !== undefined ? gw.userJwt : ic.intercom_user_jwt
+  // A malformed token must not turn a signed-in user into a visitor.
+  const userJwt = typeof jwt === 'function' ? jwt as () => string | Promise<string>
+    : jwt === undefined || typeof jwt === 'string' ? jwt : ''
   const appId = sanitizeAppId(gw.appId ?? ic.app_id)
   const position = sanitizePosition(
     gw.position ?? ic.alignment,
@@ -192,6 +197,7 @@ export function resolveSettings(opts: {
   return {
     enabled: srv.enabled !== false,
     baseUrl,
+    userJwt,
     appId,
     accentColor,
     backgroundColor,

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import AxeBuilder from '@axe-core/playwright'
@@ -226,5 +227,51 @@ test('embedded widget isolates hostile host CSS, supports keyboard, RTL Hebrew, 
     }
   } finally {
     hostServer.close()
+  }
+})
+
+test('a signed-in visitor leaves no identity on the host after shutdown', async ({ page, request, baseURL }) => {
+  const secrets = '/api/greetwell/1/widget/secrets'
+  const created = await request.post(secrets)
+  expect(created.status()).toBe(201)
+  const { id, secret } = await created.json()
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const claims = { user_id: 'widget-demo', exp: Math.floor(Date.now() / 1000) + 3600 }
+  const body = encode({ alg: 'HS256' }) + '.' + encode(claims)
+  const token = body + '.' + createHmac('sha256', secret).update(body).digest('base64url')
+  const host = createServer((req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    if (req.url === '/token') return res.end(token)
+    res.setHeader('Content-Type', 'text/html')
+    res.end(`<script>window.greetwellSettings = {
+      userJwt: () => fetch('/token').then(r => r.text())
+    }</script><script src="${baseURL}/widget/loader.js"></script>`)
+  })
+  try {
+    await new Promise<void>(resolve => host.listen(0, '127.0.0.1', resolve))
+    const origin = `http://127.0.0.1:${(host.address() as AddressInfo).port}`
+    await page.context().clearCookies()
+    await page.goto(origin)
+    const launcher = page.locator('.gw-launcher')
+    const visitor = baseURL + '/widget/visitor'
+    const reply = page.waitForResponse(r => r.url() === visitor && r.request().method() === 'GET', { timeout: 10000 })
+    await launcher.click()
+    expect(await (await reply).json()).toMatchObject({ kind: 'user', contact: false })
+    const requests: string[] = []
+    page.on('request', r => requests.push(r.url()))
+    await page.evaluate(() => {
+      const w = window as Window & { Greetwell?: (cmd: string) => void; greetwellSettings?: unknown }
+      delete w.greetwellSettings
+      w.Greetwell!('shutdown')
+      w.Greetwell!('show')
+    })
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
+    expect((await page.context().cookies(origin)).length).toBe(0)
+    expect(requests).not.toContain(origin + '/token')
+    expect(requests).not.toContain(visitor)
+  } finally {
+    host.close()
+    expect((await request.delete(secrets + '/' + id)).ok()).toBe(true)
   }
 })

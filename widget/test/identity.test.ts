@@ -1,0 +1,316 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createIdentity } from '../src/identity'
+import { MESSAGES } from '../src/i18n'
+import { resolveSettings } from '../src/settings'
+import { bootFromBrowser } from '../src/widget'
+
+const baseUrl = 'https://support.example.com'
+const token = 'one.two.three'
+const other = 'four.five.six'
+const secret = 'gwv_visitor'
+const w = window as Window & {
+  greetwellSettings?: Record<string, unknown>
+  Greetwell?: (cmd: string, arg?: unknown) => void
+}
+const send = vi.fn<typeof fetch>()
+const user = () => Response.json({ kind: 'user', contact: false })
+const denied = (message: string, status = 401) => Response.json({ error: { message } }, { status })
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', send.mockReset())
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  w.Greetwell?.('shutdown')
+  delete w.Greetwell
+  delete w.greetwellSettings
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+it('takes only the token from identity settings and requires opt-in for compatibility', () => {
+  const intercomSettings = { intercom_user_jwt: token }
+  const plain = { email: 'a@example.com', user_id: 42, user_hash: 'hash' }
+  expect(resolveSettings({ server: {}, intercomSettings, greetwellSettings: plain }).userJwt).toBeUndefined()
+  const server = { intercom_compat: true }
+  expect(resolveSettings({ server, intercomSettings }).userJwt).toBe(token)
+  expect(resolveSettings({ server, intercomSettings, greetwellSettings: { userJwt: other } }).userJwt).toBe(other)
+})
+
+it('checks a token only on first opening and starts over on update and boot', async () => {
+  w.greetwellSettings = { baseUrl }
+  await bootFromBrowser()
+  w.Greetwell!('show')
+  expect(send).not.toHaveBeenCalled()
+  expect(localStorage.length).toBe(0)
+  send.mockImplementation(async () => user())
+  for (const [cmd, userJwt] of [['update', token], ['boot', other]]) {
+    w.Greetwell!(cmd!, { userJwt })
+    expect(send).not.toHaveBeenCalled()
+    w.Greetwell!('show')
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
+    const [url, init] = send.mock.calls[0]!
+    expect(String(url)).toBe(baseUrl + '/widget/visitor')
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + userJwt)
+    w.Greetwell!('hide')
+    w.Greetwell!('show')
+    expect(send).toHaveBeenCalledOnce()
+    send.mockClear()
+  }
+  expect(localStorage.length).toBe(0)
+})
+
+const path = '/widget/visitor'
+const created = () => Response.json({ secret }, { status: 201 })
+const auth = (i: number) => new Headers(send.mock.calls[i]![1]?.headers).get('Authorization')
+
+async function visitor() {
+  send.mockResolvedValueOnce(created())
+  const id = createIdentity({ baseUrl })
+  await id.begin()
+  expect(id.state).toBe('anonymous')
+  return id
+}
+
+it('serializes first messages across tabs and reads storage inside the lock', async () => {
+  let queue = Promise.resolve()
+  const request = vi.fn((_: string, run: () => Promise<void>) => queue = queue.then(run))
+  vi.stubGlobal('navigator', { locks: { request } })
+  send.mockResolvedValueOnce(created())
+  const a = createIdentity({ baseUrl })
+  const b = createIdentity({ baseUrl })
+  await Promise.all([a.begin(), a.begin(), b.begin()])
+  expect(request).toHaveBeenCalled()
+  expect(send).toHaveBeenCalledOnce()
+  expect(auth(0)).toBeNull()
+  expect(b.state).toBe('anonymous')
+  expect(localStorage.length).toBe(1)
+})
+
+it('reads again without locks, and forgets locally and on the server', async () => {
+  vi.stubGlobal('navigator', {})
+  const tab = createIdentity({ baseUrl })
+  await visitor()
+  await tab.begin()
+  expect(send).toHaveBeenCalledOnce()
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  await tab.forget()
+  expect(auth(1)).toBe('Bearer ' + secret)
+  expect(send.mock.calls[1]![1]?.method).toBe('DELETE')
+  expect(localStorage.length).toBe(0)
+  expect(tab.state).toBe('none')
+})
+
+it('uses memory when storage is denied', async () => {
+  vi.stubGlobal('localStorage', undefined)
+  const id = await visitor()
+  await id.begin()
+  send.mockResolvedValueOnce(Response.json({ kind: 'anonymous' }))
+  await id.request(path)
+  expect(auth(1)).toBe('Bearer ' + secret)
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  await id.forget()
+})
+
+it('sends the secret on sign-in and clears it only after success', async () => {
+  await visitor()
+  const id = createIdentity({ baseUrl, userJwt: token })
+  send.mockResolvedValueOnce(denied('token_invalid')).mockResolvedValueOnce(user())
+  await expect(id.begin()).rejects.toThrow()
+  expect(id.state).toBe('unknown')
+  expect(localStorage.length).toBe(1)
+  await id.begin()
+  expect(auth(2)).toBe('Bearer ' + token)
+  expect(send.mock.calls[2]![1]?.body).toBe(JSON.stringify({ visitor: secret }))
+  expect(id.state).toBe('user')
+  expect(localStorage.length).toBe(0)
+})
+
+it('keeps the secret until a definite visitor_unknown', async () => {
+  const id = await visitor()
+  send.mockRejectedValueOnce(new Error(secret))
+  await expect(id.request(path)).rejects.toThrow()
+  for (const status of [500, 429, 403, 401]) {
+    expect(localStorage.length).toBe(1)
+    send.mockResolvedValueOnce(denied('visitor_unknown', status))
+    expect((await id.request(path)).status).toBe(status)
+  }
+  expect(localStorage.length).toBe(0)
+  expect(id.state).toBe('none')
+  expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(secret)
+})
+
+it('shares a renewal and retries each request only once', async () => {
+  const jwt = vi.fn().mockReturnValueOnce(token).mockReturnValue(other)
+  const id = createIdentity({ baseUrl, userJwt: jwt })
+  send.mockImplementation(async () => denied('token_expired'))
+  await Promise.all([id.request(path), id.request(path)])
+  expect(jwt).toHaveBeenCalledTimes(2)
+  expect([0, 1, 2, 3].map(auth)).toEqual([token, token, other, other].map(t => 'Bearer ' + t))
+  expect(send).toHaveBeenCalledTimes(4)
+  expect(id.state).toBe('unknown')
+})
+
+it.each(['throws', 'timeout', 'html'])('tries again after a provider failure (%s)', async failure => {
+  vi.useFakeTimers()
+  const jwt = vi.fn().mockImplementationOnce(() => {
+    if (failure === 'throws') throw new Error(token)
+    if (failure === 'timeout') return new Promise(() => {})
+    return '<html>' + token
+  }).mockReturnValue(token)
+  const id = createIdentity({ baseUrl, userJwt: jwt })
+  const failed = expect(id.begin()).rejects.toThrow()
+  await vi.advanceTimersByTimeAsync(10000)
+  await failed
+  expect(id.state).toBe('unknown')
+  expect(send).not.toHaveBeenCalled()
+  expect(console.warn).toHaveBeenCalled()
+  expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(token)
+  send.mockResolvedValueOnce(user())
+  await id.begin()
+  expect(id.state).toBe('user')
+})
+
+it('accepts only paths, omits cookies and refuses redirects', async () => {
+  const id = createIdentity({ baseUrl, userJwt: token })
+  for (const url of ['https://elsewhere.example', '//elsewhere.example', '/\\elsewhere.example']) {
+    await expect(id.request(url)).rejects.toThrow()
+  }
+  expect(send).not.toHaveBeenCalled()
+  send.mockResolvedValueOnce(user())
+  await id.request(path, { credentials: 'include', redirect: 'follow' })
+  expect(send.mock.calls[0]![1]).toMatchObject({ credentials: 'omit', redirect: 'error' })
+})
+
+it('discards a late creation after shutdown', async () => {
+  const reply = Promise.withResolvers<Response>()
+  send.mockReturnValueOnce(reply.promise)
+  const id = createIdentity({ baseUrl })
+  const pending = id.begin().catch(() => {})
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
+  await id.forget()
+  reply.resolve(created())
+  await pending
+  expect(id.state).toBe('none')
+  expect(localStorage.length).toBe(0)
+})
+
+it.each(['boot', 'update', 'shutdown'])('ignores late visitor_unknown after %s', async cmd => {
+  await visitor()
+  w.greetwellSettings = { baseUrl }
+  await bootFromBrowser()
+  const reply = Promise.withResolvers<Response>()
+  send.mockReturnValueOnce(reply.promise)
+  w.Greetwell!('show')
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+  expect(auth(1)).toBe('Bearer ' + secret)
+  const key = localStorage.key(0)!
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  w.Greetwell!(cmd, { userJwt: token })
+  if (cmd === 'shutdown') {
+    expect(localStorage.length).toBe(0)
+    localStorage.setItem(key, secret)
+  }
+  reply.resolve(denied('visitor_unknown'))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(localStorage.getItem(key)).toBe(secret)
+})
+
+it('shows the failure and retries on reopening', async () => {
+  w.greetwellSettings = { baseUrl, userJwt: vi.fn().mockReturnValueOnce('').mockReturnValue(token) }
+  await bootFromBrowser()
+  w.Greetwell!('show')
+  const card = document.querySelector('#greetwell-widget-root')!.shadowRoot!.querySelector('.gw-card')!
+  await vi.waitFor(() => expect(card.textContent).toContain(MESSAGES.en.unknown))
+  w.Greetwell!('hide')
+  send.mockResolvedValueOnce(user())
+  w.Greetwell!('show')
+  await vi.waitFor(() => expect(card.textContent).not.toContain(MESSAGES.en.unknown))
+  expect(auth(0)).toBe('Bearer ' + token)
+})
+
+it('does not reuse the page token when shown again after shutdown', async () => {
+  const userJwt = vi.fn(() => token)
+  w.greetwellSettings = { baseUrl, userJwt }
+  await bootFromBrowser()
+  w.Greetwell!('shutdown')
+  w.Greetwell!('show')
+  await Promise.resolve()
+  expect(userJwt).not.toHaveBeenCalled()
+})
+
+it('retains a memory-only visitor for sign-in on the same page', async () => {
+  vi.stubGlobal('localStorage', undefined)
+  const id = await visitor()
+  id.dispose()
+  send.mockResolvedValueOnce(user())
+  await createIdentity({ baseUrl, userJwt: token }).begin()
+  expect(send.mock.calls[1]![1]?.body).toBe(JSON.stringify({ visitor: secret }))
+})
+
+it('does not send the secret to a second support origin', async () => {
+  await visitor()
+  await createIdentity({ baseUrl: 'https://second.example.com' }).check()
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('shares a renewal even when the second expiration arrives after the retry', async () => {
+  const jwt = vi.fn().mockReturnValueOnce(token).mockReturnValue(other)
+  const id = createIdentity({ baseUrl, userJwt: jwt })
+  const late = Promise.withResolvers<Response>()
+  send.mockResolvedValueOnce(denied('token_expired')).mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(user()).mockResolvedValueOnce(user())
+  const a = id.request(path)
+  const b = id.request(path)
+  await a
+  late.resolve(denied('token_expired'))
+  await b
+  expect(jwt).toHaveBeenCalledTimes(2)
+  expect(auth(3)).toBe('Bearer ' + other)
+})
+
+it('shares a failed renewal too, then asks again at the next use', async () => {
+  const jwt = vi.fn().mockReturnValueOnce(token).mockReturnValueOnce('').mockReturnValue(other)
+  const id = createIdentity({ baseUrl, userJwt: jwt })
+  const late = Promise.withResolvers<Response>()
+  send.mockResolvedValueOnce(denied('token_expired')).mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(user())
+  const a = id.request(path)
+  const b = id.request(path)
+  await expect(a).rejects.toThrow()
+  late.resolve(denied('token_expired'))
+  await expect(b).rejects.toThrow()
+  expect(jwt).toHaveBeenCalledTimes(2)
+  await id.request(path)
+  expect(id.state).toBe('user')
+})
+
+it('rejects an unexpected answer to the opening check', async () => {
+  const id = createIdentity({ baseUrl, userJwt: token })
+  send.mockResolvedValueOnce(Response.json({ kind: 'anonymous' }))
+  await id.check()
+  expect(id.state).toBe('unknown')
+})
+
+it('handles shutdown queued while the configuration is loading', async () => {
+  const config = Promise.withResolvers<Response>()
+  send.mockReturnValueOnce(config.promise)
+  const page = w as typeof w & { __greetwellScriptOrigin?: string }
+  page.__greetwellScriptOrigin = baseUrl
+  const q: [string, unknown][] = []
+  page.Greetwell = Object.assign((cmd: string) => { q.push([cmd, undefined]) }, { q })
+  try {
+    const boot = bootFromBrowser()
+    page.Greetwell('shutdown')
+    config.resolve(Response.json({ enabled: true }))
+    await boot
+    expect(document.getElementById('greetwell-widget-root')).toBeNull()
+  } finally {
+    delete page.__greetwellScriptOrigin
+  }
+})

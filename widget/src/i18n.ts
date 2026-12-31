@@ -10,6 +10,7 @@ export interface WidgetMessages {
   defaultGreeting: string
   languageLabel: string
   noticeHeading: string
+  unknown: string
   noticeBody: string
   keyboardHint: string
   openedStatus: string
@@ -27,6 +28,7 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     defaultGreeting: 'Hi! How can we help?',
     languageLabel: 'Language',
     noticeHeading: 'Support shell ready',
+    unknown: 'We can’t tell who you are. Please try again.',
     noticeBody: 'Live visitor messaging will appear here once enabled.',
     keyboardHint: 'Press Escape to close.',
     openedStatus: 'Support dialog opened.',
@@ -40,6 +42,7 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     defaultGreeting: 'Hallo! Wie können wir helfen?',
     languageLabel: 'Sprache',
     noticeHeading: 'Support-Widget bereit',
+    unknown: 'Wir können Sie nicht erkennen. Bitte versuchen Sie es erneut.',
     noticeBody: 'Live-Nachrichten für Besucher erscheinen hier, sobald sie aktiviert sind.',
     keyboardHint: 'Zum Schließen Escape drücken.',
     openedStatus: 'Support-Dialog geöffnet.',
@@ -53,6 +56,7 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     defaultGreeting: 'Bonjour ! Comment pouvons-nous vous aider ?',
     languageLabel: 'Langue',
     noticeHeading: 'Widget d’assistance prêt',
+    unknown: 'Nous ne pouvons pas vous identifier. Veuillez réessayer.',
     noticeBody: 'La messagerie en direct pour les visiteurs apparaîtra ici dès son activation.',
     keyboardHint: 'Appuyez sur Échap pour fermer.',
     openedStatus: 'Fenêtre d’assistance ouverte.',
@@ -66,6 +70,7 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     defaultGreeting: 'Olá! Como podemos ajudar?',
     languageLabel: 'Idioma',
     noticeHeading: 'Widget de suporte pronto',
+    unknown: 'Não conseguimos identificar você. Tente novamente.',
     noticeBody: 'As mensagens ao vivo para visitantes aparecerão aqui quando estiverem ativas.',
     keyboardHint: 'Pressione Escape para fechar.',
     openedStatus: 'Janela de suporte aberta.',
@@ -79,6 +84,7 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     defaultGreeting: 'שלום! איך אפשר לעזור?',
     languageLabel: 'שפה',
     noticeHeading: 'חלונית התמיכה מוכנה',
+    unknown: 'לא הצלחנו לזהות אותך. נא לנסות שוב.',
     noticeBody: 'הודעות חיות למבקרים יופיעו כאן לאחר הפעלתן.',
     keyboardHint: 'לחצו על Escape כדי לסגור.',
     openedStatus: 'חלונית התמיכה נפתחה.',
