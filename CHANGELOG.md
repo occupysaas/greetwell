@@ -1,0 +1,19 @@
+# Changelog
+
+What is new in each version, for the people who run Greetwell. [Upgrade](docs/upgrade.md) says how to move to one.
+
+## 0.1.0-rc.1
+
+A first preview, to try out. It isn't ready for real customers yet: there is no website widget, no answering by email and
+no help center.
+
+- **Inbox:** conversations with replies, private notes and files, teams, assignment, snoozing, saved views, saved replies,
+  mentions and search.
+- **Contacts and companies,** with notes, merging, and everything that a customer wrote in one place.
+- **Response targets** with office hours, for each team.
+- **Notifications** in the app and by email for your team.
+- **Roles:** who sees which conversations and contacts, and who may change them. Single sign-on with OpenID Connect.
+- **Privacy:** export and delete what you have about a customer, delete old conversations by themselves, and a log of who did it.
+- **API:** the parts of version 2.14 of Intercom's API for contacts, companies, conversations, admins and teams.
+- **Encrypted [backups](docs/backup.md).** Customers who were deleted don't come back when you restore one.
+- In English, German, French, Portuguese and Hebrew, also on phones and in dark colors.

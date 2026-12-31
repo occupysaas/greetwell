@@ -197,3 +197,11 @@ for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light'],
     await checkPage(page)
   })
 }
+
+test('a long message in the other direction loses its end, not its beginning', async ({ page }) => {
+  const { name } = await begin(page, 'Wonderful, that is in time for our tour. '.repeat(12))
+  await open(page, everyone, 'he')
+  const text = page.getByRole('listitem').filter({ hasText: name }).getByText('Wonderful')
+  await expect(text).toHaveCSS('direction', 'ltr')
+  await expect(text).toHaveCSS('text-overflow', 'ellipsis')
+})

@@ -2,6 +2,8 @@ name: security
 # Looks for known problems in what Greetwell is made of. New ones are published at any
 # time, so this runs each week. It doesn't stop pull requests, because most have nothing to do with the problem.
 on:
+  # Releases run it too.
+  workflow_call:
   schedule:
     - cron: '20 6 * * 1'
   push:
