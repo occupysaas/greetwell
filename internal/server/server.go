@@ -25,13 +25,16 @@ import (
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/sla"
 	"github.com/occupysaas/greetwell/internal/teams"
+	widgetapi "github.com/occupysaas/greetwell/internal/widget"
 )
 
 // Config is what the server needs.
 type Config struct {
 	// App holds the built web app, with index.html at its root.
 	App fs.FS
-	DB  *pgxpool.Pool
+	// Widget holds the built widget scripts (loader.js and widget.js).
+	Widget fs.FS
+	DB     *pgxpool.Pool
 	// Live must run for as long as the server does.
 	Live *live.Hub
 	// URL is the site's public address without a final slash. If it's empty,
@@ -94,6 +97,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	talks.Routes(mux)
 	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&widgetapi.Service{DB: c.DB, Auth: accounts, Files: c.Widget}).Routes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&reports.Service{DB: c.DB, Auth: accounts, Conversations: talks}).Routes(mux)
@@ -155,7 +159,11 @@ func secureHeaders(next http.Handler, https bool) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		if strings.HasPrefix(r.URL.Path, "/widget/") {
+			h.Set("Cross-Origin-Resource-Policy", "cross-origin")
+		} else {
+			h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		}
 		h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()")
 		if https {
 			h.Set("Strict-Transport-Security", "max-age=31536000")

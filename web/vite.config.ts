@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
   // and the help center.
   base: '/app/',
   // `npm run dev` expects the Go server on its default address.
-  server: { proxy: mode === 'mock' ? undefined : { '/api': 'http://127.0.0.1:8080', '/healthz': 'http://127.0.0.1:8080' } },
+  server: { fs: { allow: ['..'] }, proxy: mode === 'mock' ? undefined : { '/api': 'http://127.0.0.1:8080', '/healthz': 'http://127.0.0.1:8080' } },
   build: { modulePreload: { polyfill: false }, assetsInlineLimit: 0 },
-  test: { setupFiles: ['./src/setupTests.ts'], environment: 'happy-dom', include: ['{src,mock}/**/*.test.ts'] },
+  test: { setupFiles: ['./src/setupTests.ts'], environment: 'happy-dom', include: ['{src,mock}/**/*.test.ts', '../widget/test/**/*.test.ts'] },
 }))

@@ -183,6 +183,7 @@ const (
 	LogActionTextRedacted         LogAction = "text_redacted"
 	LogActionTokenCreated         LogAction = "token_created"
 	LogActionTokenDeleted         LogAction = "token_deleted"
+	LogActionWidgetChanged        LogAction = "widget_changed"
 )
 
 // Valid indicates whether the value is a known member of the LogAction enum.
@@ -223,6 +224,8 @@ func (e LogAction) Valid() bool {
 	case LogActionTokenCreated:
 		return true
 	case LogActionTokenDeleted:
+		return true
+	case LogActionWidgetChanged:
 		return true
 	default:
 		return false
@@ -451,6 +454,222 @@ func (e TeamChangeDistribution) Valid() bool {
 	case Manual:
 		return true
 	case RoundRobin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetPublicConfigDefaultLanguage.
+const (
+	WidgetPublicConfigDefaultLanguageDe   WidgetPublicConfigDefaultLanguage = "de"
+	WidgetPublicConfigDefaultLanguageEn   WidgetPublicConfigDefaultLanguage = "en"
+	WidgetPublicConfigDefaultLanguageFr   WidgetPublicConfigDefaultLanguage = "fr"
+	WidgetPublicConfigDefaultLanguageHe   WidgetPublicConfigDefaultLanguage = "he"
+	WidgetPublicConfigDefaultLanguagePtBR WidgetPublicConfigDefaultLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetPublicConfigDefaultLanguage enum.
+func (e WidgetPublicConfigDefaultLanguage) Valid() bool {
+	switch e {
+	case WidgetPublicConfigDefaultLanguageDe:
+		return true
+	case WidgetPublicConfigDefaultLanguageEn:
+		return true
+	case WidgetPublicConfigDefaultLanguageFr:
+		return true
+	case WidgetPublicConfigDefaultLanguageHe:
+		return true
+	case WidgetPublicConfigDefaultLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetPublicConfigLanguages.
+const (
+	WidgetPublicConfigLanguagesDe   WidgetPublicConfigLanguages = "de"
+	WidgetPublicConfigLanguagesEn   WidgetPublicConfigLanguages = "en"
+	WidgetPublicConfigLanguagesFr   WidgetPublicConfigLanguages = "fr"
+	WidgetPublicConfigLanguagesHe   WidgetPublicConfigLanguages = "he"
+	WidgetPublicConfigLanguagesPtBR WidgetPublicConfigLanguages = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetPublicConfigLanguages enum.
+func (e WidgetPublicConfigLanguages) Valid() bool {
+	switch e {
+	case WidgetPublicConfigLanguagesDe:
+		return true
+	case WidgetPublicConfigLanguagesEn:
+		return true
+	case WidgetPublicConfigLanguagesFr:
+		return true
+	case WidgetPublicConfigLanguagesHe:
+		return true
+	case WidgetPublicConfigLanguagesPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetPublicConfigPosition.
+const (
+	WidgetPublicConfigPositionLeft  WidgetPublicConfigPosition = "left"
+	WidgetPublicConfigPositionRight WidgetPublicConfigPosition = "right"
+)
+
+// Valid indicates whether the value is a known member of the WidgetPublicConfigPosition enum.
+func (e WidgetPublicConfigPosition) Valid() bool {
+	switch e {
+	case WidgetPublicConfigPositionLeft:
+		return true
+	case WidgetPublicConfigPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsDefaultLanguage.
+const (
+	WidgetSettingsDefaultLanguageDe   WidgetSettingsDefaultLanguage = "de"
+	WidgetSettingsDefaultLanguageEn   WidgetSettingsDefaultLanguage = "en"
+	WidgetSettingsDefaultLanguageFr   WidgetSettingsDefaultLanguage = "fr"
+	WidgetSettingsDefaultLanguageHe   WidgetSettingsDefaultLanguage = "he"
+	WidgetSettingsDefaultLanguagePtBR WidgetSettingsDefaultLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsDefaultLanguage enum.
+func (e WidgetSettingsDefaultLanguage) Valid() bool {
+	switch e {
+	case WidgetSettingsDefaultLanguageDe:
+		return true
+	case WidgetSettingsDefaultLanguageEn:
+		return true
+	case WidgetSettingsDefaultLanguageFr:
+		return true
+	case WidgetSettingsDefaultLanguageHe:
+		return true
+	case WidgetSettingsDefaultLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsLanguages.
+const (
+	WidgetSettingsLanguagesDe   WidgetSettingsLanguages = "de"
+	WidgetSettingsLanguagesEn   WidgetSettingsLanguages = "en"
+	WidgetSettingsLanguagesFr   WidgetSettingsLanguages = "fr"
+	WidgetSettingsLanguagesHe   WidgetSettingsLanguages = "he"
+	WidgetSettingsLanguagesPtBR WidgetSettingsLanguages = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsLanguages enum.
+func (e WidgetSettingsLanguages) Valid() bool {
+	switch e {
+	case WidgetSettingsLanguagesDe:
+		return true
+	case WidgetSettingsLanguagesEn:
+		return true
+	case WidgetSettingsLanguagesFr:
+		return true
+	case WidgetSettingsLanguagesHe:
+		return true
+	case WidgetSettingsLanguagesPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsPosition.
+const (
+	WidgetSettingsPositionLeft  WidgetSettingsPosition = "left"
+	WidgetSettingsPositionRight WidgetSettingsPosition = "right"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsPosition enum.
+func (e WidgetSettingsPosition) Valid() bool {
+	switch e {
+	case WidgetSettingsPositionLeft:
+		return true
+	case WidgetSettingsPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsInputDefaultLanguage.
+const (
+	WidgetSettingsInputDefaultLanguageDe   WidgetSettingsInputDefaultLanguage = "de"
+	WidgetSettingsInputDefaultLanguageEn   WidgetSettingsInputDefaultLanguage = "en"
+	WidgetSettingsInputDefaultLanguageFr   WidgetSettingsInputDefaultLanguage = "fr"
+	WidgetSettingsInputDefaultLanguageHe   WidgetSettingsInputDefaultLanguage = "he"
+	WidgetSettingsInputDefaultLanguagePtBR WidgetSettingsInputDefaultLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsInputDefaultLanguage enum.
+func (e WidgetSettingsInputDefaultLanguage) Valid() bool {
+	switch e {
+	case WidgetSettingsInputDefaultLanguageDe:
+		return true
+	case WidgetSettingsInputDefaultLanguageEn:
+		return true
+	case WidgetSettingsInputDefaultLanguageFr:
+		return true
+	case WidgetSettingsInputDefaultLanguageHe:
+		return true
+	case WidgetSettingsInputDefaultLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsInputLanguages.
+const (
+	WidgetSettingsInputLanguagesDe   WidgetSettingsInputLanguages = "de"
+	WidgetSettingsInputLanguagesEn   WidgetSettingsInputLanguages = "en"
+	WidgetSettingsInputLanguagesFr   WidgetSettingsInputLanguages = "fr"
+	WidgetSettingsInputLanguagesHe   WidgetSettingsInputLanguages = "he"
+	WidgetSettingsInputLanguagesPtBR WidgetSettingsInputLanguages = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsInputLanguages enum.
+func (e WidgetSettingsInputLanguages) Valid() bool {
+	switch e {
+	case WidgetSettingsInputLanguagesDe:
+		return true
+	case WidgetSettingsInputLanguagesEn:
+		return true
+	case WidgetSettingsInputLanguagesFr:
+		return true
+	case WidgetSettingsInputLanguagesHe:
+		return true
+	case WidgetSettingsInputLanguagesPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsInputPosition.
+const (
+	WidgetSettingsInputPositionLeft  WidgetSettingsInputPosition = "left"
+	WidgetSettingsInputPositionRight WidgetSettingsInputPosition = "right"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsInputPosition enum.
+func (e WidgetSettingsInputPosition) Valid() bool {
+	switch e {
+	case WidgetSettingsInputPositionLeft:
+		return true
+	case WidgetSettingsInputPositionRight:
 		return true
 	default:
 		return false
@@ -3681,6 +3900,81 @@ type User struct {
 	Name string `json:"name"`
 }
 
+// WidgetPublicConfig defines model for WidgetPublicConfig.
+type WidgetPublicConfig struct {
+	AccentColor       string                            `json:"accent_color"`
+	BackgroundColor   string                            `json:"background_color"`
+	DefaultLanguage   WidgetPublicConfigDefaultLanguage `json:"default_language"`
+	Enabled           bool                              `json:"enabled"`
+	Greeting          string                            `json:"greeting"`
+	HorizontalPadding int                               `json:"horizontal_padding"`
+	IntercomCompat    bool                              `json:"intercom_compat"`
+	Languages         []WidgetPublicConfigLanguages     `json:"languages"`
+	Position          WidgetPublicConfigPosition        `json:"position"`
+	RtlLanguages      []string                          `json:"rtl_languages"`
+	Title             string                            `json:"title"`
+	VerticalPadding   int                               `json:"vertical_padding"`
+}
+
+// WidgetPublicConfigDefaultLanguage defines model for WidgetPublicConfig.DefaultLanguage.
+type WidgetPublicConfigDefaultLanguage string
+
+// WidgetPublicConfigLanguages defines model for WidgetPublicConfig.Languages.
+type WidgetPublicConfigLanguages string
+
+// WidgetPublicConfigPosition defines model for WidgetPublicConfig.Position.
+type WidgetPublicConfigPosition string
+
+// WidgetSettings defines model for WidgetSettings.
+type WidgetSettings struct {
+	AccentColor       string                        `json:"accent_color"`
+	AllowedOrigins    []string                      `json:"allowed_origins"`
+	BackgroundColor   string                        `json:"background_color"`
+	DefaultLanguage   WidgetSettingsDefaultLanguage `json:"default_language"`
+	Enabled           bool                          `json:"enabled"`
+	Greeting          string                        `json:"greeting"`
+	HorizontalPadding int                           `json:"horizontal_padding"`
+	IntercomCompat    bool                          `json:"intercom_compat"`
+	Languages         []WidgetSettingsLanguages     `json:"languages"`
+	Position          WidgetSettingsPosition        `json:"position"`
+	Title             string                        `json:"title"`
+	VerticalPadding   int                           `json:"vertical_padding"`
+}
+
+// WidgetSettingsDefaultLanguage defines model for WidgetSettings.DefaultLanguage.
+type WidgetSettingsDefaultLanguage string
+
+// WidgetSettingsLanguages defines model for WidgetSettings.Languages.
+type WidgetSettingsLanguages string
+
+// WidgetSettingsPosition defines model for WidgetSettings.Position.
+type WidgetSettingsPosition string
+
+// WidgetSettingsInput defines model for WidgetSettingsInput.
+type WidgetSettingsInput struct {
+	AccentColor       string                             `json:"accent_color"`
+	AllowedOrigins    []string                           `json:"allowed_origins"`
+	BackgroundColor   string                             `json:"background_color"`
+	DefaultLanguage   WidgetSettingsInputDefaultLanguage `json:"default_language"`
+	Enabled           bool                               `json:"enabled"`
+	Greeting          string                             `json:"greeting"`
+	HorizontalPadding int                                `json:"horizontal_padding"`
+	IntercomCompat    bool                               `json:"intercom_compat"`
+	Languages         []WidgetSettingsInputLanguages     `json:"languages"`
+	Position          WidgetSettingsInputPosition        `json:"position"`
+	Title             string                             `json:"title"`
+	VerticalPadding   int                                `json:"vertical_padding"`
+}
+
+// WidgetSettingsInputDefaultLanguage defines model for WidgetSettingsInput.DefaultLanguage.
+type WidgetSettingsInputDefaultLanguage string
+
+// WidgetSettingsInputLanguages defines model for WidgetSettingsInput.Languages.
+type WidgetSettingsInputLanguages string
+
+// WidgetSettingsInputPosition defines model for WidgetSettingsInput.Position.
+type WidgetSettingsInputPosition string
+
 // AddressableList defines model for addressable_list.
 type AddressableList struct {
 	Id   *string `json:"id,omitempty"`
@@ -6569,6 +6863,9 @@ type ChangeTeamJSONRequestBody = TeamChange
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails
+
+// ChangeWidgetSettingsJSONRequestBody defines body for ChangeWidgetSettings for application/json ContentType.
+type ChangeWidgetSettingsJSONRequestBody = WidgetSettingsInput
 
 // CreateArticleJSONRequestBody defines body for CreateArticle for application/json ContentType.
 type CreateArticleJSONRequestBody = CreateArticleRequest

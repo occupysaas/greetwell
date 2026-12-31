@@ -1,0 +1,205 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { resolveLocale } from '../src/i18n'
+import { contrastInk, DEFAULT_PUBLIC_CONFIG, resolveSettings, sanitizeSelector } from '../src/settings'
+import { bootFromBrowser, mountWidget, type WidgetInstance } from '../src/widget'
+
+const here = dirname(fileURLToPath(import.meta.url))
+
+;(globalThis as { __GREETWELL_WIDGET_TEST__?: boolean }).__GREETWELL_WIDGET_TEST__ = true
+
+let active: WidgetInstance | null = null
+afterEach(() => {
+  active?.destroy()
+  active = null
+  document.body.innerHTML = ''
+})
+
+describe('W1 widget settings & Intercom compatibility adapter', () => {
+  it('ignores window.intercomSettings unless explicitly opted in', () => {
+    const out = resolveSettings({
+      server: { ...DEFAULT_PUBLIC_CONFIG, intercom_compat: false, position: 'right' },
+      intercomSettings: { alignment: 'left', horizontal_padding: 80, language_override: 'he' },
+    })
+    expect(out.position).toBe('right')
+    expect(out.horizontalPadding).toBe(20)
+    expect(out.languageOverride).toBeNull()
+  })
+
+  it('accepts and sanitizes the 7 documented window.intercomSettings keys when opted in', () => {
+    const out = resolveSettings({
+      server: { ...DEFAULT_PUBLIC_CONFIG, intercom_compat: true },
+      intercomSettings: {
+        app_id: 'abc_123',
+        alignment: 'left',
+        horizontal_padding: 44.6,
+        vertical_padding: 999,
+        custom_launcher_selector: '#help-btn',
+        hide_default_launcher: true,
+        language_override: 'he',
+      },
+    })
+    expect(out.appId).toBe('abc_123')
+    expect(out.position).toBe('left')
+    expect(out.horizontalPadding).toBe(45)
+    expect(out.verticalPadding).toBe(200)
+    expect(out.customLauncherSelector).toBe('#help-btn')
+    expect(out.hideDefaultLauncher).toBe(true)
+    expect(out.languageOverride).toBe('he')
+  })
+
+  it('rejects hostile or malformed values in intercomSettings and greetwellSettings', () => {
+    expect(sanitizeSelector('<img src=x onerror=alert(1)>')).toBe('')
+    expect(sanitizeSelector('javascript:alert(1)')).toBe('')
+    const out = resolveSettings({
+      server: { ...DEFAULT_PUBLIC_CONFIG, intercom_compat: true },
+      greetwellSettings: {
+        accentColor: 'url(javascript:alert(1))',
+        position: 'top',
+        title: 'Help\u202eDesk',
+        horizontalPadding: Number.NaN,
+      },
+      intercomSettings: {
+        app_id: 'bad id; drop table',
+        custom_launcher_selector: 'a{color:red}',
+        language_override: 'xx-INVALID',
+      },
+    })
+    expect(out.accentColor).toBe('#1a56db')
+    expect(out.position).toBe('right')
+    expect(out.title).toBe('HelpDesk')
+    expect(out.horizontalPadding).toBe(20)
+    expect(out.appId).toBe('')
+    expect(out.customLauncherSelector).toBe('')
+    expect(out.languageOverride).toBeNull()
+  })
+
+  it('resolves locales including RTL Hebrew and WCAG contrast ink', () => {
+    expect(resolveLocale('he', ['en-US'], 'en', ['en', 'he'])).toBe('he')
+    expect(resolveLocale(null, ['pt-PT'], 'en', ['en', 'pt-BR'])).toBe('pt-BR')
+    expect(contrastInk('#1a56db')).toBe('#ffffff')
+    expect(contrastInk('#ffffff')).toBe('#111827')
+  })
+})
+
+describe('W1 Shadow DOM shell, XSS safety, RTL & keyboard navigation', () => {
+  it('mounts in Shadow DOM, renders untrusted title/greeting via textContent, and supports Escape', () => {
+    const cfg = resolveSettings({
+      server: {
+        ...DEFAULT_PUBLIC_CONFIG,
+        title: '<script>window.__xss=1</script>',
+        greeting: '<img src=x onerror=alert(1)>',
+        default_language: 'he',
+        languages: ['en', 'he'],
+      },
+      greetwellSettings: { language: 'he' },
+    })
+    active = mountWidget(cfg)
+    expect(active.shadow.querySelector('script')).toBeNull()
+    expect(active.shadow.querySelector('img')).toBeNull()
+    expect(active.shadow.querySelector('.gw-title')?.textContent).toBe('<script>window.__xss=1</script>')
+    expect(active.shadow.querySelector('.gw-root')?.getAttribute('dir')).toBe('rtl')
+
+    const launcher = active.shadow.querySelector<HTMLButtonElement>('.gw-launcher')!
+    const panel = active.shadow.querySelector<HTMLElement>('.gw-panel')!
+    expect(panel.hidden).toBe(true)
+    launcher.click()
+    expect(panel.hidden).toBe(false)
+    expect(launcher.getAttribute('aria-expanded')).toBe('true')
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    expect(panel.hidden).toBe(true)
+    expect(launcher.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('traps Tab focus inside single-language dialog without leaking to hidden select', () => {
+    const cfg = resolveSettings({
+      server: { ...DEFAULT_PUBLIC_CONFIG, default_language: 'en', languages: ['en'] },
+    })
+    active = mountWidget(cfg)
+    const select = active.shadow.querySelector<HTMLSelectElement>('.gw-lang')!
+    expect(select.disabled).toBe(true)
+    active.open()
+
+    const closeBtn = active.shadow.querySelector<HTMLButtonElement>('.gw-close')!
+    expect(active.shadow.activeElement).toBe(closeBtn)
+
+    const tabEv = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true })
+    closeBtn.dispatchEvent(tabEv)
+    expect(tabEv.defaultPrevented).toBe(true)
+    expect(active.shadow.activeElement).toBe(closeBtn)
+
+    const shiftTabEv = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, composed: true, cancelable: true })
+    closeBtn.dispatchEvent(shiftTabEv)
+    expect(shiftTabEv.defaultPrevented).toBe(true)
+    expect(active.shadow.activeElement).toBe(closeBtn)
+  })
+
+  it('fails closed in bootFromBrowser on CORS rejection, HTTP 403/500, or enabled:false', async () => {
+    const w = window as Window & { __greetwellScriptOrigin?: string }
+    const origFetch = globalThis.fetch
+    w.__greetwellScriptOrigin = 'https://support.example.com'
+    try {
+      // 1. Cross-origin CORS rejection throws TypeError in real browsers -> must NOT mount.
+      globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) as unknown as typeof fetch
+      await bootFromBrowser()
+      expect(document.getElementById('greetwell-widget-root')).toBeNull()
+
+      // 2. HTTP 403 -> must NOT mount.
+      globalThis.fetch = vi.fn().mockResolvedValue(new Response('', { status: 403 })) as unknown as typeof fetch
+      await bootFromBrowser()
+      expect(document.getElementById('greetwell-widget-root')).toBeNull()
+
+      // 3. HTTP 500 -> must NOT mount.
+      globalThis.fetch = vi.fn().mockResolvedValue(new Response('', { status: 500 })) as unknown as typeof fetch
+      await bootFromBrowser()
+      expect(document.getElementById('greetwell-widget-root')).toBeNull()
+
+      // 4. HTTP 200 with enabled: false -> must NOT mount.
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ...DEFAULT_PUBLIC_CONFIG, enabled: false }), { status: 200 }),
+      ) as unknown as typeof fetch
+      await bootFromBrowser()
+      expect(document.getElementById('greetwell-widget-root')).toBeNull()
+    } finally {
+      globalThis.fetch = origFetch
+      delete w.__greetwellScriptOrigin
+    }
+  })
+
+  it('binds custom_launcher_selector and honors hideDefaultLauncher', () => {
+    const customBtn = document.createElement('button')
+    customBtn.id = 'site-help'
+    document.body.appendChild(customBtn)
+    const cfg = resolveSettings({
+      server: { ...DEFAULT_PUBLIC_CONFIG, intercom_compat: true },
+      intercomSettings: { custom_launcher_selector: '#site-help', hide_default_launcher: true },
+    })
+    active = mountWidget(cfg)
+    expect(active.shadow.querySelector<HTMLButtonElement>('.gw-launcher')!.hidden).toBe(true)
+    expect(active.isOpen()).toBe(false)
+    customBtn.click()
+    expect(active.isOpen()).toBe(true)
+  })
+})
+
+describe('W1 download size budgets (<= 3 KiB loader, <= 25 KiB widget gzip)', () => {
+  const distDir = resolve(here, '../dist')
+  beforeAll(async () => {
+    // Ensure fresh build exists before asserting exact byte budgets.
+    await import('../build.mjs')
+  })
+
+  it('keeps loader.js <= 3 KiB gzip and widget.js <= 25 KiB gzip', () => {
+    const loaderGz = gzipSync(readFileSync(resolve(distDir, 'loader.js')), { level: 9 }).byteLength
+    const widgetGz = gzipSync(readFileSync(resolve(distDir, 'widget.js')), { level: 9 }).byteLength
+    expect(loaderGz).toBeGreaterThan(100)
+    expect(loaderGz).toBeLessThanOrEqual(3 * 1024)
+    expect(widgetGz).toBeGreaterThan(500)
+    expect(widgetGz).toBeLessThanOrEqual(25 * 1024)
+  })
+})

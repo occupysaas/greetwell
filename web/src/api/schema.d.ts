@@ -753,6 +753,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/widget/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Appearance, language and embed settings for the website widget */
+        get: operations["getWidgetSettings"];
+        /** Change the website widget appearance, languages, allowed origins or Intercom compatibility */
+        put: operations["changeWidgetSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/widget/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public configuration loaded by the embeddable website widget */
+        get: operations["getWidgetConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/greetwell/1/retention": {
         parameters: {
             query?: never;
@@ -2365,7 +2400,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed";
+        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed" | "widget_changed";
         /** @description Something that a teammate, the command line or the server did. */
         LogEntry: {
             id: string;
@@ -2482,6 +2517,54 @@ export interface components {
             days: components["schemas"]["ReportDay"][];
             teams: components["schemas"]["ReportWork"][];
             people: components["schemas"]["ReportWork"][];
+        };
+        WidgetSettingsInput: {
+            enabled: boolean;
+            accent_color: string;
+            background_color: string;
+            /** @enum {string} */
+            position: "left" | "right";
+            horizontal_padding: number;
+            vertical_padding: number;
+            title: string;
+            greeting: string;
+            /** @enum {string} */
+            default_language: "en" | "de" | "fr" | "pt-BR" | "he";
+            languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
+            allowed_origins: string[];
+            intercom_compat: boolean;
+        };
+        WidgetSettings: {
+            enabled: boolean;
+            accent_color: string;
+            background_color: string;
+            /** @enum {string} */
+            position: "left" | "right";
+            horizontal_padding: number;
+            vertical_padding: number;
+            title: string;
+            greeting: string;
+            /** @enum {string} */
+            default_language: "en" | "de" | "fr" | "pt-BR" | "he";
+            languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
+            allowed_origins: string[];
+            intercom_compat: boolean;
+        };
+        WidgetPublicConfig: {
+            enabled: boolean;
+            accent_color: string;
+            background_color: string;
+            /** @enum {string} */
+            position: "left" | "right";
+            horizontal_padding: number;
+            vertical_padding: number;
+            title: string;
+            greeting: string;
+            /** @enum {string} */
+            default_language: "en" | "de" | "fr" | "pt-BR" | "he";
+            languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
+            intercom_compat: boolean;
+            rtl_languages: string[];
         };
         addressable_list: {
             type?: string;
@@ -6980,6 +7063,124 @@ export interface operations {
             };
             /** @description There is no such contact. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWidgetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetSettings"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeWidgetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The updated widget settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetSettings"];
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWidgetConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Safe public widget appearance and language configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetPublicConfig"];
+                };
+            };
+            /** @description The request origin is not in the configured allowed origins list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

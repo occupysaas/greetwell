@@ -3758,6 +3758,128 @@
         }
       }
     },
+    "/api/greetwell/1/widget/settings": {
+      "get": {
+        "operationId": "getWidgetSettings",
+        "summary": "Appearance, language and embed settings for the website widget",
+        "responses": {
+          "200": {
+            "description": "The widget settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "changeWidgetSettings",
+        "summary": "Change the website widget appearance, languages, allowed origins or Intercom compatibility",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated widget settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widget/config": {
+      "get": {
+        "operationId": "getWidgetConfig",
+        "summary": "Public configuration loaded by the embeddable website widget",
+        "responses": {
+          "200": {
+            "description": "Safe public widget appearance and language configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetPublicConfig"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request origin is not in the configured allowed origins list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/greetwell/1/retention": {
       "get": {
         "operationId": "getRetention",
@@ -5865,7 +5987,8 @@
           "team_deleted",
           "token_created",
           "token_deleted",
-          "retention_changed"
+          "retention_changed",
+          "widget_changed"
         ]
       },
       "LogEntry": {
@@ -6308,6 +6431,254 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReportWork"
+            }
+          }
+        }
+      },
+      "WidgetSettingsInput": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "accent_color",
+          "background_color",
+          "position",
+          "horizontal_padding",
+          "vertical_padding",
+          "title",
+          "greeting",
+          "default_language",
+          "languages",
+          "allowed_origins",
+          "intercom_compat"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "accent_color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "background_color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "horizontal_padding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "vertical_padding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "greeting": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "default_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "de",
+              "fr",
+              "pt-BR",
+              "he"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "de",
+                "fr",
+                "pt-BR",
+                "he"
+              ]
+            }
+          },
+          "allowed_origins": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "intercom_compat": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WidgetSettings": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "accent_color",
+          "background_color",
+          "position",
+          "horizontal_padding",
+          "vertical_padding",
+          "title",
+          "greeting",
+          "default_language",
+          "languages",
+          "allowed_origins",
+          "intercom_compat"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "accent_color": {
+            "type": "string"
+          },
+          "background_color": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "horizontal_padding": {
+            "type": "integer"
+          },
+          "vertical_padding": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "greeting": {
+            "type": "string"
+          },
+          "default_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "de",
+              "fr",
+              "pt-BR",
+              "he"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "de",
+                "fr",
+                "pt-BR",
+                "he"
+              ]
+            }
+          },
+          "allowed_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "intercom_compat": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WidgetPublicConfig": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "accent_color",
+          "background_color",
+          "position",
+          "horizontal_padding",
+          "vertical_padding",
+          "title",
+          "greeting",
+          "default_language",
+          "languages",
+          "intercom_compat",
+          "rtl_languages"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "accent_color": {
+            "type": "string"
+          },
+          "background_color": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "horizontal_padding": {
+            "type": "integer"
+          },
+          "vertical_padding": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "greeting": {
+            "type": "string"
+          },
+          "default_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "de",
+              "fr",
+              "pt-BR",
+              "he"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "de",
+                "fr",
+                "pt-BR",
+                "he"
+              ]
+            }
+          },
+          "intercom_compat": {
+            "type": "boolean"
+          },
+          "rtl_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }

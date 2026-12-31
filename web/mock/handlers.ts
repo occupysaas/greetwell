@@ -212,6 +212,15 @@ export const handlers: Handlers = {
     state.retention = body.days
     return { days: body.days, starts: body.days === null ? null : now() + 86400 }
   },
+  getWidgetSettings: ({ state }) => state.widget,
+  changeWidgetSettings: ({ state, body }) => {
+    state.widget = { ...body }
+    return state.widget
+  },
+  getWidgetConfig: ({ state }) => {
+    const { allowed_origins: _, ...pub } = state.widget
+    return { ...pub, rtl_languages: ['he'] }
+  },
   previewContactDeletion: ({ state, params }) => {
     const contact = find(state.contacts, params.id)
     return { conversations: state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id === contact.id)).length, shared: 0 }
