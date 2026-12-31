@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
@@ -22,8 +23,12 @@ func (s *Service) Answer(w http.ResponseWriter, r *http.Request, q *httpapi.Quer
 	if err := q.Err(); err != nil {
 		return err
 	}
-	found, err := s.rows(r.Context(), s.DB, u, condition, "c.active_at", "DESC", inboxPage+1, args.Args)
-	if err != nil {
+	var found []row
+	// What it adds to the conversations is from the same moment as the access rule.
+	if err := pgx.BeginTxFunc(r.Context(), s.DB, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
+		found, err = s.rows(r.Context(), tx, u, condition, "c.active_at", "DESC", inboxPage+1, args.Args)
+		return err
+	}); err != nil {
 		return err
 	}
 	var next *string

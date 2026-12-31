@@ -75,11 +75,19 @@ func readPeriod(q *httpapi.Query, now time.Time) period {
 	return p
 }
 
-// start returns when a day starts. In some places clocks skip midnight.
+// start returns when a day starts. In some places clocks skip midnight, or have it twice.
 func start(day time.Time, zone *time.Location) time.Time {
 	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)
 	if at.Day() != day.Day() {
 		_, at = at.ZoneBounds()
+		return at
+	}
+	if change, _ := at.ZoneBounds(); !change.IsZero() {
+		_, before := change.Add(-1).Zone()
+		_, after := at.Zone()
+		if first := at.Add(time.Duration(after-before) * time.Second); first.Before(change) && first.Day() == day.Day() && first.Hour() == 0 {
+			return first
+		}
 	}
 	return at
 }

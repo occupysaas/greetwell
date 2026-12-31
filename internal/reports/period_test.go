@@ -27,6 +27,8 @@ func TestPeriod(t *testing.T) {
 		{"2027-03-28", "2027-03-28", "Europe/Berlin", "1 2027-03-27T23:00:00Z 2027-03-28T22:00:00Z before 2027-03-26T23:00:00Z 2027-03-27T23:00:00Z"},
 		// The 4th began at one o'clock.
 		{"2018-11-04", "2018-11-04", "America/Sao_Paulo", "1 2018-11-04T03:00:00Z 2018-11-05T02:00:00Z before 2018-11-03T03:00:00Z 2018-11-04T03:00:00Z"},
+		// At one o'clock it was midnight again.
+		{"2021-10-29", "2021-10-29", "Asia/Amman", "1 2021-10-28T21:00:00Z 2021-10-29T22:00:00Z before 2021-10-27T21:00:00Z 2021-10-28T21:00:00Z"},
 		// Today isn't over, so the period before ends at the same time.
 		{"2027-06-14", "2027-06-20", "Asia/Kolkata", "2 2027-06-13T18:30:00Z 2027-06-15T10:30:00Z before 2027-06-11T18:30:00Z 2027-06-13T10:30:00Z"},
 		// There it is the 16th already.

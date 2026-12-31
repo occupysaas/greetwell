@@ -79,7 +79,13 @@ const names = computed<Record<Behind, string>>(() => ({
 /** The list that is open. It is in the address, so that "back" from a conversation shows it again. */
 const shown = computed(() => (Object.keys(names.value) as Behind[]).find((key) => key === route.query.list))
 const show = (list: Behind) => void router.push({ query: { ...writeAsked(asked.value), list } })
-const listOpen = computed({ get: () => !!shown.value && valid.value, set: (open) => void (open || router.replace({ query: writeAsked(asked.value) })) })
+function hide() {
+  const to = { query: writeAsked(asked.value) }
+  // Otherwise the page would be in the history twice, and "back" would seem to do nothing.
+  if (history.state?.back === router.resolve(to).fullPath) router.back()
+  else void router.replace(to)
+}
+const listOpen = computed({ get: () => !!shown.value && valid.value, set: (open) => open || hide() })
 const file = (kind: 'days' | 'each') => `/api/greetwell/1/reports/export?${new URLSearchParams({ kind, ...question.value, language: locale.value })}`
 const grid = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3'
 </script>

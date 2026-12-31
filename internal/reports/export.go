@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"bytes"
 	"encoding/csv"
 	"net/http"
 	"regexp"
@@ -55,28 +56,33 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err := q.Err(); err != nil {
 		return err
 	}
-	var lines [][]string
-	if err := s.within(r.Context(), func(tx pgx.Tx) (err error) {
-		if kind == "days" {
-			lines, err = days(r, tx, u, a, language)
-		} else {
-			lines, err = each(r, tx, u, a, language)
+	// It is written once here, and not while someone downloads it slowly: then the lines, which
+	// need much more memory, would stay for as long.
+	var file bytes.Buffer
+	if err := s.within(r.Context(), func(tx pgx.Tx) error {
+		write := days
+		if kind == "each" {
+			write = each
 		}
-		return err
+		lines, err := write(r, tx, u, a, language)
+		if err != nil {
+			return err
+		}
+		// The mark tells Excel that it is UTF-8.
+		file.WriteString("\ufeff")
+		cells := csv.NewWriter(&file)
+		cells.UseCRLF = true
+		if separator, ok := separators[language]; ok {
+			cells.Comma = separator
+		}
+		return cells.WriteAll(lines)
 	}); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+map[string]string{"days": "days", "each": "conversations"}[kind]+"-"+a.days[0]+"-"+a.days[len(a.days)-1]+`.csv"`)
 	w.Header().Set("Cache-Control", "no-store")
-	// The mark tells Excel that it is UTF-8.
-	_, _ = w.Write([]byte("\ufeff"))
-	file := csv.NewWriter(w)
-	file.UseCRLF = true
-	if separator, ok := separators[language]; ok {
-		file.Comma = separator
-	}
-	_ = file.WriteAll(lines)
+	_, _ = file.WriteTo(w)
 	return nil
 }
 

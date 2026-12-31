@@ -238,6 +238,17 @@ func TestReportTargetsAndPages(t *testing.T) {
 	// Around the clock, there is one kind of time.
 	equal(t, "office", r.at("officeHours"), false)
 
+	// Answered under one team's hours, and closed under those of another.
+	moved := s.told(rosa, "", "", "24 10:00 customer source open", "24 11:00 ada comment open", "24 12:00 ada close closed")
+	for kind, hours := range map[string]string{"first_reply": `[]`, "closing": `[{"day":2,"from":690,"to":1020}]`} {
+		s.exec(`INSERT INTO response_clocks (conversation_id, kind, source, name, schedule, started_at, used_ms, warned, ended_at, result)
+			SELECT id, $2, 'x', 'x', jsonb_build_object('zone', 'Europe/Berlin', 'hours', $3::text::jsonb, 'holidays', '[]'::jsonb), created_at, 0, false, now(), 'met' FROM conversations WHERE id = $1::text::bigint`, moved, kind, hours)
+	}
+	r = as[api.Report](ada.want(200, "GET", reportsPath+week, ""))
+	equal(t, "hours of each", spaced(r.at("numbers", "firstReply", "median"), r.at("numbers", "closing", "median")), "3600 1800")
+	one := as[api.Conversation](ada.want(200, "GET", "/conversations/"+moved, ""))
+	equal(t, "in statistics", spaced(one.at("statistics", "time_to_admin_reply"), one.at("statistics", "time_to_first_close")), "3600 1800")
+
 	for range 50 {
 		ada.begin(rosa, "x")
 	}

@@ -27,6 +27,7 @@ async function team(page: Page) {
 const numberOf = (page: Page, section: string, label: string) => page.getByRole('region', { name: section }).locator('dl > div').filter({ has: page.getByText(label, { exact: true }) })
 
 test('numbers of a team, and what is behind them', async ({ page }) => {
+  await open(page, '/app/')
   const { name, id, people } = await team(page)
   await open(page, '/app/reports')
   await expect(page.getByRole('heading', { name: 'Volume' })).toBeVisible()
@@ -62,6 +63,9 @@ test('numbers of a team, and what is behind them', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(list).toHaveCount(0)
   await expect(page).toHaveURL(new RegExp(`days=7&team=${id}$`))
+  // The list isn't in the way of what was before.
+  await page.goBack()
+  await expect(page).not.toHaveURL(/reports/)
 })
 
 test('the workload can be sorted, and files saved', async ({ page }) => {
@@ -91,7 +95,7 @@ test('days of one’s own', async ({ page }) => {
   await page.getByLabel('Period').selectOption({ label: 'Choose days' })
   await page.getByLabel('From', { exact: true }).fill('2026-01-31')
   await page.getByLabel('Until').fill('2026-01-01')
-  await expect(page.getByText('Choose a first and a last day, at most 400 days apart.')).toBeVisible()
+  await expect(page.getByText('A period can have at most 400 days.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Volume' })).toHaveCount(0)
   await checkPage(page)
   await page.getByLabel('From', { exact: true }).fill('2025-10-01')

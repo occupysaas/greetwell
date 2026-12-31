@@ -73,15 +73,19 @@ type hours struct {
 	kept   []keptHours
 }
 type keptHours struct {
+	closing  bool
 	started  time.Time
 	schedule *string
 }
 
-func (h *hours) took(from, to time.Time) int64 {
+// took prefers the clocks for closing, or those for a reply. They can have the hours of
+// different teams, if the conversation moved between them.
+func (h *hours) took(from, to time.Time, closing bool) int64 {
 	var schedule *string
+	found := false
 	for _, k := range h.kept {
-		if !k.started.After(from) {
-			schedule = k.schedule
+		if !k.started.After(from) && (k.closing == closing || !found) {
+			schedule, found = k.schedule, found || k.closing == closing
 		}
 	}
 	return int64(h.office.Hours(schedule, h.team).Elapsed(from, to) / time.Second)
@@ -106,11 +110,11 @@ func count(ctx context.Context, db querier, ids []int64) (map[int64]*statistics,
 	}); err != nil {
 		return nil, err
 	}
-	if rows, err = db.Query(ctx, "SELECT k.conversation_id, k.started_at, "+sla.KeptSQL+" FROM response_clocks k WHERE k.conversation_id = ANY ($1) ORDER BY k.started_at, k.id", ids); err != nil {
+	if rows, err = db.Query(ctx, "SELECT k.conversation_id, k.kind = 'closing', k.started_at, "+sla.KeptSQL+" FROM response_clocks k WHERE k.conversation_id = ANY ($1) ORDER BY k.started_at, k.id", ids); err != nil {
 		return nil, err
 	}
 	var k keptHours
-	if _, err := pgx.ForEachRow(rows, []any{&id, &k.started, &k.schedule}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&id, &k.closing, &k.started, &k.schedule}, func() error {
 		if h := all[id]; h != nil {
 			h.kept = append(h.kept, k)
 		}
@@ -169,14 +173,14 @@ func sum(steps []step, h *hours) *statistics {
 		case s.public && s.author == "admin":
 			out.LastReply = unix(s.at)
 			if waiting != nil {
-				replies = append(replies, h.took(*waiting, s.at))
+				replies = append(replies, h.took(*waiting, s.at, false))
 				waiting = nil
 			}
 			if first == nil {
 				break
 			}
 			if firstReply == nil {
-				took := h.took(*first, s.at)
+				took := h.took(*first, s.at, false)
 				firstReply, out.FirstReply, out.ToReply = &s.at, unix(s.at), &took
 			}
 			if assigned != nil && out.LastAssignmentReply == nil {
@@ -185,7 +189,7 @@ func sum(steps []step, h *hours) *statistics {
 			if !answered {
 				answered = true
 				one, inOffice := has, has
-				one.Time, inOffice.Time = max(0, int64(s.at.Sub(since)/time.Second)), h.took(since, s.at)
+				one.Time, inOffice.Time = max(0, int64(s.at.Sub(since)/time.Second)), h.took(since, s.at, false)
 				out.TeamReply, out.TeamReplyInOffice = append(out.TeamReply, one), append(out.TeamReplyInOffice, inOffice)
 			}
 		}
@@ -213,7 +217,7 @@ func sum(steps []step, h *hours) *statistics {
 				out.LastClosedBy = &by
 			}
 			if first != nil {
-				took := h.took(*first, s.at)
+				took := h.took(*first, s.at, true)
 				out.ToLastClose = &took
 				if out.FirstClose == nil {
 					out.FirstClose, out.ToFirstClose = unix(s.at), &took

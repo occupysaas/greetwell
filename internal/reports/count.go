@@ -216,9 +216,10 @@ func readClosings(ctx context.Context, tx pgx.Tx, u auth.User, a *asked, s span,
 	return closings(ctx, tx, within("p.created_at", s, args)+" AND "+a.sees(u, args), args, each)
 }
 
+// The clock for closing comes first: it follows a conversation to the hours of another team.
 func closings(ctx context.Context, tx pgx.Tx, condition string, args *compat.Query, each func(closing)) error {
 	rows, err := tx.Query(ctx, `SELECT c.id, p.created_at, c.team, p.admin, m.created_at,
-			(SELECT `+sla.KeptSQL+` FROM response_clocks k WHERE k.conversation_id = c.id AND k.started_at = m.created_at ORDER BY k.id LIMIT 1)
+			(SELECT `+sla.KeptSQL+` FROM response_clocks k WHERE k.conversation_id = c.id AND k.started_at = m.created_at ORDER BY k.kind = 'closing' DESC, k.id LIMIT 1)
 		FROM conversation_parts p JOIN conversations c ON c.id = p.conversation_id
 		LEFT JOIN LATERAL (SELECT q.created_at FROM conversation_parts q WHERE q.conversation_id = c.id AND q.id < p.id AND q.public AND q.author_type IN ('user', 'lead')
 			AND q.id > coalesce((SELECT max(b.id) FROM conversation_parts b WHERE b.conversation_id = c.id AND b.kind = 'close' AND b.id < p.id), 0) ORDER BY q.id LIMIT 1) m ON true

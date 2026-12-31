@@ -6,14 +6,14 @@ This page splits Greetwell into items that several people and their agents can b
 
 ## Free now
 
-F1, F3, F4, F5, C1, V1, A1, A2, V2, V3, V4, V5, V7, N1 and L1 are done. That frees:
+F1, F3, F4, F5, C1, V1, A1, A2, V2, V3, V4, V5, V7, N1, L1 and R1 are done. That frees:
 
 - [C2](c2-attributes-tags-segments.md) Attributes, tags and segments (claimed)
 - [E1](e1-email-channel.md) Answer by email (claimed)
 - [H1](h1-help-center.md) Help center (claimed)
 - [W1](w1-widget-shell.md) Widget for websites (claimed)
-- [R1](r1-reports.md) Reports
 - [P2](p2-webhooks.md) Webhooks
+- [R2](r2-satisfaction.md) Customer ratings (after 0.1.0)
 - [S1](s1-gidora-issues.md) Turn a conversation into a Gidora issue
 
 The live status is always the issue list:
