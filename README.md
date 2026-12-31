@@ -5,7 +5,11 @@ shared inbox, email, tickets and a help center. It is made to work with programs
 Intercom. It is an independent clean-room project, not affiliated with Intercom, Inc.: see
 [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
-**Status:** not released yet. Contacts, the shared inbox, teams, search, response times and reports work. The widget, answering by
+> [!WARNING]
+> **Not production ready.** Don't use Greetwell for real customers yet. The first preview,
+> [0.1.0-rc.1](https://github.com/occupysaas/greetwell/releases/tag/v0.1.0-rc.1), is only for trying it out.
+
+**Status:** contacts, the shared inbox, teams, search, response times and reports work. The widget, answering by
 email and the help center are still missing. The [roadmap](docs/paths/README.md) says what comes next, and you can
 [vote for what comes after 0.1.0](https://github.com/occupysaas/greetwell/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
 
@@ -18,6 +22,10 @@ A conversation with a private note that only the team sees, and a customer's pag
 
 ![A conversation about missing bike lights: the customer's question, a green private note by a teammate, the reply, and the customer's thanks](docs/images/conversation.png)
 ![A contact with their email address, phone number, company, and a field for notes](docs/images/contact.png)
+
+Reports, where each number says how it is counted:
+
+![Reports of the last 30 days: how many conversations are open and waiting, how many are new, closed and opened again, each beside the period before, and a chart of new and closed conversations for each day](docs/images/reports.png)
 
 It also works on phones, in dark colors, and in English, German, French, Portuguese and Hebrew:
 
@@ -46,7 +54,7 @@ docker compose run --rm greetwell deactivate-user -email them@example.com
 
 ## Run it for real
 
-- [Install](docs/install.md) a release, once there is one, with HTTPS and email.
+- [Install](docs/install.md) a release, with HTTPS and email.
 - [Backups](docs/backup.md): encrypted, and how to restore one.
 - [Upgrade](docs/upgrade.md) to another version.
 - [Customers' data](docs/privacy.md): export, deletion and the log.
