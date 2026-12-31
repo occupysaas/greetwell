@@ -105,6 +105,10 @@ test('admin sees each widget signing secret once and can delete it', async ({ pa
     await expect(list.getByRole('listitem')).toHaveCount(count)
     await expect(page.getByText(/^[A-Za-z0-9_-]{43}$/)).toHaveCount(0)
   }
+  const row = list.getByRole('listitem').first()
+  await expect(row.getByText(/Created on /)).toBeVisible()
+  await expect(row.getByText('Never used')).toBeVisible()
+  await expect(page.getByText('You can have two secrets at a time. Delete one to create another.')).toBeVisible()
   await expect(create).toBeDisabled()
   await checkPage(page)
   await page.reload()

@@ -13,10 +13,13 @@ const { t } = useI18n()
 const secrets = shallowRef<Schemas['WidgetSecret'][]>()
 const failed = ref(false)
 const date = (at: string) => showTime(Date.parse(at) / 1000)
+let latest = 0
 async function load() {
+  const request = ++latest
   failed.value = false
   secrets.value = undefined
   const { data } = await api.GET('/api/greetwell/1/widget/secrets').catch(() => ({ data: undefined }))
+  if (request !== latest) return
   secrets.value = data?.secrets
   failed.value = !data
 }

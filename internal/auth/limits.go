@@ -118,7 +118,7 @@ func (s *Service) take(w http.ResponseWriter, r *http.Request, counters []counte
 			}
 			wait = left
 			if failures == c.max+1 { // once, not for each attempt
-				slog.Warn("too many failed sign-ins", "account", account, "network", network)
+				slog.Warn("too many attempts", "account", account, "network", network)
 			}
 			return nil
 		}

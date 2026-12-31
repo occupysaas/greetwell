@@ -851,7 +851,7 @@
   "widget.pos_right": "Unten rechts",
   "widget.position": "Ecke",
   "widget.previewNote": "Die Stile der Website sind durch Shadow DOM isoliert.",
-  "widget.signedIn": "Angemeldete Benutzer",
+  "widget.signedIn": "Angemeldete Nutzer",
   "widget.secretHint": "Signieren Sie auf Ihrem Server Tokens mit einem geheimen Schlüssel. So erkennt das Widget, wer angemeldet ist.",
   "widget.secretLimit": "Sie können zwei Schlüssel gleichzeitig verwenden. Löschen Sie einen, um einen neuen zu erstellen.",
   "widget.createSecret": "Schlüssel erstellen",

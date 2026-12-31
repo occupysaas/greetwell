@@ -1,7 +1,7 @@
 // Vanilla TypeScript Shadow-DOM widget shell (W1: zero dependencies, <= 25 KiB gzip).
 
 import { LOCALE_NAMES, MESSAGES, resolveLocale, type LocaleCode } from './i18n'
-import { DEFAULT_PUBLIC_CONFIG, resolveSettings, type PublicWidgetConfig, type ResolvedWidgetSettings } from './settings'
+import { asRecord, DEFAULT_PUBLIC_CONFIG, resolveSettings, type PublicWidgetConfig, type ResolvedWidgetSettings } from './settings'
 import { createIdentity } from './identity'
 import { buildStyles } from './styles'
 
@@ -337,7 +337,7 @@ export async function bootFromBrowser() {
       instance = null
     }
     // Keep a supplied token across updates until the page changes users.
-    const page = w.greetwellSettings ?? {}
+    const page = asRecord(w.greetwellSettings)
     const pageJwt = 'userJwt' in page ? page.userJwt : absent
     if (override && 'userJwt' in override) given = { userJwt: override.userJwt, pageJwt }
     else if (given && given.pageJwt !== pageJwt) given = undefined

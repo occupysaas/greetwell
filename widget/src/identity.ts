@@ -78,11 +78,12 @@ export function createIdentity(
         }, 10000)
       })
       const raw = await Promise.race([typeof userJwt === 'function' ? userJwt() : userJwt, timeout])
-      if (typeof raw !== 'string' || raw.length > 8192 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(raw)) {
+      const value = typeof raw === 'string' ? raw.trim() : ''
+      if (value.length > 8192 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(value)) {
         reason = 'token_invalid'
         throw new Error()
       }
-      return raw
+      return value
     } catch {
       active()
       token = undefined
@@ -169,6 +170,20 @@ export function createIdentity(
     }
   }
 
+  async function start() {
+    if (!navigator.locks) return create()
+    let started = false
+    try {
+      await navigator.locks.request(key, () => {
+        started = true
+        return create()
+      })
+    } catch (error) {
+      if (started || !(error instanceof DOMException && error.name === 'SecurityError')) throw error
+      await create()
+    }
+  }
+
   function dispose() {
     disposed = true
     token = undefined
@@ -190,8 +205,7 @@ export function createIdentity(
       return checking
     },
     begin() {
-      starting ??= (navigator.locks ? navigator.locks.request(key, create) : create())
-        .finally(() => { starting = undefined })
+      starting ??= start().finally(() => { starting = undefined })
       return starting
     },
     dispose,

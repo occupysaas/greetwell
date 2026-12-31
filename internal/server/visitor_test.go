@@ -542,7 +542,10 @@ func TestVisitorOrigins(t *testing.T) {
 }
 
 func TestVisitorCreationLimit(t *testing.T) {
-	t.Parallel()
+	var out output
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	defer slog.SetDefault(old)
 	s := newSite(t)
 	for range 30 {
 		s.visit(201, "POST", "", "")
@@ -552,6 +555,11 @@ func TestVisitorCreationLimit(t *testing.T) {
 		s.visit(401, "POST", "bad.token.signature", "")
 	}
 	s.visit(429, "GET", "gwv_wrong", "")
+	out.Lock()
+	defer out.Unlock()
+	if !strings.Contains(out.String(), "too many attempts") {
+		t.Fatal("missing limit warning")
+	}
 }
 
 func TestVisitorBlockedLead(t *testing.T) {
@@ -636,4 +644,20 @@ func TestVisitorStoredName(t *testing.T) {
 	for _, method := range []string{"POST", "GET"} {
 		equal(t, method, s.visit(200, method, token, "").at("name"), "Rose")
 	}
+}
+
+func TestVisitorCleanup(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.visit(201, "POST", "", "")
+	s.exec("UPDATE visitor_sessions SET used_at=now()-interval '89 days'")
+	s.exec(`INSERT INTO visitor_sessions(hash,contact_id,used_at)
+		SELECT sha256(i::text::bytea),contact_id,now()-i*interval '1 day'
+		FROM visitor_sessions CROSS JOIN generate_series(91,1091) i`)
+	s.visit(201, "POST", "", "")
+	s.visitorCheck("SELECT count(*)=3 FROM visitor_sessions")
+	s.visitorCheck("SELECT count(*)=1 FROM visitor_sessions WHERE hash=sha256('91')")
+	s.visitorCheck("SELECT count(*)=1 FROM visitor_sessions WHERE used_at BETWEEN now()-interval '90 days' AND now()-interval '88 days'")
+	s.visit(201, "POST", "", "")
+	s.visitorCheck("SELECT count(*)=0 FROM visitor_sessions WHERE used_at <= now()-interval '90 days'")
 }

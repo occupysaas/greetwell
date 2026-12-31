@@ -98,7 +98,7 @@ export function sanitizeAppId(raw: unknown): string {
   return APP_ID_RE.test(clean) ? clean : ''
 }
 
-function asRecord(v: unknown): Record<string, unknown> {
+export function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
 }
 

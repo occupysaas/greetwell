@@ -144,8 +144,9 @@ An `update` without `userJwt` keeps the user. `Greetwell('update', { userJwt: nu
 An explicit `undefined` does the same. A new `boot` reads settings afresh. Changing `window.greetwellSettings.userJwt`
 also replaces an earlier override on the next update.
 
-**When someone signs out of your site, call `Greetwell('shutdown')`.** Clear the old page settings too, so a later
-update can't bring the user back. Shutdown forgets the visitor secret and asks the server to revoke it.
+**When someone signs out of your site, call `Greetwell('shutdown')`.** Clear `window.greetwellSettings.userJwt`
+and, if compatibility is on, `window.intercomSettings.intercom_user_jwt`. A later `boot` or `update` can read them again.
+Shutdown forgets the visitor secret and asks the server to revoke it.
 An issued token still works until it expires or you delete its signing secret.
 
 ## “We can’t tell who you are”
@@ -153,9 +154,10 @@ An issued token still works until it expires or you delete its signing secret.
 The widget couldn't confirm the user's identity. It won't start an anonymous visit instead. Open the browser's
 developer console and look for a warning starting with `Greetwell:`. The warning leaves out the token.
 
-- `userJwt failed` or `userJwt timed out` — check the session and whether your endpoint answers within ten seconds.
-- `token_invalid` — check for an empty result, an HTML error page or extra whitespace. Check the secret, HS256,
-  claim names and dates. A function that returns nothing is an error.
+- `userJwt failed` — the function threw an error. The example above does this for an HTTP error response.
+- `userJwt timed out` — check that your endpoint answers within ten seconds.
+- `token_invalid` — check for an HTML page returned with status 200, an empty body or a function that returns
+  nothing. The widget ignores whitespace around the token. Check the secret, HS256, claim names and dates.
 - `token_expired` — check both clocks and make sure the endpoint issues a fresh token each time.
 - `Unauthorized` or `Unexpected visitor response` — check what your server or proxy returns for `/widget/visitor`.
 

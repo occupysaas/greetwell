@@ -109,7 +109,8 @@ func (s *Service) createVisitor(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "DELETE FROM visitor_sessions WHERE used_at <= now() - interval '90 days'"); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM visitor_sessions WHERE hash IN (SELECT hash FROM visitor_sessions
+			WHERE used_at <= now() - interval '90 days' ORDER BY used_at, hash LIMIT 1000 FOR UPDATE SKIP LOCKED)`); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, "INSERT INTO visitor_sessions(hash,contact_id) VALUES ($1,$2)", sum[:], id)

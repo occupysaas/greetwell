@@ -403,3 +403,33 @@ it('honours a page that adds userJwt with an explicit undefined after boot', asy
   w.Greetwell!('update')
   await expectOpening()
 })
+
+it('ignores malformed page settings when restarting', async () => {
+  await bootFromBrowser()
+  Object.assign(w, { greetwellSettings: 'invalid' })
+  w.Greetwell!('update')
+  expect(document.querySelector('#greetwell-widget-root')).not.toBeNull()
+})
+
+it('creates a visitor when the browser denies the lock', async () => {
+  const request = vi.fn().mockRejectedValue(new DOMException('', 'SecurityError'))
+  vi.stubGlobal('navigator', { locks: { request } })
+  await visitor()
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('does not retry a failed creation inside the lock', async () => {
+  const request = (_: string, run: () => Promise<void>) => run()
+  vi.stubGlobal('navigator', { locks: { request } })
+  const error = new DOMException('', 'SecurityError')
+  const id = createIdentity({ baseUrl, userJwt: token }, () => { throw error })
+  send.mockImplementation(async () => user())
+  await expect(id.begin()).rejects.toBe(error)
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('trims whitespace around a token from the endpoint', async () => {
+  send.mockResolvedValueOnce(user())
+  await createIdentity({ baseUrl, userJwt: async () => ' ' + token + '\n' }).request(path)
+  expect(auth(0)).toBe('Bearer ' + token)
+})
