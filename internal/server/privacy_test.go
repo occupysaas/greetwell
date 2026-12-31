@@ -24,6 +24,7 @@ const (
 	own           = "/api/greetwell/1"
 	logPath       = own + "/log"
 	retentionPath = own + "/retention"
+	widgetPath    = own + "/widget/settings"
 )
 
 type logPage struct {
@@ -123,6 +124,9 @@ func TestLog(t *testing.T) {
 		}, "text_redacted"},
 		{"DELETE /conversations/{conversation_id}", func() { ada.want(200, "DELETE", "/conversations/"+other, "") }, "conversation_deleted"},
 		{"PUT " + own + "/retention", func() { ada.want(200, "PUT", retentionPath, `{"days":365}`) }, "retention_changed; days: - > 365"},
+		{"PUT " + own + "/widget/settings", func() {
+			ada.want(200, "PUT", widgetPath, `{"enabled":true,"accent_color":"#0055aa","background_color":"#ffffff","position":"left","horizontal_padding":20,"vertical_padding":20,"title":"Support","greeting":"Hi! How can we help?","default_language":"en","languages":["en","de","fr","pt-BR","he"],"allowed_origins":[],"intercom_compat":false}`)
+		}, "widget_changed; accent_color: #1a56db > #0055aa; position: right > left"},
 		{"POST " + own + "/mailboxes", func() {
 			mb = ada.want(201, "POST", own+"/mailboxes", `{"name":"Support","address":"support@example.com"}`).at("id").(string)
 		}, "mailbox_added support@example.com"},

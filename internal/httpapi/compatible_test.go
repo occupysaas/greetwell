@@ -16,6 +16,7 @@ func TestIsCompatible(t *testing.T) {
 		"/api/greetwellx": true, "/api/v1/x": true, "/healthzz": true,
 		"/": false, "/app": false, "/app/": false, "/app/contacts": false, "/healthz": false,
 		"/api/greetwell": false, "/api/greetwell/1/session": false,
+		"/widget": false, "/widget/config": false, "/widget/loader.js": false, "/widgetx": true,
 	} {
 		if got := IsCompatible(path); got != want {
 			t.Errorf("IsCompatible(%q) = %v, want %v", path, got, want)

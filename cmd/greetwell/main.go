@@ -33,6 +33,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/server"
 	"github.com/occupysaas/greetwell/internal/store"
 	"github.com/occupysaas/greetwell/web"
+	"github.com/occupysaas/greetwell/widget"
 	"golang.org/x/term"
 )
 
@@ -266,7 +267,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	if post != nil {
 		notifFrom = post.FromAddress()
 	}
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, NotificationFrom: notifFrom, OIDC: oidc, Proxies: networks})
+	handler, err := server.New(server.Config{App: web.Dist(), Widget: widget.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, NotificationFrom: notifFrom, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}
