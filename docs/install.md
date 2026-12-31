@@ -3,8 +3,9 @@
 You need a computer with Linux, or macOS to try it out, and [Docker](https://docs.docker.com/engine/install/) with Compose.
 Podman with Compose works too. Greetwell runs on amd64 and arm64.
 
-**There is no release yet.** Until there is one, start it from a copy of this repository, as the
-[README](../README.md#try-it) says.
+**Not production ready.** The only release so far is a preview,
+[0.1.0-rc.1](https://github.com/occupysaas/greetwell/releases/tag/v0.1.0-rc.1), for trying Greetwell out. Don't use it for real
+customers yet.
 
 ## With Docker
 
