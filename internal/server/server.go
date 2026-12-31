@@ -21,6 +21,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/live"
 	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/replies"
+	"github.com/occupysaas/greetwell/internal/reports"
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/sla"
 	"github.com/occupysaas/greetwell/internal/teams"
@@ -95,6 +96,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&reports.Service{DB: c.DB, Auth: accounts, Conversations: talks}).Routes(mux)
 	(&notifications.Service{DB: c.DB, Auth: accounts, Email: c.Email}).Routes(mux)
 	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
 		"contact":      people.CanSee,

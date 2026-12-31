@@ -1,7 +1,7 @@
 # R1: Reports, design
 
 - **Issue:** [#31](https://github.com/occupysaas/greetwell/issues/31)
-- **Status:** Waiting for the maintainer's approval.
+- **Status:** Approved by the maintainer on 2026-12-30, with the three proposals below.
 - **Source:** Our own page and our own API. `statistics` in the compatible API follows Intercom's description 2.14 at
   `5b91090`, which says for each field what it counts. Checking a period and its days comes from Gidora's
   `internal/reports`; NOTICE will record the commit.

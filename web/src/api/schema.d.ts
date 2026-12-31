@@ -788,6 +788,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much came in, how long customers waited, and who has how many */
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/reports/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The conversations behind a number, the newest message first, 50 at a time */
+        get: operations["listReportConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Numbers for a spreadsheet, without names or texts of customers */
+        get: operations["exportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -2014,7 +2065,7 @@ export interface components {
          */
         Conversations: "all" | "team" | "own" | "none";
         /** @enum {string} */
-        Permission: "write_conversations" | "delete_conversations" | "see_contacts" | "write_contacts" | "delete_contacts" | "write_shared_replies" | "export_contacts";
+        Permission: "write_conversations" | "delete_conversations" | "see_contacts" | "write_contacts" | "delete_contacts" | "write_shared_replies" | "export_contacts" | "see_teammate_numbers";
         Rights: {
             conversations: components["schemas"]["Conversations"];
             permissions: components["schemas"]["Permission"][];
@@ -2346,6 +2397,91 @@ export interface components {
             days: number | null;
             /** @description When the first are deleted, in seconds since 1970, if that is still to come. */
             starts: number | null;
+        };
+        ReportTimes: {
+            count: number;
+            /** @description In seconds of office hours. Half took less. */
+            median: number;
+            /** @description In seconds of office hours. Nine of ten took no longer. */
+            ninety: number;
+            /** @description The same with nights and weekends. */
+            medianAll: number;
+            ninetyAll: number;
+        };
+        ReportTarget: {
+            met: number;
+            missed: number;
+        };
+        ReportNumbers: {
+            /** @description Conversations that customers began. */
+            fromCustomers: number;
+            /** @description Those that the team began. */
+            fromTeam: number;
+            /** @description How often one was closed. */
+            closed: number;
+            /** @description How often a closed one was opened again. */
+            reopened: number;
+            /** @description From the first message of a customer to the first of a teammate. */
+            firstReply: components["schemas"]["ReportTimes"] | null;
+            /** @description Without a reply, and not closed. */
+            noReply: number;
+            /** @description Closed without a reply. */
+            closedNoReply: number;
+            /** @description From the first message since it began or was closed before, until it was closed. */
+            closing: components["schemas"]["ReportTimes"] | null;
+            targets: {
+                /** @description Null without a target. */
+                firstReply: components["schemas"]["ReportTarget"] | null;
+                /** @description Null without a target. */
+                nextReply: components["schemas"]["ReportTarget"] | null;
+                /** @description Null without a target. */
+                closing: components["schemas"]["ReportTarget"] | null;
+            };
+        };
+        ReportDay: {
+            day: string;
+            fromCustomers: number;
+            fromTeam: number;
+            closed: number;
+        };
+        ReportWork: {
+            /** @description Null for conversations without a team, and for accounts that were deleted. */
+            id: string | null;
+            name: string | null;
+            /** @description Now. */
+            open: number;
+            /** @description Now. */
+            snoozed: number;
+            /** @description Customers who wait for a reply now. */
+            waiting: number;
+            /** @description Messages to customers. */
+            replies: number;
+            /** @description Conversations with such a message. */
+            answered: number;
+            closed: number;
+        };
+        Report: {
+            from: string;
+            /** @description The last day that has begun. */
+            to: string;
+            before: {
+                /** @description In seconds. */
+                from: number;
+                /** @description In seconds. */
+                to: number;
+            };
+            /** @description Some times are without nights or weekends. */
+            officeHours: boolean;
+            /** @description The reader sees all conversations. Otherwise the numbers are about those that they see. */
+            all: boolean;
+            /** @description `people` has everyone, and not only the reader. */
+            everyone: boolean;
+            now: components["schemas"]["ReportWork"];
+            numbers: components["schemas"]["ReportNumbers"];
+            earlier: components["schemas"]["ReportNumbers"];
+            days: components["schemas"]["ReportDay"][];
+            teams: components["schemas"]["ReportWork"][];
+            people: components["schemas"]["ReportWork"][];
         };
         addressable_list: {
             type?: string;
@@ -6985,6 +7121,170 @@ export interface operations {
                 };
             };
             /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                timeZone: string;
+                team?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description A part of the query needs another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listReportConversations: {
+        parameters: {
+            query: {
+                number: "new" | "fromCustomers" | "fromTeam" | "closed" | "reopened" | "noReply" | "closedNoReply" | "open" | "snoozed" | "waiting";
+                from: string;
+                to: string;
+                timeZone: string;
+                team?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        conversations: components["schemas"]["InboxItem"][];
+                        /** @description The address of the next part. */
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description A part of the query needs another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exportReport: {
+        parameters: {
+            query: {
+                kind: "days" | "each";
+                from: string;
+                to: string;
+                timeZone: string;
+                team?: string;
+                language?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description A part of the query needs another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
             403: {
                 headers: {
                     [name: string]: unknown;

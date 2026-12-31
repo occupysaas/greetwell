@@ -307,6 +307,7 @@ const (
 	DeleteConversations Permission = "delete_conversations"
 	ExportContacts      Permission = "export_contacts"
 	SeeContacts         Permission = "see_contacts"
+	SeeTeammateNumbers  Permission = "see_teammate_numbers"
 	WriteContacts       Permission = "write_contacts"
 	WriteConversations  Permission = "write_conversations"
 	WriteSharedReplies  Permission = "write_shared_replies"
@@ -322,6 +323,8 @@ func (e Permission) Valid() bool {
 	case ExportContacts:
 		return true
 	case SeeContacts:
+		return true
+	case SeeTeammateNumbers:
 		return true
 	case WriteContacts:
 		return true
@@ -2740,6 +2743,66 @@ func (e ListNotificationsParamsUnread) Valid() bool {
 	}
 }
 
+// Defines values for ListReportConversationsParamsNumber.
+const (
+	ListReportConversationsParamsNumberClosed        ListReportConversationsParamsNumber = "closed"
+	ListReportConversationsParamsNumberClosedNoReply ListReportConversationsParamsNumber = "closedNoReply"
+	ListReportConversationsParamsNumberFromCustomers ListReportConversationsParamsNumber = "fromCustomers"
+	ListReportConversationsParamsNumberFromTeam      ListReportConversationsParamsNumber = "fromTeam"
+	ListReportConversationsParamsNumberNew           ListReportConversationsParamsNumber = "new"
+	ListReportConversationsParamsNumberNoReply       ListReportConversationsParamsNumber = "noReply"
+	ListReportConversationsParamsNumberOpen          ListReportConversationsParamsNumber = "open"
+	ListReportConversationsParamsNumberReopened      ListReportConversationsParamsNumber = "reopened"
+	ListReportConversationsParamsNumberSnoozed       ListReportConversationsParamsNumber = "snoozed"
+	ListReportConversationsParamsNumberWaiting       ListReportConversationsParamsNumber = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ListReportConversationsParamsNumber enum.
+func (e ListReportConversationsParamsNumber) Valid() bool {
+	switch e {
+	case ListReportConversationsParamsNumberClosed:
+		return true
+	case ListReportConversationsParamsNumberClosedNoReply:
+		return true
+	case ListReportConversationsParamsNumberFromCustomers:
+		return true
+	case ListReportConversationsParamsNumberFromTeam:
+		return true
+	case ListReportConversationsParamsNumberNew:
+		return true
+	case ListReportConversationsParamsNumberNoReply:
+		return true
+	case ListReportConversationsParamsNumberOpen:
+		return true
+	case ListReportConversationsParamsNumberReopened:
+		return true
+	case ListReportConversationsParamsNumberSnoozed:
+		return true
+	case ListReportConversationsParamsNumberWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportReportParamsKind.
+const (
+	Days ExportReportParamsKind = "days"
+	Each ExportReportParamsKind = "each"
+)
+
+// Valid indicates whether the value is a known member of the ExportReportParamsKind enum.
+func (e ExportReportParamsKind) Valid() bool {
+	switch e {
+	case Days:
+		return true
+	case Each:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListSavedRepliesParamsKind.
 const (
 	Private ListSavedRepliesParamsKind = "private"
@@ -3329,6 +3392,124 @@ type PresentPeople struct {
 
 // PresentPeoplePeopleDoing defines model for PresentPeople.People.Doing.
 type PresentPeoplePeopleDoing string
+
+// Report defines model for Report.
+type Report struct {
+	// All The reader sees all conversations. Otherwise the numbers are about those that they see.
+	All    bool `json:"all"`
+	Before struct {
+		// From In seconds.
+		From int `json:"from"`
+
+		// To In seconds.
+		To int `json:"to"`
+	} `json:"before"`
+	Days    []ReportDay   `json:"days"`
+	Earlier ReportNumbers `json:"earlier"`
+
+	// Everyone `people` has everyone, and not only the reader.
+	Everyone bool          `json:"everyone"`
+	From     string        `json:"from"`
+	Now      ReportWork    `json:"now"`
+	Numbers  ReportNumbers `json:"numbers"`
+
+	// OfficeHours Some times are without nights or weekends.
+	OfficeHours bool         `json:"officeHours"`
+	People      []ReportWork `json:"people"`
+	Teams       []ReportWork `json:"teams"`
+
+	// To The last day that has begun.
+	To string `json:"to"`
+}
+
+// ReportDay defines model for ReportDay.
+type ReportDay struct {
+	Closed        int    `json:"closed"`
+	Day           string `json:"day"`
+	FromCustomers int    `json:"fromCustomers"`
+	FromTeam      int    `json:"fromTeam"`
+}
+
+// ReportNumbers defines model for ReportNumbers.
+type ReportNumbers struct {
+	// Closed How often one was closed.
+	Closed int `json:"closed"`
+
+	// ClosedNoReply Closed without a reply.
+	ClosedNoReply int `json:"closedNoReply"`
+
+	// Closing From the first message since it began or was closed before, until it was closed.
+	Closing *ReportTimes `json:"closing"`
+
+	// FirstReply From the first message of a customer to the first of a teammate.
+	FirstReply *ReportTimes `json:"firstReply"`
+
+	// FromCustomers Conversations that customers began.
+	FromCustomers int `json:"fromCustomers"`
+
+	// FromTeam Those that the team began.
+	FromTeam int `json:"fromTeam"`
+
+	// NoReply Without a reply, and not closed.
+	NoReply int `json:"noReply"`
+
+	// Reopened How often a closed one was opened again.
+	Reopened int `json:"reopened"`
+	Targets  struct {
+		// Closing Null without a target.
+		Closing *ReportTarget `json:"closing"`
+
+		// FirstReply Null without a target.
+		FirstReply *ReportTarget `json:"firstReply"`
+
+		// NextReply Null without a target.
+		NextReply *ReportTarget `json:"nextReply"`
+	} `json:"targets"`
+}
+
+// ReportTarget defines model for ReportTarget.
+type ReportTarget struct {
+	Met    int `json:"met"`
+	Missed int `json:"missed"`
+}
+
+// ReportTimes defines model for ReportTimes.
+type ReportTimes struct {
+	Count int `json:"count"`
+
+	// Median In seconds of office hours. Half took less.
+	Median int `json:"median"`
+
+	// MedianAll The same with nights and weekends.
+	MedianAll int `json:"medianAll"`
+
+	// Ninety In seconds of office hours. Nine of ten took no longer.
+	Ninety    int `json:"ninety"`
+	NinetyAll int `json:"ninetyAll"`
+}
+
+// ReportWork defines model for ReportWork.
+type ReportWork struct {
+	// Answered Conversations with such a message.
+	Answered int `json:"answered"`
+	Closed   int `json:"closed"`
+
+	// Id Null for conversations without a team, and for accounts that were deleted.
+	Id   *string `json:"id"`
+	Name *string `json:"name"`
+
+	// Open Now.
+	Open int `json:"open"`
+
+	// Replies Messages to customers.
+	Replies int `json:"replies"`
+
+	// Snoozed Now.
+	Snoozed int `json:"snoozed"`
+
+	// Waiting Customers who wait for a reply now.
+	Waiting int `json:"waiting"`
+}
 
 // ResponseClock defines model for ResponseClock.
 type ResponseClock struct {
@@ -6030,6 +6211,40 @@ type ListPeopleParams struct {
 	// Cursor From `next` of the part before.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// GetReportParams defines parameters for GetReport.
+type GetReportParams struct {
+	From     string  `form:"from" json:"from"`
+	To       string  `form:"to" json:"to"`
+	TimeZone string  `form:"timeZone" json:"timeZone"`
+	Team     *string `form:"team,omitempty" json:"team,omitempty"`
+}
+
+// ListReportConversationsParams defines parameters for ListReportConversations.
+type ListReportConversationsParams struct {
+	Number   ListReportConversationsParamsNumber `form:"number" json:"number"`
+	From     string                              `form:"from" json:"from"`
+	To       string                              `form:"to" json:"to"`
+	TimeZone string                              `form:"timeZone" json:"timeZone"`
+	Team     *string                             `form:"team,omitempty" json:"team,omitempty"`
+	Cursor   *string                             `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListReportConversationsParamsNumber defines parameters for ListReportConversations.
+type ListReportConversationsParamsNumber string
+
+// ExportReportParams defines parameters for ExportReport.
+type ExportReportParams struct {
+	Kind     ExportReportParamsKind `form:"kind" json:"kind"`
+	From     string                 `form:"from" json:"from"`
+	To       string                 `form:"to" json:"to"`
+	TimeZone string                 `form:"timeZone" json:"timeZone"`
+	Team     *string                `form:"team,omitempty" json:"team,omitempty"`
+	Language *string                `form:"language,omitempty" json:"language,omitempty"`
+}
+
+// ExportReportParamsKind defines parameters for ExportReport.
+type ExportReportParamsKind string
 
 // TryResponseTimesJSONBody defines body for TryResponseTimes for application/json ContentType.
 type TryResponseTimesJSONBody struct {

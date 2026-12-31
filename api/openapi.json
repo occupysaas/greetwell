@@ -3933,6 +3933,330 @@
         }
       }
     },
+    "/api/greetwell/1/reports": {
+      "get": {
+        "operationId": "getReport",
+        "summary": "How much came in, how long customers waited, and who has how many",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The first day, such as 2027-01-31."
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The last day. At most 400 days. Today ends now."
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Of the days, such as Europe/Berlin."
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `none` or the id of a team. It is about the team that a conversation has today."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/reports/conversations": {
+      "get": {
+        "operationId": "listReportConversations",
+        "summary": "The conversations behind a number, the newest message first, 50 at a time",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Which one. `open`, `snoozed` and `waiting` are about now.",
+              "enum": [
+                "new",
+                "fromCustomers",
+                "fromTeam",
+                "closed",
+                "reopened",
+                "noReply",
+                "closedNoReply",
+                "open",
+                "snoozed",
+                "waiting"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The first day, such as 2027-01-31."
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The last day. At most 400 days. Today ends now."
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Of the days, such as Europe/Berlin."
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `none` or the id of a team. It is about the team that a conversation has today."
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Where the part starts, from `next`."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "conversations",
+                    "next"
+                  ],
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InboxItem"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The address of the next part."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/reports/export": {
+      "get": {
+        "operationId": "exportReport",
+        "summary": "Numbers for a spreadsheet, without names or texts of customers",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A line for each day, or for each conversation that began.",
+              "enum": [
+                "days",
+                "each"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The first day, such as 2027-01-31."
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The last day. At most 400 days. Today ends now."
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Of the days, such as Europe/Berlin."
+            }
+          },
+          {
+            "name": "team",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "`any`, `none` or the id of a team. It is about the team that a conversation has today."
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Of the titles, such as pt-BR."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the query needs another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -9158,7 +9482,8 @@
           "write_contacts",
           "delete_contacts",
           "write_shared_replies",
-          "export_contacts"
+          "export_contacts",
+          "see_teammate_numbers"
         ]
       },
       "Rights": {
@@ -10398,6 +10723,312 @@
               "null"
             ],
             "description": "When the first are deleted, in seconds since 1970, if that is still to come."
+          }
+        }
+      },
+      "ReportTimes": {
+        "type": "object",
+        "required": [
+          "count",
+          "median",
+          "ninety",
+          "medianAll",
+          "ninetyAll"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "median": {
+            "type": "integer",
+            "description": "In seconds of office hours. Half took less."
+          },
+          "ninety": {
+            "type": "integer",
+            "description": "In seconds of office hours. Nine of ten took no longer."
+          },
+          "medianAll": {
+            "type": "integer",
+            "description": "The same with nights and weekends."
+          },
+          "ninetyAll": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReportTarget": {
+        "type": "object",
+        "required": [
+          "met",
+          "missed"
+        ],
+        "properties": {
+          "met": {
+            "type": "integer"
+          },
+          "missed": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReportNumbers": {
+        "type": "object",
+        "required": [
+          "fromCustomers",
+          "fromTeam",
+          "closed",
+          "reopened",
+          "firstReply",
+          "noReply",
+          "closedNoReply",
+          "closing",
+          "targets"
+        ],
+        "properties": {
+          "fromCustomers": {
+            "type": "integer",
+            "description": "Conversations that customers began."
+          },
+          "fromTeam": {
+            "type": "integer",
+            "description": "Those that the team began."
+          },
+          "closed": {
+            "type": "integer",
+            "description": "How often one was closed."
+          },
+          "reopened": {
+            "type": "integer",
+            "description": "How often a closed one was opened again."
+          },
+          "firstReply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportTimes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the first message of a customer to the first of a teammate."
+          },
+          "noReply": {
+            "type": "integer",
+            "description": "Without a reply, and not closed."
+          },
+          "closedNoReply": {
+            "type": "integer",
+            "description": "Closed without a reply."
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportTimes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the first message since it began or was closed before, until it was closed."
+          },
+          "targets": {
+            "type": "object",
+            "required": [
+              "firstReply",
+              "nextReply",
+              "closing"
+            ],
+            "properties": {
+              "firstReply": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportTarget"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null without a target."
+              },
+              "nextReply": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportTarget"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null without a target."
+              },
+              "closing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportTarget"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null without a target."
+              }
+            }
+          }
+        }
+      },
+      "ReportDay": {
+        "type": "object",
+        "required": [
+          "day",
+          "fromCustomers",
+          "fromTeam",
+          "closed"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "fromCustomers": {
+            "type": "integer"
+          },
+          "fromTeam": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReportWork": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "open",
+          "snoozed",
+          "waiting",
+          "replies",
+          "answered",
+          "closed"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for conversations without a team, and for accounts that were deleted."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "type": "integer",
+            "description": "Now."
+          },
+          "snoozed": {
+            "type": "integer",
+            "description": "Now."
+          },
+          "waiting": {
+            "type": "integer",
+            "description": "Customers who wait for a reply now."
+          },
+          "replies": {
+            "type": "integer",
+            "description": "Messages to customers."
+          },
+          "answered": {
+            "type": "integer",
+            "description": "Conversations with such a message."
+          },
+          "closed": {
+            "type": "integer"
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "before",
+          "officeHours",
+          "all",
+          "everyone",
+          "now",
+          "numbers",
+          "earlier",
+          "days",
+          "teams",
+          "people"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day that has begun."
+          },
+          "before": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer",
+                "description": "In seconds."
+              },
+              "to": {
+                "type": "integer",
+                "description": "In seconds."
+              }
+            }
+          },
+          "officeHours": {
+            "type": "boolean",
+            "description": "Some times are without nights or weekends."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "The reader sees all conversations. Otherwise the numbers are about those that they see."
+          },
+          "everyone": {
+            "type": "boolean",
+            "description": "`people` has everyone, and not only the reader."
+          },
+          "now": {
+            "$ref": "#/components/schemas/ReportWork"
+          },
+          "numbers": {
+            "$ref": "#/components/schemas/ReportNumbers"
+          },
+          "earlier": {
+            "$ref": "#/components/schemas/ReportNumbers"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDay"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportWork"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportWork"
+            }
           }
         }
       },

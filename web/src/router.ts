@@ -24,6 +24,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
   { path: '/inbox', meta: { title: 'nav.inbox', conversations: true }, component: () => import('./inbox/InboxPage.vue') },
   { path: '/replies', meta: { title: 'nav.replies', needs: 'write_conversations' }, component: () => import('./replies/RepliesPage.vue') },
+  { path: '/reports', meta: { title: 'nav.reports', conversations: true }, component: () => import('./reports/ReportsPage.vue') },
   { path: '/contacts', meta: { title: 'nav.contacts', needs: 'see_contacts' }, component: () => import('./contacts/ContactsPage.vue') },
   { path: '/companies', meta: { title: 'nav.companies', needs: 'see_contacts' }, component: () => import('./contacts/CompaniesPage.vue') },
   { path: '/team', meta: { title: 'team.title', administrators: true }, component: () => import('./admin/TeamPage.vue') },

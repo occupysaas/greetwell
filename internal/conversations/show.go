@@ -134,6 +134,7 @@ type item struct {
 	AgentTookPart   bool          `json:"ai_agent_participated"`
 	Agent           *string       `json:"ai_agent"`
 	SLA             *sla.Applied  `json:"sla_applied"`
+	Statistics      *statistics   `json:"statistics"`
 
 	number int64
 }
@@ -285,9 +286,13 @@ func (v viewer) items(ctx context.Context, ids []int64) ([]item, error) {
 	if err != nil {
 		return nil, err
 	}
+	counted, err := count(ctx, v.db, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i := range all {
 		c := &all[i]
-		c.SLA = applied[c.number]
+		c.SLA, c.Statistics = applied[c.number], counted[c.number]
 		c.Contacts = map[string]any{"type": "contact.list", "contacts": append([]contactReference{}, people[c.number]...)}
 		for _, p := range sources {
 			if p.conversation != c.number {
@@ -409,8 +414,8 @@ const (
 	byTeammates = "EXISTS (SELECT FROM conversation_parts t WHERE t.conversation_id = c.id AND t.admin IS NOT NULL AND %s)"
 )
 
-// searchable are the fields that a search can use. Tags (C2) and statistics (R1)
-// are refused until we have them.
+// searchable are the fields that a search can use. Tags (C2) are refused until we have
+// them, and statistics because they are only counted for conversations that are shown.
 var searchable = map[string]compat.SearchField{
 	"id":                  {Column: "c.id", Kind: compat.Number},
 	"created_at":          {Column: "c.created_at", Kind: compat.Date},
