@@ -455,7 +455,7 @@ func TestConversationLists(t *testing.T) {
 	find("source.author.email", "=", `"Rosa@example.com"`, b, a)
 	find("source.author.name", "^", `"ro"`, b, a)
 	find("waiting_since", "=", `null`, a)
-	for _, field := range []string{"tag_ids", "statistics.count_reopens", "x"} {
+	for _, field := range []string{"statistics.count_reopens", "x"} {
 		mei.want(400, "POST", "/conversations/search", fmt.Sprintf(`{"query":{"field":%q,"operator":"=","value":"1"}}`, field))
 	}
 	mei.want(400, "POST", "/conversations/search", `{"query":{"field":"contact_ids","operator":">","value":"1"}}`)

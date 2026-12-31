@@ -13,6 +13,7 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import { useCursorList } from '../ui/cursorList'
 import AttachDialog from './AttachDialog.vue'
 import CompanyForm from './CompanyForm.vue'
+import TagBar from './TagBar.vue'
 import { companyName, nameOf, showDate, webAddress } from './text'
 
 const props = defineProps<{ id: string }>()
@@ -57,8 +58,26 @@ const facts = computed(() => {
     { label: t('companies.plan'), value: c.plan?.name },
     { label: t('companies.companyId'), value: c.company_id },
     { label: t('contacts.added'), value: c.created_at && showDate(c.created_at) },
+    ...Object.entries((c.custom_attributes ?? {}) as Record<string, unknown>).map(([k, v]) => ({
+      label: k,
+      value: v === true ? t('contacts.yes') : v === false ? t('c2.no') : String(v),
+    })),
   ].filter((f) => f.value || f.value === 0)
 })
+const companyTags = computed(() => (company.value?.tags?.tags ?? []).map((x) => ({ id: x.id!, name: x.name! })))
+const companySegments = computed(() => company.value?.segments?.segments ?? [])
+const attachCompanyTag = async (tagId: string) => {
+  const { data } = await api.GET('/tags/{tag_id}', { params: { path: { tag_id: tagId } } })
+  if (!data?.name) return false
+  const res = await api.POST('/tags', { body: { name: data.name, companies: [{ id: props.id }] } as unknown as Schemas['tag_company_request'] })
+  return !!res.data
+}
+const detachCompanyTag = async (tagId: string) => {
+  const { data } = await api.GET('/tags/{tag_id}', { params: { path: { tag_id: tagId } } })
+  if (!data?.name) return false
+  const res = await api.POST('/tags', { body: { name: data.name, companies: [{ id: props.id, untag: true }] } as unknown as Schemas['untag_company_request'] })
+  return !!res.data
+}
 const editing = ref(false)
 const attaching = ref(false)
 const deleting = ref(false)
@@ -89,6 +108,13 @@ async function detach(id: string) {
           <dd class="wrap-anywhere"><a v-if="f.href" :href="f.href" target="_blank" rel="noopener noreferrer" class="inline-block min-h-6 underline"><bdi>{{ f.value }}</bdi></a><bdi v-else>{{ f.value }}</bdi></dd>
         </div>
       </dl>
+    </section>
+    <TagBar :tags="companyTags" :editable="session.may('write_contacts')" :attach="attachCompanyTag" :detach="detachCompanyTag" @changed="again" />
+    <section v-if="companySegments.length">
+      <h3 class="mb-2 font-bold">{{ t('c2.segmentsTitle') }}</h3>
+      <div class="flex flex-wrap gap-2">
+        <span v-for="seg in companySegments" :key="seg.id" class="rounded bg-tag px-2 py-0.5 text-sm"><bdi>{{ seg.name }}</bdi></span>
+      </div>
     </section>
     <section>
       <div class="mb-2 flex flex-wrap items-center gap-3"><h3 ref="heading" tabindex="-1" class="grow font-bold">{{ t('companies.people') }}</h3><AppButton v-if="session.may('write_contacts')" @click="attaching = true">{{ t('companies.addPerson') }}</AppButton></div>

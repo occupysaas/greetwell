@@ -339,7 +339,7 @@ func TestSearch(t *testing.T) {
 	}
 	c.want(200, "POST", "/contacts/search", `{"query":`+group(15, group(2, one))+`}`)
 	for _, query := range []string{`null`, `{}`, `{"field":"name"}`, `{"field":"browser","operator":"=","value":"x"}`, `{"field":"custom_attributes.x","operator":"=","value":"x"}`,
-		`{"field":"tag_id","operator":"=","value":"1"}`, `{"field":"name","operator":"==","value":"x"}`, `{"field":"name","operator":"=","value":5}`, `{"field":"name","operator":"IN","value":"x"}`,
+		`{"field":"tag_id","operator":"=","value":"notanumber"}`, `{"field":"name","operator":"==","value":"x"}`, `{"field":"name","operator":"=","value":5}`, `{"field":"name","operator":"IN","value":"x"}`,
 		`{"field":"name","operator":"IN","value":[null]}`, `{"field":"name","operator":">","value":"x"}`, `{"field":"owner_id","operator":"~","value":1}`, `{"field":"owner_id","operator":"=","value":"x"}`,
 		`{"field":"unsubscribed_from_emails","operator":"=","value":"yes"}`, `{"field":"created_at","operator":">=","value":1}`, `{"field":"created_at","operator":"!=","value":1}`,
 		`{"field":"created_at","operator":"=","value":"today"}`, `{"operator":"AND","value":[]}`, `{"operator":"AND","value":"x"}`, `{"operator":"AND","field":"name","value":[` + one + `]}`,
@@ -396,7 +396,7 @@ func TestCompanies(t *testing.T) {
 	r = as[api.CompanyScroll](c.want(200, "GET", "/companies/scroll", ""))
 	same(t, "scroll", r.ids("data"), river, hill)
 	same(t, "end", c.want(200, "GET", "/companies/scroll?scroll_param="+r.at("scroll_param").(string), "").ids("data"))
-	for _, path := range []string{"/companies?tag_id=1", "/companies?name=a&company_id=b", "/companies/scroll?scroll_param=x"} {
+	for _, path := range []string{"/companies?tag_id=abc", "/companies?name=a&company_id=b", "/companies/scroll?scroll_param=x"} {
 		c.want(400, "GET", path, "")
 	}
 

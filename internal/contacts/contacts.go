@@ -68,6 +68,8 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /contacts/{contact_id}/companies/{company_id}", s.may(edit, s.detachCompany))
 	mux.HandleFunc("POST /contacts/{contact_id}/notes", s.may(edit, s.createNote))
 	mux.HandleFunc("GET /notes/{note_id}", s.may(see, s.showNote))
+	mux.HandleFunc("POST /contacts/{contact_id}/tags", s.may(edit, s.attachTagToContact))
+	mux.HandleFunc("DELETE /contacts/{contact_id}/tags/{tag_id}", s.may(edit, s.detachTagFromContact))
 
 	mux.HandleFunc("POST /companies", s.may(edit, s.saveCompany))
 	mux.HandleFunc("GET /companies", s.may(see, s.findCompany))
@@ -77,6 +79,19 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /companies/{company_id}", s.may(edit, s.updateCompany))
 	mux.HandleFunc("DELETE /companies/{company_id}", s.may(remove, s.deleteCompany))
 	mux.HandleFunc("GET /companies/{company_id}/contacts", s.may(see, s.companyContacts))
+	mux.HandleFunc("GET /companies/{company_id}/segments", s.may(see, s.listCompanySegments))
+
+	mux.HandleFunc("GET /data_attributes", s.Auth.Require(s.listDataAttributes))
+	mux.HandleFunc("POST /data_attributes", s.Auth.RequireAdministrator(s.createDataAttribute))
+	mux.HandleFunc("PUT /data_attributes/{data_attribute_id}", s.Auth.RequireAdministrator(s.updateDataAttribute))
+
+	mux.HandleFunc("GET /tags", s.Auth.Require(s.listTags))
+	mux.HandleFunc("POST /tags", s.Auth.Require(s.createTag))
+	mux.HandleFunc("GET /tags/{tag_id}", s.Auth.Require(s.findTag))
+	mux.HandleFunc("DELETE /tags/{tag_id}", s.Auth.RequireAdministrator(s.deleteTag))
+
+	mux.HandleFunc("GET /segments", s.may(see, s.listSegments))
+	mux.HandleFunc("GET /segments/{segment_id}", s.may(see, s.retrieveSegment))
 
 	mux.HandleFunc("GET "+auth.Path+"/contacts", s.may(see, s.appContacts))
 	mux.HandleFunc("GET "+auth.Path+"/contacts/{id}", s.may(see, s.appContact))
@@ -84,6 +99,11 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+auth.Path+"/companies", s.may(see, s.appCompanies))
 	mux.HandleFunc("GET "+auth.Path+"/contacts/{id}/deletion", s.may(remove, s.deletion))
 	mux.HandleFunc("POST "+auth.Path+"/companies", s.may(edit, s.addCompany))
+	mux.HandleFunc("GET "+auth.Path+"/tags", s.Auth.Require(s.appTags))
+	mux.HandleFunc("GET "+auth.Path+"/segments", s.may(see, s.appSegments))
+	mux.HandleFunc("POST "+auth.Path+"/segments", s.may(edit, s.saveSegment))
+	mux.HandleFunc("PUT "+auth.Path+"/segments/{id}", s.may(edit, s.saveSegment))
+	mux.HandleFunc("DELETE "+auth.Path+"/segments/{id}", s.may(edit, s.deleteSegment))
 }
 
 // contactPart shares one route, because http.ServeMux can't tell
@@ -97,6 +117,10 @@ func (s *Service) contactPart(w http.ResponseWriter, r *http.Request, u auth.Use
 		return s.contactCompanies(w, r)
 	case part == "notes":
 		return s.listNotes(w, r)
+	case part == "tags":
+		return s.listContactTags(w, r)
+	case part == "segments":
+		return s.listContactSegments(w, r)
 	}
 	return httpapi.Fail(http.StatusNotFound, "There is nothing at this address.")
 }

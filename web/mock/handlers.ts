@@ -355,6 +355,7 @@ export const handlers: Handlers = {
       mine: open('me', 'any'), myTeams: open('any', 'mine'), unassigned: open('none', 'any'), all: open('any', 'any'),
       teams: state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => ({ id: team.id, name: team.name!, open: open('any', team.id) })),
       saved: state.views.map((v) => showView(state, v)),
+      tags: [],
     }
   },
   addInboxView: ({ state, body }) => {

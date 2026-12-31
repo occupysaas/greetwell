@@ -76,6 +76,7 @@ export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: str
     mentions: mentions.filter((m) => m.conversation === c.id).map(({ part, name }) => ({ part, name })),
     // Around the clock, four hours for each reply.
     clocks: c.waiting_since ? [{ kind: 'next_reply', dueAt: c.waiting_since + 4 * 3600, missed: c.waiting_since + 4 * 3600 < Date.now() / 1000, paused: false, opensAt: null, result: null }] : [],
+    tags: [],
   }
 }
 export const seed = () => {

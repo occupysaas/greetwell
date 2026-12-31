@@ -75,6 +75,11 @@ var unlogged = []string{
 	"PUT /api/greetwell/1/notifications/{id}", "POST /api/greetwell/1/notifications/read", "PUT /api/greetwell/1/notification-settings",
 	"PUT /api/greetwell/1/response-times/{team}", "DELETE /api/greetwell/1/response-times/{team}", "POST /api/greetwell/1/response-times/example",
 	"POST /api/greetwell/1/saved-replies", "PUT /api/greetwell/1/saved-replies/{id}", "DELETE /api/greetwell/1/saved-replies/{id}",
+	"POST /data_attributes", "PUT /data_attributes/{data_attribute_id}",
+	"POST /tags", "DELETE /tags/{tag_id}",
+	"POST /contacts/{contact_id}/tags", "DELETE /contacts/{contact_id}/tags/{tag_id}",
+	"POST /conversations/{conversation_id}/tags", "DELETE /conversations/{conversation_id}/tags/{tag_id}",
+	"POST /api/greetwell/1/segments", "PUT /api/greetwell/1/segments/{id}", "DELETE /api/greetwell/1/segments/{id}",
 }
 
 func TestLog(t *testing.T) {

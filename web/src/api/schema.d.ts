@@ -839,6 +839,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List tags with counts visible to the caller */
+        get: operations["appTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved segments with cached counts */
+        get: operations["appSegments"];
+        put?: never;
+        /** Create a saved segment */
+        post: operations["createSegment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/segments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update a saved segment */
+        put: operations["updateSegment"];
+        post?: never;
+        /** Delete a saved segment */
+        delete: operations["deleteSegment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -2166,6 +2219,8 @@ export interface components {
             }[];
             /** @description Its response targets, the newest of each kind. */
             clocks: components["schemas"]["ResponseClock"][];
+            /** @description Tags attached to the conversation. */
+            tags: components["schemas"]["InboxName"][];
         };
         /** @description What was written last, also if it is a note. */
         InboxMessage: {
@@ -2215,6 +2270,12 @@ export interface components {
                 snoozed: number;
                 closed: number;
             };
+            /** @description Tags with counts of open conversations the caller may see. */
+            tags: {
+                id: string;
+                name: string;
+                open: number;
+            }[];
         };
         SavedReplyChange: {
             name: string;
@@ -2482,6 +2543,45 @@ export interface components {
             days: components["schemas"]["ReportDay"][];
             teams: components["schemas"]["ReportWork"][];
             people: components["schemas"]["ReportWork"][];
+        };
+        TagSummary: {
+            id: string;
+            name: string;
+            contacts: number;
+            companies: number;
+            conversations: number;
+        };
+        TagSummaryList: {
+            tags: components["schemas"]["TagSummary"][];
+        };
+        SegmentFilter: {
+            field?: string;
+            operator: string;
+            value: unknown;
+        };
+        SaveSegmentRequest: {
+            name: string;
+            /** @enum {string} */
+            model: "contact" | "company";
+            /** @enum {string} */
+            personType?: "contact" | "user" | "company";
+            query: components["schemas"]["SegmentFilter"];
+        };
+        SavedSegment: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            model: "contact" | "company";
+            /** @enum {string} */
+            personType: "contact" | "user" | "company";
+            query: components["schemas"]["SegmentFilter"];
+            count: number;
+            countedAt?: number | null;
+            createdAt: number;
+            updatedAt: number;
+        };
+        SavedSegmentList: {
+            segments: components["schemas"]["SavedSegment"][];
         };
         addressable_list: {
             type?: string;
@@ -4465,6 +4565,10 @@ export interface operations {
                 view?: "users" | "leads" | "archived";
                 /** @description Where the next part starts, from `next`. */
                 cursor?: string;
+                /** @description Only contacts with this tag id. */
+                tag?: string;
+                /** @description Only contacts matching this segment id. */
+                segment?: string;
             };
             header?: never;
             path?: never;
@@ -4586,6 +4690,10 @@ export interface operations {
                 q?: string;
                 /** @description Where the next part starts, from `next`. */
                 cursor?: string;
+                /** @description Only companies with this tag id. */
+                tag?: string;
+                /** @description Only companies matching this segment id. */
+                segment?: string;
             };
             header?: never;
             path?: never;
@@ -5445,6 +5553,8 @@ export interface operations {
                 sort?: components["schemas"]["InboxSort"];
                 mentioned?: boolean;
                 cursor?: string;
+                /** @description Only conversations with this tag id. */
+                tag?: string;
             };
             header?: never;
             path?: never;
@@ -7286,6 +7396,262 @@ export interface operations {
             };
             /** @description This person sees no conversations. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    appTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All tags with counts that never include hidden conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagSummaryList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    appSegments: {
+        parameters: {
+            query?: {
+                model?: "contact" | "company";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved segments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSegmentList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSegmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created segment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSegment"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Duplicate segment name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSegmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSegment"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Duplicate segment name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

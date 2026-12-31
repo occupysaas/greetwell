@@ -132,24 +132,26 @@ type export struct {
 }
 
 type contact struct {
-	ID           string     `json:"id"`
-	Role         string     `json:"role"`
-	ExternalID   *string    `json:"externalId"`
-	Email        *string    `json:"email"`
-	Phone        *string    `json:"phone"`
-	Name         *string    `json:"name"`
-	Avatar       *string    `json:"avatar"`
-	Owner        *string    `json:"owner"`
-	Unsubscribed bool       `json:"unsubscribedFromEmails"`
-	Spam         bool       `json:"markedEmailAsSpam"`
-	Bounced      bool       `json:"emailBounced"`
-	Archived     bool       `json:"archived"`
-	Blocked      bool       `json:"blocked"`
-	SignedUp     *time.Time `json:"signedUpAt"`
-	LastSeen     *time.Time `json:"lastSeenAt"`
-	Created      time.Time  `json:"createdAt"`
-	Updated      time.Time  `json:"updatedAt"`
-	Companies    []company  `json:"companies"`
+	ID               string         `json:"id"`
+	Role             string         `json:"role"`
+	ExternalID       *string        `json:"externalId"`
+	Email            *string        `json:"email"`
+	Phone            *string        `json:"phone"`
+	Name             *string        `json:"name"`
+	Avatar           *string        `json:"avatar"`
+	Owner            *string        `json:"owner"`
+	Unsubscribed     bool           `json:"unsubscribedFromEmails"`
+	Spam             bool           `json:"markedEmailAsSpam"`
+	Bounced          bool           `json:"emailBounced"`
+	Archived         bool           `json:"archived"`
+	Blocked          bool           `json:"blocked"`
+	SignedUp         *time.Time     `json:"signedUpAt"`
+	LastSeen         *time.Time     `json:"lastSeenAt"`
+	Created          time.Time      `json:"createdAt"`
+	Updated          time.Time      `json:"updatedAt"`
+	CustomAttributes map[string]any `json:"customAttributes"`
+	Tags             []string       `json:"tags"`
+	Companies        []company      `json:"companies"`
 	// Merged are contacts that became part of this one.
 	Merged []string `json:"mergedContacts"`
 	// LeftOut is how many private notes aren't in the file.
@@ -171,14 +173,24 @@ const private = "p.conversation_id IN " + theirs + " AND NOT p.public AND (p.bod
 
 func (e *export) read(ctx context.Context) error {
 	c := &e.contact
+	var rawAttrs []byte
 	err := e.tx.QueryRow(ctx, `SELECT c.id, c.role, c.external_id, c.email, c.phone, c.name, c.avatar_url, u.name, c.unsubscribed_from_emails, c.marked_email_as_spam,
-			c.has_hard_bounced, c.archived, c.blocked, c.signed_up_at, c.last_seen_at, c.created_at, c.updated_at, ARRAY(SELECT m.id FROM merged_contacts m WHERE m.into_id = c.id ORDER BY m.id),
+			c.has_hard_bounced, c.archived, c.blocked, c.signed_up_at, c.last_seen_at, c.created_at, c.updated_at, c.custom_attributes,
+			ARRAY(SELECT t.name FROM contact_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.contact_id = c.id ORDER BY lower(t.name), t.id),
+			ARRAY(SELECT m.id FROM merged_contacts m WHERE m.into_id = c.id ORDER BY m.id),
 			(SELECT count(*) FROM contact_notes n WHERE n.contact_id = c.id) + (SELECT count(*) FROM conversation_parts p WHERE `+private+`)
 		FROM contacts c LEFT JOIN users u ON u.number = c.owner WHERE c.id = $1`, e.id).
 		Scan(&c.ID, &c.Role, &c.ExternalID, &c.Email, &c.Phone, &c.Name, &c.Avatar, &c.Owner, &c.Unsubscribed, &c.Spam, &c.Bounced, &c.Archived, &c.Blocked,
-			&c.SignedUp, &c.LastSeen, &c.Created, &c.Updated, &c.Merged, &c.LeftOut)
+			&c.SignedUp, &c.LastSeen, &c.Created, &c.Updated, &rawAttrs, &c.Tags, &c.Merged, &c.LeftOut)
 	if err != nil {
 		return err
+	}
+	c.CustomAttributes = map[string]any{}
+	if len(rawAttrs) > 0 {
+		_ = json.Unmarshal(rawAttrs, &c.CustomAttributes)
+	}
+	if c.Tags == nil {
+		c.Tags = []string{}
 	}
 	if e.notes {
 		c.LeftOut = 0

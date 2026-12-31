@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/compat"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/richtext"
@@ -709,10 +711,10 @@ func (t *talk) takeOn(ctx context.Context, tx pgx.Tx, number int64) error {
 
 func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
-		Read       compat.Field[bool]           `json:"read"`
-		Title      compat.Field[string]         `json:"title"`
-		CompanyID  compat.Field[string]         `json:"company_id"`
-		Attributes compat.Field[map[string]any] `json:"custom_attributes"`
+		Read       compat.Field[bool]   `json:"read"`
+		Title      compat.Field[string] `json:"title"`
+		CompanyID  compat.Field[string] `json:"company_id"`
+		Attributes json.RawMessage      `json:"custom_attributes"`
 	}](w, r)
 	if err != nil {
 		return err
@@ -721,20 +723,27 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if body.CompanyID.Value != nil {
 		wrong["company_id"] = "This isn't supported yet."
 	}
-	if body.Attributes.Value != nil && len(*body.Attributes.Value) > 0 {
-		wrong["custom_attributes"] = "Custom attributes aren't supported yet."
-	}
 	var title *string
 	wrong.Text("title", body.Title, compat.ShortText, &title)
 	if err := wrong.Err(); err != nil {
 		return err
 	}
-	return s.change(w, r, u, pathID(r), func(_ context.Context, _ pgx.Tx, t *talk) error {
+	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		attrs, attrChanged, err := contacts.ValidateAttributes(ctx, tx, "conversation", body.Attributes, t.customAttrs, wrong)
+		if err != nil {
+			return err
+		}
+		if err := wrong.Err(); err != nil {
+			return err
+		}
+		if attrChanged {
+			t.customAttrs = attrs
+		}
 		wrong.Flag(body.Read, &t.read)
 		if body.Title.Sent {
 			t.title = title
 		}
-		t.changed = body.Read.Sent || body.Title.Sent
+		t.changed = body.Read.Sent || body.Title.Sent || attrChanged
 		return nil
 	})
 }

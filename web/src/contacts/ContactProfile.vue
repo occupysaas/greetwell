@@ -21,6 +21,7 @@ import ContactForm from './ContactForm.vue'
 import ContactMarks from './ContactMarks.vue'
 import ExportDialog from './ExportDialog.vue'
 import PersonAvatar from './PersonAvatar.vue'
+import TagBar from './TagBar.vue'
 import { useTeammates } from './choices'
 import { companyName, nameOf, noteHTML, noteText, showDate, showTime } from './text'
 
@@ -38,6 +39,8 @@ const contact = ref<Schemas['contact']>()
 const details = ref<Schemas['ContactDetails']>()
 const companies = ref<Schemas['company'][]>([])
 const notes = ref<Schemas['note'][]>([])
+const tags = ref<Schemas['tag'][]>([])
+const segments = ref<Schemas['segment'][]>([])
 const older = ref<string>()
 const state = ref<'loading' | 'failed' | 'missing' | 'done'>('loading')
 let latest = 0
@@ -49,6 +52,8 @@ async function load() {
     api.GET('/api/greetwell/1/contacts/{id}', { params: { path: { id: props.id } } }),
     api.GET('/contacts/{contact_id}/companies', { params: { path, query: { per_page: 150 } } }),
     api.GET('/contacts/{contact_id}/notes', { params: { path, query: { per_page: 50 } } }),
+    api.GET('/contacts/{contact_id}/tags', { params: { path } }),
+    api.GET('/contacts/{contact_id}/segments', { params: { path } }),
   ]).catch(() => undefined)
   if (mine !== latest) return
   if (!replies?.every((r) => r.data)) {
@@ -61,6 +66,8 @@ async function load() {
   details.value = replies[1].data
   companies.value = replies[2].data!.companies ?? []
   const newest = replies[3].data!.data ?? []
+  tags.value = replies[4].data!.data ?? []
+  segments.value = replies[5].data!.data ?? []
   // Older notes that were asked for stay. Notes never change.
   const more = state.value === 'done' && notes.value.length > newest.length
   notes.value = more ? [...newest, ...notes.value.filter((n) => !newest.some((m) => m.id === n.id))] : newest
@@ -100,8 +107,21 @@ const facts = computed(() => {
     { label: t('contacts.lastSeen'), value: c.last_seen_at && showTime(c.last_seen_at) },
     { label: t('contacts.added'), value: c.created_at && showDate(c.created_at) },
     { label: t('contacts.noEmail'), value: c.unsubscribed_from_emails && t('contacts.yes') },
+    ...Object.entries((c.custom_attributes ?? {}) as Record<string, unknown>).map(([k, v]) => ({
+      label: k,
+      value: v === true ? t('contacts.yes') : v === false ? t('c2.no') : String(v),
+    })),
   ].filter((f) => f.value)
 })
+
+const attachTag = async (tagId: string) => {
+  const res = await api.POST('/contacts/{contact_id}/tags', { params: { path: { contact_id: props.id } }, body: { id: tagId } })
+  return !!res.data
+}
+const detachTag = async (tagId: string) => {
+  const res = await api.DELETE('/contacts/{contact_id}/tags/{tag_id}', { params: { path: { contact_id: props.id, tag_id: tagId } } })
+  return !!res.data
+}
 
 const editing = ref(false)
 const attaching = ref(false)
@@ -218,6 +238,15 @@ async function addNote(event: Event) {
           <dd class="wrap-anywhere"><a v-if="f.href" :href="f.href" class="inline-block min-h-6 underline"><bdi>{{ f.value }}</bdi></a><bdi v-else>{{ f.value }}</bdi></dd>
         </div>
       </dl>
+    </section>
+
+    <TagBar :tags="tags.map((x) => ({ id: x.id!, name: x.name! }))" :editable="mayWrite" :attach="attachTag" :detach="detachTag" @changed="again" />
+
+    <section v-if="segments.length">
+      <h3 class="mb-2 font-bold">{{ t('c2.segmentsTitle') }}</h3>
+      <div class="flex flex-wrap gap-2">
+        <span v-for="seg in segments" :key="seg.id" class="rounded bg-tag px-2 py-0.5 text-sm"><bdi>{{ seg.name }}</bdi></span>
+      </div>
     </section>
 
     <section>

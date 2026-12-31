@@ -17,6 +17,7 @@ import TextInput from '../ui/TextInput.vue'
 import { useCursorList } from '../ui/cursorList'
 import { useTabs } from '../ui/tabs'
 import LogList from './LogList.vue'
+import AttributesTags from './AttributesTags.vue'
 import PersonForm from './PersonForm.vue'
 import PrivacySettings from './PrivacySettings.vue'
 import RoleForm from './RoleForm.vue'
@@ -27,7 +28,7 @@ import TimesList from './TimesList.vue'
 const { t } = useI18n()
 const session = useSessionStore()
 const tab = ref<string>('people')
-useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }, { key: 'times', label: t('times.title') }, { key: 'privacy', label: t('privacy.title') }, { key: 'log', label: t('log.title') }], tab)
+useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }, { key: 'times', label: t('times.title') }, { key: 'attributes', label: t('c2.tabTitle') }, { key: 'privacy', label: t('privacy.title') }, { key: 'log', label: t('log.title') }], tab)
 
 const typed = ref('')
 const search = useDelayed(typed)
@@ -144,6 +145,7 @@ const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path:
     </ul>
   </TabPanel>
   <TabPanel tab="times" class="pt-4"><TimesList v-if="tab === 'times'" /></TabPanel>
+  <TabPanel tab="attributes" class="pt-4"><AttributesTags v-if="tab === 'attributes'" /></TabPanel>
   <TabPanel tab="privacy" class="pt-4"><PrivacySettings v-if="tab === 'privacy'" /></TabPanel>
   <TabPanel tab="log" class="pt-4"><LogList v-if="tab === 'log'" /></TabPanel>
   <PersonForm v-model:open="editingPerson" :person="person" :roles="roles" @saved="changed" />
