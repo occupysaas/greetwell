@@ -101,7 +101,7 @@ func TestLog(t *testing.T) {
 	firm, talk, other := ada.company("lake"), ada.begin(rosa, "Hello"), ada.begin(rosa, "Bye")
 	role := as[api.Role](ada.want(201, "POST", rolesPath, `{"name":"Reader","conversations":"own","permissions":["see_contacts"]}`)).at("id").(string)
 	equal(t, "role", ada.newest(), "role_added Reader; conversations: - > own; permissions: - > see_contacts")
-	var team, token, mb string
+	var team, token, mb, signingKey string
 	done := map[string]bool{"POST " + own + "/roles": true}
 	source := ada.want(200, "GET", "/conversations/"+talk, "").at("source", "id").(string)
 	for _, c := range []struct {
@@ -137,6 +137,12 @@ func TestLog(t *testing.T) {
 		{"PUT " + own + "/widget/settings", func() {
 			ada.want(200, "PUT", widgetPath, `{"enabled":true,"accent_color":"#0055aa","background_color":"#ffffff","position":"left","horizontal_padding":20,"vertical_padding":20,"title":"Support","greeting":"Hi! How can we help?","default_language":"en","languages":["en","de","fr","pt-BR","he"],"allowed_origins":[],"intercom_compat":false}`)
 		}, "widget_changed; accent_color: #1a56db > #0055aa; position: right > left"},
+		{"POST " + secretsPath, func() {
+			signingKey = ada.want(201, "POST", secretsPath, "").at("id").(string)
+		}, "widget_secret_created"},
+		{"DELETE " + secretsPath + "/{id}", func() {
+			ada.want(204, "DELETE", secretsPath+"/"+signingKey, "")
+		}, "widget_secret_deleted"},
 		{"POST " + own + "/mailboxes", func() {
 			mb = ada.want(201, "POST", own+"/mailboxes", `{"name":"Support","address":"support@example.com"}`).at("id").(string)
 		}, "mailbox_added support@example.com"},

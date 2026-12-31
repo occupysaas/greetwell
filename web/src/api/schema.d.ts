@@ -753,6 +753,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/widget/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List signing secrets for the widget */
+        get: operations["listWidgetSecrets"];
+        put?: never;
+        /** Create a signing secret for the widget */
+        post: operations["createWidgetSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/widget/secrets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a signing secret for the widget */
+        delete: operations["deleteWidgetSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/greetwell/1/widget/settings": {
         parameters: {
             query?: never;
@@ -2702,7 +2737,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed" | "mailbox_added" | "mailbox_changed" | "mailbox_deleted" | "widget_changed";
+        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed" | "mailbox_added" | "mailbox_changed" | "mailbox_deleted" | "widget_changed" | "widget_secret_created" | "widget_secret_deleted";
         /** @description Something that a teammate, the command line or the server did. */
         LogEntry: {
             id: string;
@@ -2926,6 +2961,21 @@ export interface components {
         };
         HelpOrder: {
             ids: string[];
+        };
+        WidgetSecret: {
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: date-time */
+            usedAt: string | null;
+        };
+        WidgetSecrets: {
+            secrets: components["schemas"]["WidgetSecret"][];
+        };
+        CreatedWidgetSecret: {
+            id: string;
+            secret: string;
         };
         WidgetSettingsInput: {
             enabled: boolean;
@@ -7537,6 +7587,138 @@ export interface operations {
                 };
             };
             /** @description There is no such contact. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listWidgetSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signing secrets without their values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetSecrets"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createWidgetSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret is shown only once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedWidgetSecret"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Two signing secrets already exist. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteWidgetSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such signing secret. */
             404: {
                 headers: {
                     [name: string]: unknown;

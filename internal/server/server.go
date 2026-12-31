@@ -29,6 +29,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/sla"
 	"github.com/occupysaas/greetwell/internal/teams"
 	widgetapi "github.com/occupysaas/greetwell/internal/widget"
+	"github.com/occupysaas/greetwell/internal/widgetauth"
 )
 
 // Config is what the server needs.
@@ -117,6 +118,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&widgetapi.Service{DB: c.DB, Auth: accounts, Files: c.Widget}).Routes(mux)
+	(&widgetauth.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&articles.Service{DB: c.DB, Auth: accounts, Origin: accounts.Origin}).Routes(mux)
