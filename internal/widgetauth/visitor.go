@@ -59,16 +59,12 @@ func (s *Service) authorize(optional bool, h func(http.ResponseWriter, *http.Req
 			err = h(w, r, raw)
 		}
 		if err == errUnknown || err == errInvalid || err == errExpired {
-			if limit := s.guess(w, r); limit != nil {
+			if limit := s.Auth.Limit(w, r, "widget-guess", 100); limit != nil {
 				return limit
 			}
 		}
 		return err
 	})
-}
-
-func (s *Service) guess(w http.ResponseWriter, r *http.Request) error {
-	return s.Auth.Limit(w, r, "widget-guess", 100)
 }
 
 func (s *Service) lookup(ctx context.Context, secret string) (Visitor, error) {
@@ -100,8 +96,8 @@ func (s *Service) signedIn(ctx context.Context, raw string) (Visitor, error) {
 		return Visitor{}, err
 	}
 	v := Visitor{ExternalID: c.ExternalID, Name: c.Name, User: true}
-	err = s.DB.QueryRow(ctx, `SELECT id, coalesce(name, $2), blocked
-		FROM contacts WHERE external_id = $1`, c.ExternalID, c.Name).Scan(&v.Contact, &v.Name, &v.Blocked)
+	err = s.DB.QueryRow(ctx, `SELECT id, coalesce(name, ''), blocked
+		FROM contacts WHERE external_id = $1`, c.ExternalID).Scan(&v.Contact, &v.Name, &v.Blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, nil
 	}

@@ -553,3 +553,87 @@ func TestVisitorCreationLimit(t *testing.T) {
 	}
 	s.visit(429, "GET", "gwv_wrong", "")
 }
+
+func TestVisitorBlockedLead(t *testing.T) {
+	for _, when := range []string{"before sign-in", "during sign-in"} {
+		t.Run(when, func(t *testing.T) {
+			t.Parallel()
+			s := newSite(t)
+			ada := s.signIn("ada@example.com")
+			lead := ada.contact(`{"role":"lead"}`)
+			id := ada.begin(lead, "Hello")
+			token := s.widgetToken(`"user_id":42`)
+			body := fmt.Sprintf(`{"visitor":%q}`, s.visitor(lead))
+			const block = "UPDATE contacts SET blocked=true WHERE id=$1"
+			if when == "before sign-in" {
+				s.exec(block, lead)
+				s.visit(200, "POST", token, body)
+			} else {
+				ctx := t.Context()
+				tx, err := s.db.Begin(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = tx.Rollback(ctx) }()
+				// The lookup sees an unblocked lead. The merge waits for the block.
+				if _, err := tx.Exec(ctx, block, lead); err != nil {
+					t.Fatal(err)
+				}
+				done := s.signInWhileWriting(tx, token, body)
+				if err := tx.Commit(ctx); err != nil {
+					t.Fatal(err)
+				}
+				equal(t, "sign in", <-done, 200)
+			}
+			s.visitorCheck("SELECT count(*)=1 FROM contacts WHERE role='user' AND external_id='42'")
+			s.visitorCheck(`SELECT blocked AND role='lead' FROM contacts c
+				JOIN conversation_contacts cc ON cc.contact_id=c.id WHERE c.id=$1 AND cc.conversation_id=$2`, lead, id)
+			s.visitorCheck("SELECT count(*)=0 FROM log WHERE action='contact_merged'")
+		})
+	}
+}
+
+func TestVisitorBodySecret(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	token := s.widgetToken(`"user_id":42`)
+	const body = `{"visitor":"gwv_unknown"}`
+	s.visit(200, "POST", token, body)
+	s.visitorCheck("SELECT count(*)=0 FROM sign_in_attempts")
+}
+
+func TestVisitorBodySecretAfterLimit(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	token := s.widgetToken(`"user_id":42`)
+	const body = `{"visitor":"gwv_unknown"}`
+	for range 100 {
+		s.visit(401, "GET", "gwv_wrong", "")
+	}
+	s.visit(429, "GET", "gwv_wrong", "")
+	s.visit(200, "POST", token, body)
+}
+
+func TestVisitorMergeDetails(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	lead := s.signIn("ada@example.com").contact(`{"role":"lead"}`)
+	s.exec("UPDATE contacts SET unsubscribed_from_emails=true, last_seen_at=now() WHERE id=$1", lead)
+	s.visit(200, "POST", s.widgetToken(`"user_id":42`), fmt.Sprintf(`{"visitor":%q}`, s.visitor(lead)))
+	s.visitorCheck("SELECT count(*)=1 FROM contacts")
+	s.visitorCheck("SELECT NOT unsubscribed_from_emails AND last_seen_at IS NULL FROM contacts WHERE external_id='42'")
+}
+
+func TestVisitorStoredName(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	ada.contact(`{"external_id":"42","name":"Rose"}`)
+	ada.contact(`{"external_id":"43"}`)
+	other := s.widgetToken(`"user_id":43,"name":"Token name"`)
+	equal(t, "no stored name", s.visit(200, "GET", other, "").at("name"), nil)
+	token := s.widgetToken(`"user_id":42`)
+	for _, method := range []string{"POST", "GET"} {
+		equal(t, method, s.visit(200, method, token, "").at("name"), "Rose")
+	}
+}

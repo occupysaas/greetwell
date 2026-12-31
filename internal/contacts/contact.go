@@ -499,10 +499,10 @@ func Merge(ctx context.Context, tx pgx.Tx, fromID, intoID string, fillDetails bo
 	}
 
 	if !fillDetails {
-		if from.blocked || into.blocked {
+		if into.blocked {
 			return httpapi.Fail(http.StatusForbidden, "blocked")
 		}
-		if from.role != "lead" {
+		if from.blocked || from.role != "lead" {
 			return nil
 		}
 	}
@@ -537,13 +537,11 @@ func Merge(ctx context.Context, tx pgx.Tx, fromID, intoID string, fillDetails bo
 		fill(&into.avatar, from.avatar)
 		fill(&into.owner, from.owner)
 		fill(&into.signedUp, from.signedUp)
-	}
-	if into.lastSeen == nil || (from.lastSeen != nil && from.lastSeen.After(*into.lastSeen)) {
-		into.lastSeen = from.lastSeen
-	}
-	// Whoever said no to email once must not get it again.
-	into.unsubscribed = into.unsubscribed || from.unsubscribed
-	if fillDetails {
+		if into.lastSeen == nil || (from.lastSeen != nil && from.lastSeen.After(*into.lastSeen)) {
+			into.lastSeen = from.lastSeen
+		}
+		// Whoever said no to email once must not get it again.
+		into.unsubscribed = into.unsubscribed || from.unsubscribed
 		// Fill custom attributes missing on into, preserving into's own values.
 		if into.customAttrs == nil {
 			into.customAttrs = map[string]any{}
@@ -553,8 +551,10 @@ func Merge(ctx context.Context, tx pgx.Tx, fromID, intoID string, fillDetails bo
 				into.customAttrs[k] = v
 			}
 		}
-	}
-	if err := store(ctx, tx, &into); err != nil {
+		if err := store(ctx, tx, &into); err != nil {
+			return err
+		}
+	} else if err := invalidateSegmentCounts(ctx, tx, "contact"); err != nil {
 		return err
 	}
 	e := audit.Entry{Action: audit.ContactMerged, Subject: into.id}

@@ -58,29 +58,26 @@ func (s *Service) begin(w http.ResponseWriter, r *http.Request, raw string) erro
 		}
 		if body.Visitor != nil && *body.Visitor != "" {
 			lead, err = s.lookup(ctx, *body.Visitor)
-			if err == errUnknown {
-				err = s.guess(w, r)
-			}
-			if err != nil {
+			if err != nil && err != errUnknown {
 				return err
-			}
-			if lead.Blocked {
-				return httpapi.Fail(http.StatusForbidden, "blocked")
 			}
 		}
 	}
 
 	// Release the user's lock before the merge waits for conversations.
-	var id string
+	var id, name string
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		var err error
 		id, err = contacts.SignedIn(ctx, tx, c.ExternalID, optional(c.Email), optional(c.Name))
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, "SELECT coalesce(name, '') FROM contacts WHERE id=$1", id).Scan(&name)
 	})
 	if err != nil {
 		return err
 	}
-	if lead.Contact != "" && lead.Contact != id {
+	if !lead.Blocked && lead.Contact != "" && lead.Contact != id {
 		err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 			return contacts.Merge(ctx, tx, lead.Contact, id, false, audit.Server)
 		})
@@ -88,7 +85,7 @@ func (s *Service) begin(w http.ResponseWriter, r *http.Request, raw string) erro
 			return err
 		}
 	}
-	return show(w, r, Visitor{User: true, Contact: id, Name: c.Name})
+	return show(w, r, Visitor{User: true, Contact: id, Name: name})
 }
 
 func optional(s string) *string {
