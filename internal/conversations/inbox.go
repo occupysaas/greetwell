@@ -123,6 +123,15 @@ type mention struct {
 	Name string `json:"name"`
 }
 
+// emailPart carries per-part email metadata shown in the inbox: folded quoted
+// text, filenames dropped over attachment limits, and outbound delivery errors.
+type emailPart struct {
+	Part         string   `json:"part"`
+	QuotedHTML   string   `json:"quotedHtml,omitempty"`
+	DroppedFiles []string `json:"droppedFiles,omitempty"`
+	SendError    string   `json:"sendError,omitempty"`
+}
+
 // row is a conversation in the inbox.
 type row struct {
 	ID           string        `json:"id"`
@@ -141,6 +150,8 @@ type row struct {
 	// Notified says that who asks has unread notifications about it.
 	Notified bool      `json:"notified"`
 	Mentions []mention `json:"mentions"`
+	// EmailParts are only looked up for one conversation: quoted texts can be long.
+	EmailParts []emailPart `json:"emailParts"`
 	// Clocks are about the response targets: the newest of each kind.
 	Clocks []sla.Shown `json:"clocks"`
 	// Tags attached to the conversation.
@@ -177,6 +188,7 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 		var active time.Time
 		var waiting, snoozed *time.Time
 		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.Tags)
+		c.EmailParts = []emailPart{}
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
 	})
@@ -260,6 +272,16 @@ func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) 
 	}
 	if len(found) == 0 {
 		return errConversation
+	}
+	if err := s.DB.QueryRow(r.Context(), `SELECT coalesce(jsonb_agg(about ORDER BY part), '[]') FROM (
+			SELECT part_id AS part, jsonb_strip_nulls(jsonb_build_object('part', part_id::text, 'quotedHtml', nullif(quoted_html, ''),
+				'droppedFiles', CASE WHEN cardinality(dropped_files) > 0 THEN to_jsonb(dropped_files) END)) AS about
+			FROM email_messages WHERE conversation_id = $1 AND (quoted_html <> '' OR cardinality(dropped_files) > 0)
+			UNION ALL
+			SELECT part_id, jsonb_build_object('part', part_id::text, 'sendError', last_error)
+			FROM email_outbox WHERE conversation_id = $1 AND sent_at IS NULL AND cancelled_at IS NOT NULL
+				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')) parts`, id).Scan(&found[0].EmailParts); err != nil {
+		return err
 	}
 	httpapi.JSON(w, http.StatusOK, found[0])
 	return nil

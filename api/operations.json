@@ -3,21 +3,6 @@
   "version": "2.14",
   "sha256": "d75cc4fcb4a8a860fe82acd6476d52855ed0a96362cac26ad2225e1cca55b5ae",
   "planned": {
-    "H1": [
-      "listArticles",
-      "createArticle",
-      "retrieveArticle",
-      "updateArticle",
-      "deleteArticle",
-      "searchArticles",
-      "listAllCollections",
-      "createCollection",
-      "retrieveCollection",
-      "updateCollection",
-      "deleteCollection",
-      "listHelpCenters",
-      "retrieveHelpCenter"
-    ],
     "V6": [
       "convertConversationToTicket",
       "listTicketTypes",
@@ -106,6 +91,21 @@
       "retrieveSegment",
       "listSegmentsForAContact",
       "ListAttachedSegmentsForCompanies"
+    ],
+    "H1": [
+      "listArticles",
+      "createArticle",
+      "retrieveArticle",
+      "updateArticle",
+      "deleteArticle",
+      "searchArticles",
+      "listAllCollections",
+      "createCollection",
+      "retrieveCollection",
+      "updateCollection",
+      "deleteCollection",
+      "listHelpCenters",
+      "retrieveHelpCenter"
     ]
   }
 }

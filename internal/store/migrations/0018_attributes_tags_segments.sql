@@ -1,5 +1,4 @@
 -- Custom attributes, tags and saved segments (C2).
--- Numbered 0015 so 0014 stays free for R1 (#63).
 
 ALTER TABLE contacts ADD COLUMN custom_attributes jsonb NOT NULL DEFAULT '{}';
 CREATE INDEX contacts_custom_attributes ON contacts USING gin (custom_attributes jsonb_path_ops);

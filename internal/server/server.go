@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"path"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/greetwell/internal/articles"
 	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/contacts"
@@ -19,19 +21,23 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
+	"github.com/occupysaas/greetwell/internal/mailbox"
 	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/replies"
 	"github.com/occupysaas/greetwell/internal/reports"
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/sla"
 	"github.com/occupysaas/greetwell/internal/teams"
+	widgetapi "github.com/occupysaas/greetwell/internal/widget"
 )
 
 // Config is what the server needs.
 type Config struct {
 	// App holds the built web app, with index.html at its root.
 	App fs.FS
-	DB  *pgxpool.Pool
+	// Widget holds the built widget scripts (loader.js and widget.js).
+	Widget fs.FS
+	DB     *pgxpool.Pool
 	// Live must run for as long as the server does.
 	Live *live.Hub
 	// URL is the site's public address without a final slash. If it's empty,
@@ -40,6 +46,9 @@ type Config struct {
 	OIDC auth.OIDCConfig
 	// Email says whether the server sends emails.
 	Email bool
+	// NotificationFrom is the bare SMTP From address used for teammate
+	// notifications (N1), so inbound replies to it are suppressed.
+	NotificationFrom string
 	// Proxies are the networks of proxies whose X-Forwarded-For is true.
 	Proxies []netip.Prefix
 }
@@ -90,12 +99,27 @@ func routes(c Config) (*http.ServeMux, error) {
 	people := &contacts.Service{DB: c.DB, Auth: accounts}
 	people.Routes(mux)
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
-	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
+	talks := &conversations.Service{
+		DB:       c.DB,
+		Auth:     accounts,
+		Pictures: files.NewFetcher(files.Public),
+	}
+	if c.Email {
+		talks.OnPublicReply = mailbox.EnqueueReply
+		talks.OnCustomerActivity = mailbox.CancelHandoff
+	}
 	talks.Routes(mux)
+	var siteHost string
+	if u, err := url.Parse(c.URL); err == nil {
+		siteHost = u.Hostname()
+	}
+	(&mailbox.Service{DB: c.DB, Auth: accounts, NotificationFrom: c.NotificationFrom, SiteHost: siteHost}).Routes(mux)
 	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&widgetapi.Service{DB: c.DB, Auth: accounts, Files: c.Widget}).Routes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&articles.Service{DB: c.DB, Auth: accounts, Origin: accounts.Origin}).Routes(mux)
 	(&reports.Service{DB: c.DB, Auth: accounts, Conversations: talks}).Routes(mux)
 	(&notifications.Service{DB: c.DB, Auth: accounts, Email: c.Email}).Routes(mux)
 	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
@@ -155,7 +179,11 @@ func secureHeaders(next http.Handler, https bool) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		if strings.HasPrefix(r.URL.Path, "/widget/") {
+			h.Set("Cross-Origin-Resource-Policy", "cross-origin")
+		} else {
+			h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		}
 		h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()")
 		if https {
 			h.Set("Strict-Transport-Security", "max-age=31536000")

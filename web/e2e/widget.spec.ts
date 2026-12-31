@@ -1,0 +1,162 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { checkPage, colleague, open } from './helpers'
+
+test.describe.configure({ mode: 'serial' })
+
+// The setting is one for everyone, so edits happen in one test and end as they began.
+test('admin customizes website widget, sees audit entry, and resets cleanly', async ({ page, browser, baseURL }) => {
+  await open(page, '/app/team')
+  await page.getByRole('tab', { name: 'Widget' }).click()
+  await expect(page.locator('[data-widget-summary]')).toContainText('Widget active')
+  await expect(page.locator('[data-widget-snippet]')).toContainText('/widget/loader.js')
+  await checkPage(page)
+
+  // Dark mode and RTL Hebrew checks on admin Widget tab.
+  await open(page, '/app/team', 'en', 'dark')
+  await page.getByRole('tab', { name: 'Widget' }).click()
+  await expect(page.locator('[data-widget-summary]')).toBeVisible()
+  await checkPage(page)
+
+  await open(page, '/app/team', 'he', 'light')
+  await page.getByRole('tab', { name: 'ווידג׳ט' }).click()
+  await expect(page.locator('[data-widget-summary]')).toBeVisible()
+  await checkPage(page)
+
+  // Non-administrator cannot open /app/team or read/write /api/greetwell/1/widget/settings.
+  const member = await colleague(browser, baseURL!)
+  const forbidden = await member.request.get('/api/greetwell/1/widget/settings')
+  expect(forbidden.status()).toBe(403)
+  await member.context().close()
+
+  // Edit widget settings via modal, verify audit log, then restore defaults.
+  await open(page, '/app/team')
+  await page.getByRole('tab', { name: 'Widget' }).click()
+  await page.getByRole('button', { name: 'Edit: Website widget' }).click()
+  const form = page.getByRole('dialog', { name: 'Website widget' })
+  // Invalid origin shows inline field validation instead of a generic server error.
+  await form.getByLabel('Allowed websites').fill('https://shop.example.com/path')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByText('Enter up to 50 origins like https://example.com without paths or wildcards.')).toBeVisible()
+  await form.getByLabel('Allowed websites').fill('')
+
+  await form.getByLabel('Heading').fill('Customer Care')
+  await form.getByLabel('Corner').selectOption('left')
+  await form.getByLabel('Read window.intercomSettings').check()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.locator('[data-widget-summary]')).toContainText('Bottom left')
+  await expect(page.locator('[data-widget-summary]')).toContainText('#1a56db')
+  await expect(page.locator('[data-widget-snippet]')).toContainText('data-compat="intercom"')
+
+  await page.getByRole('tab', { name: 'Log' }).click()
+  const widgetEntry = page.getByRole('list', { name: 'Log' }).locator('[data-action="widget_changed"]').first()
+  await expect(widgetEntry).toContainText('Website widget settings changed')
+
+  // Restore defaults so other tests see clean state.
+  await page.getByRole('tab', { name: 'Widget' }).click()
+  await page.getByRole('button', { name: 'Edit: Website widget' }).click()
+  await form.getByLabel('Heading').fill('Support')
+  await form.getByLabel('Corner').selectOption('right')
+  await form.getByLabel('Read window.intercomSettings').uncheck()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+})
+
+test('embedded widget isolates hostile host CSS, supports keyboard, RTL Hebrew, intercomSettings & axe-core', async ({ page, baseURL }) => {
+  // Serve a real cross-origin host page on an ephemeral loopback port so Chromium
+  // exercises genuine cross-origin script loading & CORS /widget/config.
+  const hostHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Host Demo Site</title>
+  <style>
+    * { font-family: "Comic Sans MS", serif !important; color: #ff00ff !important; letter-spacing: 8px !important; }
+    button { background: #00ff00 !important; width: 4px !important; height: 4px !important; }
+    h1 { color: #111111 !important; letter-spacing: normal !important; }
+    body { margin: 24px; background: #ffffff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Host Website</h1>
+    <p>Paragraph with host styles.</p>
+    <button id="custom-help" type="button" style="width:auto!important;height:auto!important;padding:8px 14px;background:#111!important;color:#fff!important">Custom Help</button>
+  </main>
+  <script>
+    window.intercomSettings = {
+      app_id: "host_demo_1",
+      alignment: "right",
+      horizontal_padding: 24,
+      vertical_padding: 24,
+      custom_launcher_selector: "#custom-help",
+      language_override: "he"
+    };
+  </script>
+  <script src="${baseURL}/widget/loader.js" data-compat="intercom" async></script>
+</body>
+</html>`
+  const hostServer = createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    res.end(hostHtml)
+  })
+  await new Promise<void>((resolve) => hostServer.listen(0, '127.0.0.1', resolve))
+  const hostOrigin = `http://127.0.0.1:${(hostServer.address() as AddressInfo).port}`
+
+  try {
+    await page.goto(`${hostOrigin}/`)
+    const host = page.locator('#greetwell-widget-root')
+    await host.waitFor({ state: 'attached', timeout: 10000 })
+
+    // Verify Shadow DOM style isolation: launcher keeps 56x56 size despite host `button { width: 4px !important }`.
+    const launcher = host.locator('.gw-launcher')
+    await expect(launcher).toBeVisible()
+    const box = await launcher.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.width).toBeGreaterThanOrEqual(48)
+    expect(box!.height).toBeGreaterThanOrEqual(48)
+
+    // Verify Hebrew RTL applied from sanitized window.intercomSettings.language_override.
+    await expect(host.locator('.gw-root')).toHaveAttribute('dir', 'rtl')
+
+    // Open via keyboard, verify dialog + axe-core + zero horizontal overflow, close with Escape.
+    await launcher.focus()
+    await page.keyboard.press('Enter')
+    const dialog = host.locator('.gw-panel')
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveAttribute('role', 'dialog')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+    const axe = await new AxeBuilder({ page }).include('#greetwell-widget-root').analyze()
+    expect(axe.violations).toEqual([])
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    // Verify custom_launcher_selector opens the widget too.
+    await page.locator('#custom-help').click()
+    await expect(dialog).toBeVisible()
+
+    // Restrict allowed_origins to a different site and verify fail-closed in real Chromium (CORS blocks /widget/config -> widget does NOT mount).
+    const origCfg = await (await page.request.get(`${baseURL}/api/greetwell/1/widget/settings`)).json()
+    try {
+      const putRes = await page.request.put(`${baseURL}/api/greetwell/1/widget/settings`, {
+        data: { ...origCfg, allowed_origins: ['https://only-trusted.example.com'] },
+      })
+      expect(putRes.ok()).toBe(true)
+
+      await page.goto(`${hostOrigin}/`)
+      // Wait for loader -> widget -> blocked /widget/config fetch to settle.
+      await page.waitForTimeout(1500)
+      await expect(page.locator('#greetwell-widget-root')).toHaveCount(0)
+    } finally {
+      await page.request.put(`${baseURL}/api/greetwell/1/widget/settings`, { data: origCfg })
+    }
+  } finally {
+    hostServer.close()
+  }
+})

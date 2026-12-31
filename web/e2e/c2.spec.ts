@@ -63,6 +63,18 @@ test('custom attributes, tags, and segments work across admin, contacts, and inb
   await expect(page.getByRole('link', { name: `GoldPerson ${w}` })).toBeVisible()
   await expect(page.getByRole('link', { name: `SilverPerson ${w}` })).toHaveCount(0)
 
+  // The segment can be renamed and deleted.
+  const renamed = `Best_${w}`
+  await page.getByRole('button', { name: 'Edit segment' }).click()
+  const editDlg = dialog(page, 'Edit segment')
+  await expect(editDlg.getByLabel('Value')).toHaveValue('gold')
+  await editDlg.getByLabel('Name', { exact: true }).fill(renamed)
+  await editDlg.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByLabel('Segment', { exact: true }).locator('option:checked')).toHaveText(`${renamed} (1)`)
+  await page.getByRole('button', { name: 'Delete segment' }).click()
+  await dialog(page, 'Delete segment').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('link', { name: `SilverPerson ${w}` })).toBeVisible()
+
   // 4. Tag a conversation and verify it appears under the tag view in Inbox.
   const conv = await post(page, '/conversations', {
     from: { type: 'user', id: goldContact.id },
@@ -79,6 +91,21 @@ test('custom attributes, tags, and segments work across admin, contacts, and inb
   await expect(page.getByRole('listitem').filter({ hasText: `Help ${w}` })).toContainText(tagName)
 
   await checkPage(page)
+})
+
+test('what is typed while the segment form loads stays', async ({ page }) => {
+  const attribute = `early_${unique()}`
+  await post(page, '/data_attributes', { name: attribute, model: 'contact', data_type: 'string' })
+  await open(page, '/app/contacts')
+  let go = () => {}
+  const wait = new Promise<void>((resolve) => { go = resolve })
+  await page.route('**/data_attributes*', async (route) => { await wait; await route.continue() })
+  await page.getByRole('button', { name: 'New segment' }).click()
+  const name = dialog(page, 'New segment').getByLabel('Name', { exact: true })
+  await name.fill('Typed early')
+  go()
+  await expect(dialog(page, 'New segment').getByLabel('Field').locator('option', { hasText: attribute })).toHaveCount(1)
+  await expect(name).toHaveValue('Typed early')
 })
 
 test.describe('own-only role hides tagged conversations', () => {

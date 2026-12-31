@@ -70,6 +70,84 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HelpArticleState.
+const (
+	HelpArticleStateDraft     HelpArticleState = "draft"
+	HelpArticleStatePublished HelpArticleState = "published"
+)
+
+// Valid indicates whether the value is a known member of the HelpArticleState enum.
+func (e HelpArticleState) Valid() bool {
+	switch e {
+	case HelpArticleStateDraft:
+		return true
+	case HelpArticleStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IgnoredEmailReason.
+const (
+	AutoSubmitted     IgnoredEmailReason = "auto_submitted"
+	BlockedContact    IgnoredEmailReason = "blocked_contact"
+	Bounce            IgnoredEmailReason = "bounce"
+	EmptyBody         IgnoredEmailReason = "empty_body"
+	NotificationReply IgnoredEmailReason = "notification_reply"
+	ParseError        IgnoredEmailReason = "parse_error"
+	Precedence        IgnoredEmailReason = "precedence"
+	SelfSender        IgnoredEmailReason = "self_sender"
+)
+
+// Valid indicates whether the value is a known member of the IgnoredEmailReason enum.
+func (e IgnoredEmailReason) Valid() bool {
+	switch e {
+	case AutoSubmitted:
+		return true
+	case BlockedContact:
+		return true
+	case Bounce:
+		return true
+	case EmptyBody:
+		return true
+	case NotificationReply:
+		return true
+	case ParseError:
+		return true
+	case Precedence:
+		return true
+	case SelfSender:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboundEmailResultStatus.
+const (
+	Created   InboundEmailResultStatus = "created"
+	Duplicate InboundEmailResultStatus = "duplicate"
+	Ignored   InboundEmailResultStatus = "ignored"
+	Replied   InboundEmailResultStatus = "replied"
+)
+
+// Valid indicates whether the value is a known member of the InboundEmailResultStatus enum.
+func (e InboundEmailResultStatus) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Duplicate:
+		return true
+	case Ignored:
+		return true
+	case Replied:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InboxMessageFrom.
 const (
 	InboxMessageFromCustomer  InboxMessageFrom = "customer"
@@ -171,6 +249,9 @@ const (
 	LogActionContactMerged        LogAction = "contact_merged"
 	LogActionConversationDeleted  LogAction = "conversation_deleted"
 	LogActionConversationsExpired LogAction = "conversations_expired"
+	LogActionMailboxAdded         LogAction = "mailbox_added"
+	LogActionMailboxChanged       LogAction = "mailbox_changed"
+	LogActionMailboxDeleted       LogAction = "mailbox_deleted"
 	LogActionPersonAdded          LogAction = "person_added"
 	LogActionPersonChanged        LogAction = "person_changed"
 	LogActionRetentionChanged     LogAction = "retention_changed"
@@ -183,6 +264,7 @@ const (
 	LogActionTextRedacted         LogAction = "text_redacted"
 	LogActionTokenCreated         LogAction = "token_created"
 	LogActionTokenDeleted         LogAction = "token_deleted"
+	LogActionWidgetChanged        LogAction = "widget_changed"
 )
 
 // Valid indicates whether the value is a known member of the LogAction enum.
@@ -199,6 +281,12 @@ func (e LogAction) Valid() bool {
 	case LogActionConversationDeleted:
 		return true
 	case LogActionConversationsExpired:
+		return true
+	case LogActionMailboxAdded:
+		return true
+	case LogActionMailboxChanged:
+		return true
+	case LogActionMailboxDeleted:
 		return true
 	case LogActionPersonAdded:
 		return true
@@ -223,6 +311,8 @@ func (e LogAction) Valid() bool {
 	case LogActionTokenCreated:
 		return true
 	case LogActionTokenDeleted:
+		return true
+	case LogActionWidgetChanged:
 		return true
 	default:
 		return false
@@ -310,6 +400,7 @@ const (
 	SeeTeammateNumbers  Permission = "see_teammate_numbers"
 	WriteContacts       Permission = "write_contacts"
 	WriteConversations  Permission = "write_conversations"
+	WriteHelpCenter     Permission = "write_help_center"
 	WriteSharedReplies  Permission = "write_shared_replies"
 )
 
@@ -329,6 +420,8 @@ func (e Permission) Valid() bool {
 	case WriteContacts:
 		return true
 	case WriteConversations:
+		return true
+	case WriteHelpCenter:
 		return true
 	case WriteSharedReplies:
 		return true
@@ -436,6 +529,24 @@ func (e ResponseClockResult) Valid() bool {
 	}
 }
 
+// Defines values for SaveHelpArticleState.
+const (
+	SaveHelpArticleStateDraft     SaveHelpArticleState = "draft"
+	SaveHelpArticleStatePublished SaveHelpArticleState = "published"
+)
+
+// Valid indicates whether the value is a known member of the SaveHelpArticleState enum.
+func (e SaveHelpArticleState) Valid() bool {
+	switch e {
+	case SaveHelpArticleStateDraft:
+		return true
+	case SaveHelpArticleStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SaveSegmentRequestModel.
 const (
 	SaveSegmentRequestModelCompany SaveSegmentRequestModel = "company"
@@ -529,6 +640,222 @@ func (e TeamChangeDistribution) Valid() bool {
 	case Manual:
 		return true
 	case RoundRobin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetPublicConfigDefaultLanguage.
+const (
+	WidgetPublicConfigDefaultLanguageDe   WidgetPublicConfigDefaultLanguage = "de"
+	WidgetPublicConfigDefaultLanguageEn   WidgetPublicConfigDefaultLanguage = "en"
+	WidgetPublicConfigDefaultLanguageFr   WidgetPublicConfigDefaultLanguage = "fr"
+	WidgetPublicConfigDefaultLanguageHe   WidgetPublicConfigDefaultLanguage = "he"
+	WidgetPublicConfigDefaultLanguagePtBR WidgetPublicConfigDefaultLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetPublicConfigDefaultLanguage enum.
+func (e WidgetPublicConfigDefaultLanguage) Valid() bool {
+	switch e {
+	case WidgetPublicConfigDefaultLanguageDe:
+		return true
+	case WidgetPublicConfigDefaultLanguageEn:
+		return true
+	case WidgetPublicConfigDefaultLanguageFr:
+		return true
+	case WidgetPublicConfigDefaultLanguageHe:
+		return true
+	case WidgetPublicConfigDefaultLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetPublicConfigLanguages.
+const (
+	WidgetPublicConfigLanguagesDe   WidgetPublicConfigLanguages = "de"
+	WidgetPublicConfigLanguagesEn   WidgetPublicConfigLanguages = "en"
+	WidgetPublicConfigLanguagesFr   WidgetPublicConfigLanguages = "fr"
+	WidgetPublicConfigLanguagesHe   WidgetPublicConfigLanguages = "he"
+	WidgetPublicConfigLanguagesPtBR WidgetPublicConfigLanguages = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetPublicConfigLanguages enum.
+func (e WidgetPublicConfigLanguages) Valid() bool {
+	switch e {
+	case WidgetPublicConfigLanguagesDe:
+		return true
+	case WidgetPublicConfigLanguagesEn:
+		return true
+	case WidgetPublicConfigLanguagesFr:
+		return true
+	case WidgetPublicConfigLanguagesHe:
+		return true
+	case WidgetPublicConfigLanguagesPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetPublicConfigPosition.
+const (
+	WidgetPublicConfigPositionLeft  WidgetPublicConfigPosition = "left"
+	WidgetPublicConfigPositionRight WidgetPublicConfigPosition = "right"
+)
+
+// Valid indicates whether the value is a known member of the WidgetPublicConfigPosition enum.
+func (e WidgetPublicConfigPosition) Valid() bool {
+	switch e {
+	case WidgetPublicConfigPositionLeft:
+		return true
+	case WidgetPublicConfigPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsDefaultLanguage.
+const (
+	WidgetSettingsDefaultLanguageDe   WidgetSettingsDefaultLanguage = "de"
+	WidgetSettingsDefaultLanguageEn   WidgetSettingsDefaultLanguage = "en"
+	WidgetSettingsDefaultLanguageFr   WidgetSettingsDefaultLanguage = "fr"
+	WidgetSettingsDefaultLanguageHe   WidgetSettingsDefaultLanguage = "he"
+	WidgetSettingsDefaultLanguagePtBR WidgetSettingsDefaultLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsDefaultLanguage enum.
+func (e WidgetSettingsDefaultLanguage) Valid() bool {
+	switch e {
+	case WidgetSettingsDefaultLanguageDe:
+		return true
+	case WidgetSettingsDefaultLanguageEn:
+		return true
+	case WidgetSettingsDefaultLanguageFr:
+		return true
+	case WidgetSettingsDefaultLanguageHe:
+		return true
+	case WidgetSettingsDefaultLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsLanguages.
+const (
+	WidgetSettingsLanguagesDe   WidgetSettingsLanguages = "de"
+	WidgetSettingsLanguagesEn   WidgetSettingsLanguages = "en"
+	WidgetSettingsLanguagesFr   WidgetSettingsLanguages = "fr"
+	WidgetSettingsLanguagesHe   WidgetSettingsLanguages = "he"
+	WidgetSettingsLanguagesPtBR WidgetSettingsLanguages = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsLanguages enum.
+func (e WidgetSettingsLanguages) Valid() bool {
+	switch e {
+	case WidgetSettingsLanguagesDe:
+		return true
+	case WidgetSettingsLanguagesEn:
+		return true
+	case WidgetSettingsLanguagesFr:
+		return true
+	case WidgetSettingsLanguagesHe:
+		return true
+	case WidgetSettingsLanguagesPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsPosition.
+const (
+	WidgetSettingsPositionLeft  WidgetSettingsPosition = "left"
+	WidgetSettingsPositionRight WidgetSettingsPosition = "right"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsPosition enum.
+func (e WidgetSettingsPosition) Valid() bool {
+	switch e {
+	case WidgetSettingsPositionLeft:
+		return true
+	case WidgetSettingsPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsInputDefaultLanguage.
+const (
+	WidgetSettingsInputDefaultLanguageDe   WidgetSettingsInputDefaultLanguage = "de"
+	WidgetSettingsInputDefaultLanguageEn   WidgetSettingsInputDefaultLanguage = "en"
+	WidgetSettingsInputDefaultLanguageFr   WidgetSettingsInputDefaultLanguage = "fr"
+	WidgetSettingsInputDefaultLanguageHe   WidgetSettingsInputDefaultLanguage = "he"
+	WidgetSettingsInputDefaultLanguagePtBR WidgetSettingsInputDefaultLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsInputDefaultLanguage enum.
+func (e WidgetSettingsInputDefaultLanguage) Valid() bool {
+	switch e {
+	case WidgetSettingsInputDefaultLanguageDe:
+		return true
+	case WidgetSettingsInputDefaultLanguageEn:
+		return true
+	case WidgetSettingsInputDefaultLanguageFr:
+		return true
+	case WidgetSettingsInputDefaultLanguageHe:
+		return true
+	case WidgetSettingsInputDefaultLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsInputLanguages.
+const (
+	WidgetSettingsInputLanguagesDe   WidgetSettingsInputLanguages = "de"
+	WidgetSettingsInputLanguagesEn   WidgetSettingsInputLanguages = "en"
+	WidgetSettingsInputLanguagesFr   WidgetSettingsInputLanguages = "fr"
+	WidgetSettingsInputLanguagesHe   WidgetSettingsInputLanguages = "he"
+	WidgetSettingsInputLanguagesPtBR WidgetSettingsInputLanguages = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsInputLanguages enum.
+func (e WidgetSettingsInputLanguages) Valid() bool {
+	switch e {
+	case WidgetSettingsInputLanguagesDe:
+		return true
+	case WidgetSettingsInputLanguagesEn:
+		return true
+	case WidgetSettingsInputLanguagesFr:
+		return true
+	case WidgetSettingsInputLanguagesHe:
+		return true
+	case WidgetSettingsInputLanguagesPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetSettingsInputPosition.
+const (
+	WidgetSettingsInputPositionLeft  WidgetSettingsInputPosition = "left"
+	WidgetSettingsInputPositionRight WidgetSettingsInputPosition = "right"
+)
+
+// Valid indicates whether the value is a known member of the WidgetSettingsInputPosition enum.
+func (e WidgetSettingsInputPosition) Valid() bool {
+	switch e {
+	case WidgetSettingsInputPositionLeft:
+		return true
+	case WidgetSettingsInputPositionRight:
 		return true
 	default:
 		return false
@@ -2782,6 +3109,24 @@ func (e FindConversationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListHelpArticlesParamsState.
+const (
+	ListHelpArticlesParamsStateDraft     ListHelpArticlesParamsState = "draft"
+	ListHelpArticlesParamsStatePublished ListHelpArticlesParamsState = "published"
+)
+
+// Valid indicates whether the value is a known member of the ListHelpArticlesParamsState enum.
+func (e ListHelpArticlesParamsState) Valid() bool {
+	switch e {
+	case ListHelpArticlesParamsStateDraft:
+		return true
+	case ListHelpArticlesParamsStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Access   ListLogParamsKind = "access"
@@ -3072,6 +3417,9 @@ type FoundConversation struct {
 		Name  *string `json:"name"`
 	} `json:"contacts"`
 
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
+	EmailParts []InboxEmailPart `json:"emailParts"`
+
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
 	Found *FoundMessage `json:"found"`
 	Id    string        `json:"id"`
@@ -3119,6 +3467,58 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HelpArticle defines model for HelpArticle.
+type HelpArticle struct {
+	AuthorId       string           `json:"authorId"`
+	AuthorName     string           `json:"authorName"`
+	BodyHtml       string           `json:"bodyHtml"`
+	CollectionId   *string          `json:"collectionId"`
+	CollectionName *string          `json:"collectionName"`
+	CreatedAt      int              `json:"createdAt"`
+	Description    string           `json:"description"`
+	Id             string           `json:"id"`
+	Position       int              `json:"position"`
+	PublishedAt    *int             `json:"publishedAt"`
+	Slug           string           `json:"slug"`
+	State          HelpArticleState `json:"state"`
+	Title          string           `json:"title"`
+	UpdatedAt      int              `json:"updatedAt"`
+	Url            *string          `json:"url"`
+}
+
+// HelpArticleState defines model for HelpArticle.State.
+type HelpArticleState string
+
+// HelpCenterSettings defines model for HelpCenterSettings.
+type HelpCenterSettings struct {
+	DisplayName     string `json:"displayName"`
+	Id              string `json:"id"`
+	Identifier      string `json:"identifier"`
+	UpdatedAt       int    `json:"updatedAt"`
+	Url             string `json:"url"`
+	WebsiteTurnedOn bool   `json:"websiteTurnedOn"`
+}
+
+// HelpCollection defines model for HelpCollection.
+type HelpCollection struct {
+	ArticleCount   int     `json:"articleCount"`
+	CreatedAt      int     `json:"createdAt"`
+	Description    string  `json:"description"`
+	Id             string  `json:"id"`
+	Name           string  `json:"name"`
+	ParentId       *string `json:"parentId"`
+	Position       int     `json:"position"`
+	PublishedCount int     `json:"publishedCount"`
+	Slug           string  `json:"slug"`
+	UpdatedAt      int     `json:"updatedAt"`
+	Url            string  `json:"url"`
+}
+
+// HelpOrder defines model for HelpOrder.
+type HelpOrder struct {
+	Ids []string `json:"ids"`
+}
+
 // Holiday defines model for Holiday.
 type Holiday struct {
 	// Annual On this day every year.
@@ -3127,6 +3527,54 @@ type Holiday struct {
 	// Date Such as 2026-12-25.
 	Date string `json:"date"`
 	Name string `json:"name"`
+}
+
+// IgnoredEmail defines model for IgnoredEmail.
+type IgnoredEmail struct {
+	CreatedAt   int                `json:"created_at"`
+	Detail      string             `json:"detail"`
+	FromAddress string             `json:"from_address"`
+	Id          string             `json:"id"`
+	MailboxId   *string            `json:"mailbox_id"`
+	MessageId   string             `json:"message_id"`
+	Reason      IgnoredEmailReason `json:"reason"`
+	Subject     string             `json:"subject"`
+	ToAddress   string             `json:"to_address"`
+}
+
+// IgnoredEmailList defines model for IgnoredEmailList.
+type IgnoredEmailList struct {
+	IgnoredEmails []IgnoredEmail `json:"ignored_emails"`
+	Next          *string        `json:"next"`
+}
+
+// IgnoredEmailReason defines model for IgnoredEmailReason.
+type IgnoredEmailReason string
+
+// InboundEmailInput defines model for InboundEmailInput.
+type InboundEmailInput struct {
+	// Raw Raw RFC 5322 email message.
+	Raw string `json:"raw"`
+}
+
+// InboundEmailResult defines model for InboundEmailResult.
+type InboundEmailResult struct {
+	ConversationId *string                  `json:"conversation_id,omitempty"`
+	IgnoredId      *string                  `json:"ignored_id,omitempty"`
+	PartId         *string                  `json:"part_id,omitempty"`
+	Reason         *IgnoredEmailReason      `json:"reason,omitempty"`
+	Status         InboundEmailResultStatus `json:"status"`
+}
+
+// InboundEmailResultStatus defines model for InboundEmailResult.Status.
+type InboundEmailResultStatus string
+
+// InboxEmailPart defines model for InboxEmailPart.
+type InboxEmailPart struct {
+	DroppedFiles *[]string `json:"droppedFiles,omitempty"`
+	Part         string    `json:"part"`
+	QuotedHtml   *string   `json:"quotedHtml,omitempty"`
+	SendError    *string   `json:"sendError,omitempty"`
 }
 
 // InboxItem defines model for InboxItem.
@@ -3142,8 +3590,11 @@ type InboxItem struct {
 		Id    string  `json:"id"`
 		Name  *string `json:"name"`
 	} `json:"contacts"`
-	Id   string        `json:"id"`
-	Last *InboxMessage `json:"last"`
+
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
+	EmailParts []InboxEmailPart `json:"emailParts"`
+	Id         string           `json:"id"`
+	Last       *InboxMessage    `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3300,6 +3751,50 @@ type LogEntry struct {
 
 // LogEntrySource defines model for LogEntry.Source.
 type LogEntrySource string
+
+// Mailbox A configured support email address.
+type Mailbox struct {
+	Address             string `json:"address"`
+	CreatedAt           int    `json:"created_at"`
+	Enabled             bool   `json:"enabled"`
+	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
+	Id                  string `json:"id"`
+	IsDefault           bool   `json:"is_default"`
+	Name                string `json:"name"`
+	ReplyDomain         string `json:"reply_domain"`
+	UpdatedAt           int    `json:"updated_at"`
+}
+
+// MailboxInput defines model for MailboxInput.
+type MailboxInput struct {
+	Address             string  `json:"address"`
+	Enabled             *bool   `json:"enabled,omitempty"`
+	HandoffDelaySeconds *int    `json:"handoff_delay_seconds,omitempty"`
+	IsDefault           *bool   `json:"is_default,omitempty"`
+	Name                string  `json:"name"`
+	ReplyDomain         *string `json:"reply_domain,omitempty"`
+}
+
+// MailboxList defines model for MailboxList.
+type MailboxList struct {
+	Mailboxes []Mailbox `json:"mailboxes"`
+}
+
+// MailboxWithToken defines model for MailboxWithToken.
+type MailboxWithToken struct {
+	Address             string `json:"address"`
+	CreatedAt           int    `json:"created_at"`
+	Enabled             bool   `json:"enabled"`
+	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
+	Id                  string `json:"id"`
+
+	// IngestToken One-time bearer token for delivering inbound mail to this mailbox.
+	IngestToken string `json:"ingest_token"`
+	IsDefault   bool   `json:"is_default"`
+	Name        string `json:"name"`
+	ReplyDomain string `json:"reply_domain"`
+	UpdatedAt   int    `json:"updated_at"`
+}
 
 // NewCompany defines model for NewCompany.
 type NewCompany struct {
@@ -3701,6 +4196,25 @@ type RoleChange struct {
 	Permissions   []Permission  `json:"permissions"`
 }
 
+// SaveHelpArticle defines model for SaveHelpArticle.
+type SaveHelpArticle struct {
+	BodyHtml     *string               `json:"bodyHtml,omitempty"`
+	CollectionId *string               `json:"collectionId"`
+	Description  *string               `json:"description,omitempty"`
+	State        *SaveHelpArticleState `json:"state,omitempty"`
+	Title        string                `json:"title"`
+}
+
+// SaveHelpArticleState defines model for SaveHelpArticle.State.
+type SaveHelpArticleState string
+
+// SaveHelpCollection defines model for SaveHelpCollection.
+type SaveHelpCollection struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	ParentId    *string `json:"parentId"`
+}
+
 // SaveSegmentRequest defines model for SaveSegmentRequest.
 type SaveSegmentRequest struct {
 	Model      SaveSegmentRequestModel       `json:"model"`
@@ -3838,6 +4352,12 @@ type Tokens struct {
 	Tokens []Token `json:"tokens"`
 }
 
+// UpdateHelpCenter defines model for UpdateHelpCenter.
+type UpdateHelpCenter struct {
+	DisplayName     string `json:"displayName"`
+	WebsiteTurnedOn bool   `json:"websiteTurnedOn"`
+}
+
 // User defines model for User.
 type User struct {
 	Access        Rights `json:"access"`
@@ -3848,6 +4368,92 @@ type User struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 }
+
+// WidgetHelpArticle defines model for WidgetHelpArticle.
+type WidgetHelpArticle struct {
+	CollectionName *string `json:"collectionName"`
+	Description    string  `json:"description"`
+	Id             string  `json:"id"`
+	Slug           string  `json:"slug"`
+	Snippet        string  `json:"snippet"`
+	Title          string  `json:"title"`
+	Url            string  `json:"url"`
+}
+
+// WidgetPublicConfig defines model for WidgetPublicConfig.
+type WidgetPublicConfig struct {
+	AccentColor       string                            `json:"accent_color"`
+	BackgroundColor   string                            `json:"background_color"`
+	DefaultLanguage   WidgetPublicConfigDefaultLanguage `json:"default_language"`
+	Enabled           bool                              `json:"enabled"`
+	Greeting          string                            `json:"greeting"`
+	HorizontalPadding int                               `json:"horizontal_padding"`
+	IntercomCompat    bool                              `json:"intercom_compat"`
+	Languages         []WidgetPublicConfigLanguages     `json:"languages"`
+	Position          WidgetPublicConfigPosition        `json:"position"`
+	RtlLanguages      []string                          `json:"rtl_languages"`
+	Title             string                            `json:"title"`
+	VerticalPadding   int                               `json:"vertical_padding"`
+}
+
+// WidgetPublicConfigDefaultLanguage defines model for WidgetPublicConfig.DefaultLanguage.
+type WidgetPublicConfigDefaultLanguage string
+
+// WidgetPublicConfigLanguages defines model for WidgetPublicConfig.Languages.
+type WidgetPublicConfigLanguages string
+
+// WidgetPublicConfigPosition defines model for WidgetPublicConfig.Position.
+type WidgetPublicConfigPosition string
+
+// WidgetSettings defines model for WidgetSettings.
+type WidgetSettings struct {
+	AccentColor       string                        `json:"accent_color"`
+	AllowedOrigins    []string                      `json:"allowed_origins"`
+	BackgroundColor   string                        `json:"background_color"`
+	DefaultLanguage   WidgetSettingsDefaultLanguage `json:"default_language"`
+	Enabled           bool                          `json:"enabled"`
+	Greeting          string                        `json:"greeting"`
+	HorizontalPadding int                           `json:"horizontal_padding"`
+	IntercomCompat    bool                          `json:"intercom_compat"`
+	Languages         []WidgetSettingsLanguages     `json:"languages"`
+	Position          WidgetSettingsPosition        `json:"position"`
+	Title             string                        `json:"title"`
+	VerticalPadding   int                           `json:"vertical_padding"`
+}
+
+// WidgetSettingsDefaultLanguage defines model for WidgetSettings.DefaultLanguage.
+type WidgetSettingsDefaultLanguage string
+
+// WidgetSettingsLanguages defines model for WidgetSettings.Languages.
+type WidgetSettingsLanguages string
+
+// WidgetSettingsPosition defines model for WidgetSettings.Position.
+type WidgetSettingsPosition string
+
+// WidgetSettingsInput defines model for WidgetSettingsInput.
+type WidgetSettingsInput struct {
+	AccentColor       string                             `json:"accent_color"`
+	AllowedOrigins    []string                           `json:"allowed_origins"`
+	BackgroundColor   string                             `json:"background_color"`
+	DefaultLanguage   WidgetSettingsInputDefaultLanguage `json:"default_language"`
+	Enabled           bool                               `json:"enabled"`
+	Greeting          string                             `json:"greeting"`
+	HorizontalPadding int                                `json:"horizontal_padding"`
+	IntercomCompat    bool                               `json:"intercom_compat"`
+	Languages         []WidgetSettingsInputLanguages     `json:"languages"`
+	Position          WidgetSettingsInputPosition        `json:"position"`
+	Title             string                             `json:"title"`
+	VerticalPadding   int                                `json:"vertical_padding"`
+}
+
+// WidgetSettingsInputDefaultLanguage defines model for WidgetSettingsInput.DefaultLanguage.
+type WidgetSettingsInputDefaultLanguage string
+
+// WidgetSettingsInputLanguages defines model for WidgetSettingsInput.Languages.
+type WidgetSettingsInputLanguages string
+
+// WidgetSettingsInputPosition defines model for WidgetSettingsInput.Position.
+type WidgetSettingsInputPosition string
 
 // AddressableList defines model for addressable_list.
 type AddressableList struct {
@@ -6315,6 +6921,17 @@ type FindConversationsParams struct {
 // FindConversationsParamsState defines parameters for FindConversations.
 type FindConversationsParamsState string
 
+// ListHelpArticlesParams defines parameters for ListHelpArticles.
+type ListHelpArticlesParams struct {
+	Q            *string                      `form:"q,omitempty" json:"q,omitempty"`
+	State        *ListHelpArticlesParamsState `form:"state,omitempty" json:"state,omitempty"`
+	CollectionId *string                      `form:"collectionId,omitempty" json:"collectionId,omitempty"`
+	Cursor       *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListHelpArticlesParamsState defines parameters for ListHelpArticles.
+type ListHelpArticlesParamsState string
+
 // ListInboxParams defines parameters for ListInbox.
 type ListInboxParams struct {
 	State     *InboxState `form:"state,omitempty" json:"state,omitempty"`
@@ -6339,6 +6956,14 @@ type ListLogParams struct {
 
 // ListLogParamsKind defines parameters for ListLog.
 type ListLogParamsKind string
+
+// ListIgnoredEmailsParams defines parameters for ListIgnoredEmails.
+type ListIgnoredEmailsParams struct {
+	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor    *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	MailboxId *string             `form:"mailbox_id,omitempty" json:"mailbox_id,omitempty"`
+	Reason    *IgnoredEmailReason `form:"reason,omitempty" json:"reason,omitempty"`
+}
 
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
@@ -6695,11 +7320,38 @@ type DetachTagFromTicketJSONBody struct {
 	AdminId string `json:"admin_id"`
 }
 
+// WidgetSearchHelpParams defines parameters for WidgetSearchHelp.
+type WidgetSearchHelpParams struct {
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
 type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
 // AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
 type AddCompanyJSONRequestBody = NewCompany
+
+// AddHelpArticleJSONRequestBody defines body for AddHelpArticle for application/json ContentType.
+type AddHelpArticleJSONRequestBody = SaveHelpArticle
+
+// OrderHelpArticlesJSONRequestBody defines body for OrderHelpArticles for application/json ContentType.
+type OrderHelpArticlesJSONRequestBody = HelpOrder
+
+// ChangeHelpArticleJSONRequestBody defines body for ChangeHelpArticle for application/json ContentType.
+type ChangeHelpArticleJSONRequestBody = SaveHelpArticle
+
+// UpdateHelpCenterJSONRequestBody defines body for UpdateHelpCenter for application/json ContentType.
+type UpdateHelpCenterJSONRequestBody = UpdateHelpCenter
+
+// AddHelpCollectionJSONRequestBody defines body for AddHelpCollection for application/json ContentType.
+type AddHelpCollectionJSONRequestBody = SaveHelpCollection
+
+// OrderHelpCollectionsJSONRequestBody defines body for OrderHelpCollections for application/json ContentType.
+type OrderHelpCollectionsJSONRequestBody = HelpOrder
+
+// ChangeHelpCollectionJSONRequestBody defines body for ChangeHelpCollection for application/json ContentType.
+type ChangeHelpCollectionJSONRequestBody = SaveHelpCollection
 
 // AddInboxViewJSONRequestBody defines body for AddInboxView for application/json ContentType.
 type AddInboxViewJSONRequestBody = InboxViewChange
@@ -6709,6 +7361,15 @@ type ChangeInboxViewJSONRequestBody = InboxViewChange
 
 // AddInboxNoteJSONRequestBody defines body for AddInboxNote for application/json ContentType.
 type AddInboxNoteJSONRequestBody = NewNote
+
+// CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
+type CreateMailboxJSONRequestBody = MailboxInput
+
+// UpdateMailboxJSONRequestBody defines body for UpdateMailbox for application/json ContentType.
+type UpdateMailboxJSONRequestBody = MailboxInput
+
+// IngestMailboxEmailJSONRequestBody defines body for IngestMailboxEmail for application/json ContentType.
+type IngestMailboxEmailJSONRequestBody = InboundEmailInput
 
 // ChangeNotificationSettingsJSONRequestBody defines body for ChangeNotificationSettings for application/json ContentType.
 type ChangeNotificationSettingsJSONRequestBody = NotificationSettingsChange
@@ -6766,6 +7427,9 @@ type ChangeTeamJSONRequestBody = TeamChange
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails
+
+// ChangeWidgetSettingsJSONRequestBody defines body for ChangeWidgetSettings for application/json ContentType.
+type ChangeWidgetSettingsJSONRequestBody = WidgetSettingsInput
 
 // CreateArticleJSONRequestBody defines body for CreateArticle for application/json ContentType.
 type CreateArticleJSONRequestBody = CreateArticleRequest

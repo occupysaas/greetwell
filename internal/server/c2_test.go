@@ -324,3 +324,37 @@ func TestC2OwnRoleNeverSeesHiddenConversationCountsOrTags(t *testing.T) {
 		t.Fatal("expected shared tag on conversation")
 	}
 }
+
+// The largest whole number stays exact when something else changes, and can still be searched.
+func TestLargeNumbersInAttributes(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	ada.want(200, "POST", "/data_attributes", `{"name":"points","model":"contact","data_type":"integer"}`)
+	ada.want(200, "POST", "/data_attributes", `{"name":"note","model":"contact","data_type":"string"}`)
+	id := ada.want(200, "POST", "/contacts", `{"email":"rosa@example.com","custom_attributes":{"points":9223372036854775807}}`).at("id").(string)
+	ada.want(200, "PUT", "/contacts/"+id, `{"custom_attributes":{"note":"x"}}`)
+	found := ada.want(200, "POST", "/contacts/search", `{"query":{"field":"custom_attributes.points","operator":"=","value":9223372036854775807}}`)
+	equal(t, "found", found.at("total_count"), float64(1))
+}
+
+// A segment can have as many levels as a search, also when it is a part of one.
+func TestSearchByDeepSegment(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	rosa := ada.want(200, "POST", "/contacts", `{"role":"user","external_id":"r","name":"Rosa","email":"rosa@example.com"}`).at("id").(string)
+	ada.want(200, "POST", "/contacts", `{"role":"lead","name":"Rosa too"}`)
+	deep := `{"operator":"AND","value":[{"operator":"OR","value":[{"field":"name","operator":"~","value":"Rosa"},{"field":"name","operator":"=","value":"Tom"}]}]}`
+	id := ada.want(201, "POST", "/api/greetwell/1/segments", `{"name":"Deep","model":"contact","personType":"user","query":`+deep+`}`).at("id").(string)
+	one := fmt.Sprintf(`{"field":"segment_id","operator":"=","value":%q}`, id)
+	for _, query := range []string{one, `{"operator":"OR","value":[{"operator":"AND","value":[` + one + `,{"field":"name","operator":"~","value":"Rosa"}]}]}`} {
+		found := ada.want(200, "POST", "/contacts/search", `{"query":`+query+`}`)
+		equal(t, "count", found.at("total_count"), float64(1))
+		equal(t, "who", found.at("data", 0, "id"), rosa)
+	}
+	ada.want(404, "POST", "/contacts/search", `{"query":{"field":"segment_id","operator":"=","value":"000000000000000000000000"}}`)
+	ada.want(400, "POST", "/contacts/search", fmt.Sprintf(`{"query":{"field":"segment_id","operator":"!=","value":%q}}`, id))
+	// A segment can't use another one.
+	ada.want(400, "POST", "/api/greetwell/1/segments", `{"name":"Loop","model":"contact","query":`+one+`}`)
+}

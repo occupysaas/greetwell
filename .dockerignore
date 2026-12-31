@@ -4,6 +4,7 @@
 !cmd/
 !internal/
 !web/
+!widget/
 !go.mod
 !go.sum
 !LICENSE
@@ -11,5 +12,7 @@
 !scripts/notices.sh
 web/node_modules/
 web/dist/
+widget/dist/
+widget/test/
 web/e2e/
 **/.env*

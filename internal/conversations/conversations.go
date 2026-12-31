@@ -28,6 +28,13 @@ type Service struct {
 	DB       *pgxpool.Pool
 	Auth     *auth.Service
 	Pictures *files.Fetcher
+	// OnPublicReply is called inside the write transaction after a teammate
+	// posts a public reply (never for private notes).
+	OnPublicReply func(ctx context.Context, tx pgx.Tx, conversationID, partID int64) error
+	// OnCustomerActivity is called inside the write transaction after a
+	// customer interacts with a conversation (used to cancel pending offline
+	// email handoffs when a widget visitor is active).
+	OnCustomerActivity func(ctx context.Context, tx pgx.Tx, conversationID int64) error
 }
 
 // What an operation needs besides seeing conversations. Which ones someone sees is

@@ -324,7 +324,10 @@ func AttributeSearchField(defs map[string]AttributeDef, alias, field string, q *
 func ParseStoredAttributes(raw []byte) map[string]any {
 	out := map[string]any{}
 	if len(raw) > 0 {
-		_ = json.Unmarshal(raw, &out)
+		// Large whole numbers would lose their last digits as float64.
+		in := json.NewDecoder(bytes.NewReader(raw))
+		in.UseNumber()
+		_ = in.Decode(&out)
 	}
 	if out == nil {
 		out = map[string]any{}

@@ -5,7 +5,7 @@ Issue: [#7](https://github.com/occupysaas/greetwell/issues/7) (`Closes #7`)
 
 ## Tasks
 
-- [x] **Task 1 — Database migration (`0015_attributes_tags_segments.sql`)**
+- [x] **Task 1 — Database migration (`0018_attributes_tags_segments.sql`)**
   - Add `custom_attributes jsonb NOT NULL DEFAULT '{}'` + GIN indexes on `contacts`, `companies`, and `conversations`.
   - Create `data_attributes`, `tags`, `contact_tags`, `company_tags`, `conversation_tags`, and `segments` tables with constraints, indexes, and `live_changed` triggers.
 

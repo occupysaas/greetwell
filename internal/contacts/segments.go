@@ -99,14 +99,6 @@ func scanSegment(row pgx.CollectableRow) (segmentRow, error) {
 	return r, err
 }
 
-func pgxCollectSegment(rows pgx.Rows) (segmentRow, error) {
-	seg, err := pgx.CollectExactlyOneRow(rows, scanSegment)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return segmentRow{}, errSegment
-	}
-	return seg, err
-}
-
 // companySearchable are the allowlisted fields for company segments.
 // Notice: zero conversation fields exist in either contactSegmentFields or companySearchable,
 // so segment membership and cached_count can NEVER depend on conversations a reader cannot open.
@@ -162,13 +154,14 @@ func compileSegmentInto(ctx context.Context, db querier, model, personType strin
 	} else {
 		fields = contactSegmentFields()
 	}
-	prevFields, prevLookup := q.Fields, q.Lookup
-	q.Fields = fields
+	before := *q
+	// A segment can't be in a segment.
+	q.Fields, q.Ready = fields, nil
 	q.Lookup = func(q *compat.Query, name string) (compat.SearchField, bool) {
 		return AttributeSearchField(defs, alias, name, q)
 	}
 	cond, err := q.Compile(f)
-	q.Fields, q.Lookup = prevFields, prevLookup
+	q.Fields, q.Lookup, q.Ready = before.Fields, before.Lookup, before.Ready
 	if err != nil {
 		return "", err
 	}
@@ -224,21 +217,6 @@ func (s *Service) refreshSegmentCount(ctx context.Context, seg *segmentRow) erro
 	seg.cachedCount = count
 	seg.countedAt = &now
 	return nil
-}
-
-func (s *Service) segmentCondition(ctx context.Context, model, id string) (string, []any, error) {
-	rows, err := s.DB.Query(ctx, "SELECT "+segmentColumns+" FROM segments WHERE id = $1 AND model = $2", id, model)
-	if err != nil {
-		return "", nil, err
-	}
-	seg, err := pgx.CollectExactlyOneRow(rows, scanSegment)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil, errSegment
-	}
-	if err != nil {
-		return "", nil, err
-	}
-	return compileSegment(ctx, s.DB, seg.model, seg.personType, seg.query)
 }
 
 func (s *Service) listSegments(w http.ResponseWriter, r *http.Request, _ auth.User) error {

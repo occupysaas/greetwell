@@ -25,6 +25,11 @@ const snapshot = () => JSON.stringify([name.value.trim(), field.value, operator.
 const dirty = computed(() => snapshot() !== initial.value)
 const attrs = shallowRef<Schemas['data_attribute'][]>([])
 const tags = shallowRef<Schemas['TagSummary'][]>([])
+/** Segments from the API can have more conditions than this form. Then only the name changes. */
+const complex = computed(() => {
+  const q = props.segment?.query
+  return !!q && (!q.field || !['=', '!=', '~', '>', '<'].includes(q.operator ?? '') || (typeof q.value === 'object' && q.value !== null))
+})
 
 const fieldOptions = computed(() => {
   const base = props.model === 'company'
@@ -84,30 +89,27 @@ watch(open, async (shown) => {
   if (!shown) return
   nameProblem.value = ''
   valueProblem.value = ''
+  // First, so that nothing that someone types while the rest loads is lost.
+  const seg = props.segment
+  name.value = seg?.name ?? ''
+  field.value = (!complex.value && seg?.query.field) || 'name'
+  operator.value = (!complex.value && seg?.query.operator) || '~'
+  value.value = complex.value ? '' : String(seg?.query.value ?? '')
+  initial.value = snapshot()
   const [aRes, tRes] = await Promise.all([
-    api.GET('/data_attributes', { params: { query: { model: props.model } } }),
+    api.GET('/data_attributes', { params: { query: { model: props.model, include_archived: true } } }),
     api.GET('/api/greetwell/1/tags'),
   ]).catch(() => [undefined, undefined])
-  attrs.value = (aRes?.data?.data ?? []).filter((a) => a.custom && !a.archived)
+  if (!open.value || props.segment !== seg) return
+  attrs.value = (aRes?.data?.data ?? []).filter((a) => a.custom && (!a.archived || `custom_attributes.${a.name}` === seg?.query.field))
   tags.value = tRes?.data?.tags ?? []
-  const seg = props.segment
-  if (seg) {
-    name.value = seg.name
-    field.value = seg.query.field ?? 'name'
-    operator.value = seg.query.operator || '='
-    const raw = seg.query.value
-    if (selectedAttr.value?.data_type === 'date' && typeof raw === 'number' && Number.isFinite(raw)) {
-      value.value = new Date(raw * 1000).toISOString().slice(0, 10)
-    } else {
-      value.value = raw === undefined || raw === null ? '' : String(raw)
-    }
-  } else {
-    name.value = ''
-    field.value = 'name'
-    operator.value = '~'
-    value.value = ''
+  // Only now it is known that the number is a day.
+  const raw = seg?.query.value
+  if (selectedAttr.value?.data_type === 'date' && typeof raw === 'number' && value.value === String(raw)) {
+    const untouched = !dirty.value
+    value.value = new Date(raw * 1000).toISOString().slice(0, 10)
+    if (untouched) initial.value = snapshot()
   }
-  initial.value = snapshot()
 }, { immediate: true })
 
 let savedID = ''
@@ -119,6 +121,7 @@ function save() {
     nameProblem.value = t('c2.segmentNameMissing')
     return
   }
+  if (props.segment && complex.value) return send(props.segment.query)
   let parsed: unknown = value.value.trim()
   if (!parsed) {
     valueProblem.value = t('c2.segmentValueMissing')
@@ -149,11 +152,14 @@ function save() {
   } else if (selectedAttr.value?.data_type === 'boolean') {
     parsed = parsed === 'true'
   }
+  return send({ field: field.value, operator: operator.value, value: parsed })
+}
+function send(query: Schemas['SaveSegmentRequest']['query']) {
   const body: Schemas['SaveSegmentRequest'] = {
-    name: cleanName,
+    name: name.value.trim(),
     model: props.model,
-    personType: props.model === 'company' ? 'company' : 'contact',
-    query: { field: field.value, operator: operator.value, value: parsed },
+    personType: props.segment?.personType ?? (props.model === 'company' ? 'company' : 'contact'),
+    query,
   }
   const req = props.segment
     ? api.PUT('/api/greetwell/1/segments/{id}', { params: { path: { id: props.segment.id } }, body })
@@ -181,6 +187,7 @@ function refused(status: number) {
   <FormDialog v-model:open="open" :title="segment ? t('c2.editSegment') : t('c2.newSegment')" :dirty="dirty" :save="save" :refused="refused" @saved="emit('saved', savedID)">
     <FormRow>
       <FormField :label="t('contacts.name')" :error="nameProblem"><TextInput v-model="name" autocomplete="off" dir="auto" /></FormField>
+      <template v-if="!complex">
       <FormField :label="t('c2.field')"><SelectInput v-model="field" :options="fieldOptions" /></FormField>
       <FormField :label="t('c2.operator')"><SelectInput v-model="operator" :options="operatorOptions" /></FormField>
       <FormField v-if="field === 'tag_id'" :label="t('c2.value')" :error="valueProblem">
@@ -193,6 +200,8 @@ function refused(status: number) {
         <TextInput v-model="value" type="date" />
       </FormField>
       <FormField v-else :label="t('c2.value')" :error="valueProblem"><TextInput v-model="value" autocomplete="off" dir="auto" /></FormField>
+      </template>
     </FormRow>
+    <p v-if="complex" class="text-muted">{{ t('c2.segmentComplex') }}</p>
   </FormDialog>
 </template>

@@ -476,13 +476,14 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return err
 	}
-	condition, args, p, err := compat.ReadSearchWith(w, r, searchable, func(q *compat.Query, name string) (compat.SearchField, bool) {
+	q := &compat.Query{Fields: searchable, Lookup: func(q *compat.Query, name string) (compat.SearchField, bool) {
 		return contacts.AttributeSearchField(defs, "c", name, q)
-	}, 20)
+	}}
+	condition, p, err := compat.ReadSearch(w, r, q, 20)
 	if err != nil {
 		return err
 	}
-	return s.conversations(w, r, u, p, condition, args...)
+	return s.conversations(w, r, u, p, condition, q.Args...)
 }
 
 // file sends a file. Only pictures open in the browser: anything else could be a page

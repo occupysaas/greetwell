@@ -32,9 +32,7 @@ C2 adds custom data attributes, workspace tags, and saved segments across contac
 - Setting `custom_attributes` on contacts, companies, or conversations validates every key against defined, non-archived attributes for that model and validates value types strictly (`string` <= 255 chars and in `options` if defined; `integer` whole `int64`; `float` finite `float64`; `boolean`; `date` whole Unix seconds `0..LastSecond`; `null` removes the key). Unknown or archived attribute names return `400`.
 - Updating a record merges sent keys into its stored `custom_attributes` JSONB object and deletes keys explicitly set to `null`. Merging a lead into a user (`POST /contacts/merge`) carries the lead's `contact_tags` and fills only missing `custom_attributes` keys on the user (Decision 7).
 
-## Database Schema (`0015_attributes_tags_segments.sql`)
-
-Numbered `0015` (leaving `0014` for R1 `#63`):
+## Database Schema (`0018_attributes_tags_segments.sql`)
 
 - `custom_attributes jsonb NOT NULL DEFAULT '{}'` + GIN (`jsonb_path_ops`) index on `contacts`, `companies`, and `conversations`.
 - `data_attributes` table (`id`, `model`, `name`, `label`, `description`, `data_type`, `options text[]`, `messenger_writable`, `archived`, `created_by`, `created_at`, `updated_at`) with unique index on `(model, lower(name))`.

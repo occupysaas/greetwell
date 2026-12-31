@@ -53,6 +53,8 @@ docker compose run --rm greetwell test-email -to you@example.com
 
 `.env` has secrets then. `chmod 600 .env` keeps others on the computer from reading it.
 
+To receive customer emails and answer them in the inbox, see [Answer by email](email.md).
+
 ## Before you enter real customers
 
 - Set up [backups](backup.md), and restore one to see that it works.

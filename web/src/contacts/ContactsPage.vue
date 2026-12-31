@@ -16,6 +16,7 @@ import { useTabs } from '../ui/tabs'
 import ContactForm from './ContactForm.vue'
 import ContactList from './ContactList.vue'
 import ContactProfile from './ContactProfile.vue'
+import SegmentActions from './SegmentActions.vue'
 import SegmentDialog from './SegmentDialog.vue'
 import { useDelayed } from './delayed'
 
@@ -48,6 +49,15 @@ onMounted(loadFilters)
 function segmentSaved(segId: string) {
   void loadFilters()
   if (segId) selectedSegment.value = segId
+}
+const segment = computed(() => segments.value.find((s) => s.id === selectedSegment.value))
+function segmentChanged() {
+  void loadFilters()
+  reload()
+}
+function segmentGone() {
+  selectedSegment.value = ''
+  void loadFilters()
 }
 
 // The open profile is in the address, so that it can be linked to.
@@ -86,6 +96,7 @@ function added(contact: string) {
       <SelectInput v-model="selectedTag" :options="[{ value: '', label: t('c2.allTags') }, ...tags.map((tg) => ({ value: tg.id, label: `${tg.name} (${tg.contacts})` }))]" />
     </FormField>
   </form>
+  <SegmentActions v-if="segment && session.may('write_contacts')" :segment="segment" @saved="segmentChanged" @gone="segmentGone" />
   <TabList :label="t('contacts.title')" />
   <TabPanel v-for="view in views" :key="view" :tab="view" class="pt-4"><ContactList v-if="tab === view" ref="lists" :view="view" :search="search" :tag="selectedTag || undefined" :segment="selectedSegment || undefined" /></TabPanel>
   <ContactForm v-model:open="adding" @saved="added" />

@@ -17,6 +17,7 @@ import TextInput from '../ui/TextInput.vue'
 import { useCursorList } from '../ui/cursorList'
 import CompanyForm from './CompanyForm.vue'
 import CompanyProfile from './CompanyProfile.vue'
+import SegmentActions from './SegmentActions.vue'
 import SegmentDialog from './SegmentDialog.vue'
 import { useDelayed } from './delayed'
 import { companyName } from './text'
@@ -44,6 +45,15 @@ onMounted(loadFilters)
 function segmentSaved(segId: string) {
   void loadFilters()
   if (segId) selectedSegment.value = segId
+}
+const segment = computed(() => segments.value.find((s) => s.id === selectedSegment.value))
+function segmentChanged() {
+  void loadFilters()
+  void list.reload()
+}
+function segmentGone() {
+  selectedSegment.value = ''
+  void loadFilters()
 }
 const list = useCursorList<Schemas['CompanySummary']>(async (cursor) => {
   const { data } = await api.GET('/api/greetwell/1/companies', {
@@ -89,6 +99,7 @@ function changed(company?: string) {
       <SelectInput v-model="selectedTag" :options="[{ value: '', label: t('c2.allTags') }, ...tags.map((tg) => ({ value: tg.id, label: `${tg.name} (${tg.companies})` }))]" />
     </FormField>
   </form>
+  <SegmentActions v-if="segment && session.may('write_contacts')" :segment="segment" @saved="segmentChanged" @gone="segmentGone" />
   <LoadingSpinner v-if="list.state === 'loading'" />
   <EmptyState v-else-if="list.state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="list.reload()">{{ t('error.retry') }}</AppButton></EmptyState>
   <EmptyState v-else-if="!list.items.length" :title="t('companies.none')" :text="search ? t('contacts.noneFound') : t('companies.noneText')" />
