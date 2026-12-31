@@ -314,3 +314,92 @@ it('handles shutdown queued while the configuration is loading', async () => {
     delete page.__greetwellScriptOrigin
   }
 })
+
+async function expectOpening(jwt?: string) {
+  vi.useFakeTimers()
+  send.mockClear().mockImplementation(async () => user())
+  w.Greetwell!('show')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(send).toHaveBeenCalledTimes(jwt ? 1 : 0)
+  if (jwt) expect(auth(0)).toBe('Bearer ' + jwt)
+  expect(console.warn).not.toHaveBeenCalled()
+}
+
+it.each(['boot', 'update'])('keeps the user given to %s until the page changes users', async cmd => {
+  w.greetwellSettings = { baseUrl }
+  await bootFromBrowser()
+  w.Greetwell!(cmd, { userJwt: token })
+  w.Greetwell!('update', { title: 'x' })
+  await expectOpening(token)
+  w.greetwellSettings.userJwt = other
+  w.Greetwell!('update')
+  await expectOpening(other)
+  delete w.greetwellSettings.userJwt
+  w.Greetwell!('update')
+  await expectOpening()
+})
+
+it.each([null, undefined])('signs out on an explicit %s until boot restores the page settings', async userJwt => {
+  w.greetwellSettings = { baseUrl, userJwt: other }
+  await bootFromBrowser()
+  w.Greetwell!('boot', { userJwt: token })
+  w.Greetwell!('update', { userJwt })
+  await expectOpening()
+  w.Greetwell!('update', { title: 'x' })
+  await expectOpening()
+  w.Greetwell!('boot')
+  await expectOpening(other)
+})
+
+it('forgets the supplied user on shutdown, including on later show and boot', async () => {
+  w.greetwellSettings = { baseUrl }
+  await bootFromBrowser()
+  w.Greetwell!('boot', { userJwt: token })
+  await expectOpening(token)
+  w.Greetwell!('shutdown')
+  await expectOpening()
+  w.Greetwell!('boot')
+  await expectOpening()
+})
+
+it.each([null, undefined])('respects a page sign-out (%s) even with compatibility on', async userJwt => {
+  w.greetwellSettings = { baseUrl, userJwt, compat: 'intercom' }
+  vi.stubGlobal('intercomSettings', { intercom_user_jwt: other })
+  await bootFromBrowser()
+  await expectOpening()
+})
+
+it.each([0, 403, 404, 429, 500, 503])('keeps identity and retries an initial failed check (%i)', async status => {
+  const known = await visitor()
+  const fail = () => status ? send.mockResolvedValueOnce(denied('blocked', status))
+    : send.mockRejectedValueOnce(new Error('offline'))
+  fail()
+  if (status) expect((await known.request(path)).status).toBe(status)
+  else await expect(known.request(path)).rejects.toThrow()
+  expect(known.state).toBe('anonymous')
+  const fresh = createIdentity({ baseUrl })
+  fail()
+  await fresh.check()
+  expect(fresh.state).toBe('none')
+  expect(localStorage.getItem(localStorage.key(0)!)).toBe(secret)
+  send.mockResolvedValueOnce(Response.json({ kind: 'anonymous' }))
+  await fresh.check()
+  expect(fresh.state).toBe('anonymous')
+  expect(console.warn).not.toHaveBeenCalled()
+})
+
+it('rejects failed visitor creation without changing identity', async () => {
+  const id = createIdentity({ baseUrl })
+  send.mockResolvedValueOnce(denied('limited', 429))
+  await expect(id.begin()).rejects.toThrow()
+  expect(id.state).toBe('none')
+})
+
+it('honours a page that adds userJwt with an explicit undefined after boot', async () => {
+  w.greetwellSettings = { baseUrl }
+  await bootFromBrowser()
+  w.Greetwell!('boot', { userJwt: token })
+  w.greetwellSettings.userJwt = undefined
+  w.Greetwell!('update')
+  await expectOpening()
+})

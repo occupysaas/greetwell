@@ -156,10 +156,10 @@ export function resolveSettings(opts: {
     sanitizeBaseUrl(opts.scriptBaseUrl) ||
     ''
 
-  const jwt = gw.userJwt !== undefined ? gw.userJwt : ic.intercom_user_jwt
+  const jwt = 'userJwt' in gw ? gw.userJwt : ic.intercom_user_jwt
   // A malformed token must not turn a signed-in user into a visitor.
   const userJwt = typeof jwt === 'function' ? jwt as () => string | Promise<string>
-    : jwt === undefined || typeof jwt === 'string' ? jwt : ''
+    : jwt == null ? undefined : typeof jwt === 'string' ? jwt : ''
   const appId = sanitizeAppId(gw.appId ?? ic.app_id)
   const position = sanitizePosition(
     gw.position ?? ic.alignment,

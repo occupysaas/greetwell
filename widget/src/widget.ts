@@ -326,6 +326,8 @@ export async function bootFromBrowser() {
   if (serverCfg.enabled === false) return
 
   let currentServer = serverCfg
+  const absent = Symbol()
+  let given: { userJwt: unknown; pageJwt: unknown } | undefined
   let signedOut = false
   let instance: WidgetInstance | null = null
 
@@ -334,7 +336,13 @@ export async function bootFromBrowser() {
       instance.destroy()
       instance = null
     }
-    const mergedGw = override ? { ...(w.greetwellSettings ?? {}), ...override } : w.greetwellSettings
+    // Keep a supplied token across updates until the page changes users.
+    const page = w.greetwellSettings ?? {}
+    const pageJwt = 'userJwt' in page ? page.userJwt : absent
+    if (override && 'userJwt' in override) given = { userJwt: override.userJwt, pageJwt }
+    else if (given && given.pageJwt !== pageJwt) given = undefined
+    const mergedGw = { ...page, ...override }
+    if (given) mergedGw.userJwt = given.userJwt
     const resolved = resolveSettings({
       server: currentServer,
       greetwellSettings: mergedGw,
@@ -363,10 +371,12 @@ export async function bootFromBrowser() {
         break
       case 'update':
       case 'boot':
+        if (cmd === 'boot') given = undefined
         signedOut = false
         start(arg && typeof arg === 'object' ? (arg as Record<string, unknown>) : undefined)
         break
       case 'shutdown':
+        given = undefined
         signedOut = true
         instance?.destroy(true)
         instance = null

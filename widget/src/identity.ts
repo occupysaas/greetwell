@@ -102,7 +102,6 @@ export function createIdentity(
     try {
       return await fetch(origin + path, { ...init, headers, credentials: 'omit', redirect: 'error' })
     } catch {
-      unknown('Widget request failed')
       throw new Error('Widget request failed')
     }
   }
@@ -120,10 +119,7 @@ export function createIdentity(
         set(signedIn ? 'user' : 'anonymous')
         return response
       }
-      if (response.status !== 401) {
-        unknown('Widget request failed (' + response.status + ')')
-        return response
-      }
+      if (response.status !== 401) return response
       const code = (await response.clone().json().catch(() => null))?.error?.message
       active()
       if (!signedIn && code === 'visitor_unknown') {
@@ -131,6 +127,7 @@ export function createIdentity(
         set('none')
         return response
       }
+      if (!signedIn) return response
       if (used === token) token = undefined
       if (used && attempt === 0 && code === 'token_expired' && typeof userJwt === 'function') {
         // Even a late 401 shares the first renewal, including a failed one.
@@ -164,7 +161,6 @@ export function createIdentity(
         active()
         const secret = response.status === 201 && (await response.json().catch(() => null))?.secret
         if (typeof secret !== 'string' || !/^gwv_[\w-]+$/.test(secret)) {
-          unknown('Could not create visitor')
           throw new Error('Could not create visitor')
         }
         if (!read()) store(secret)
