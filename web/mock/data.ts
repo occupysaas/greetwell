@@ -74,6 +74,7 @@ export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: str
     mentioned: mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen),
     notified: notices.some((n) => n.conversation === c.id && !n.read),
     mentions: mentions.filter((m) => m.conversation === c.id).map(({ part, name }) => ({ part, name })),
+    emailParts: [],
     // Around the clock, four hours for each reply.
     clocks: c.waiting_since ? [{ kind: 'next_reply', dueAt: c.waiting_since + 4 * 3600, missed: c.waiting_since + 4 * 3600 < Date.now() / 1000, paused: false, opensAt: null, result: null }] : [],
   }
@@ -130,6 +131,12 @@ export const seed = () => {
       { id: '2', at: start + 600, person: { id: '1', name: 'Ada Bello' }, source: 'app', token: null, action: 'role_changed', subject: '2', label: 'Mechanic', count: null, changes: [{ field: 'conversations', before: 'all', after: 'own' }] },
       { id: '1', at: start, person: null, source: 'command', token: null, action: 'person_added', subject: '1', label: 'Ada Bello', count: null, changes: [{ field: 'administrator', before: 'false', after: 'true' }] },
     ] as Schemas['LogEntry'][],
+    mailboxes: [
+      { id: '61', name: 'Support', address: 'support@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: true, handoff_delay_seconds: 120, created_at: start, updated_at: start },
+    ] as Schemas['Mailbox'][],
+    ignoredEmails: [
+      { id: '71', mailbox_id: '61', message_id: 'ooo@example.com', from_address: 'rosa@example.com', to_address: 'support@example.com', subject: 'Out of office', reason: 'auto_submitted', detail: 'Auto-Submitted: auto-replied', created_at: start + 300 },
+    ] as Schemas['IgnoredEmail'][],
     nextId: 1000,
   }
 }

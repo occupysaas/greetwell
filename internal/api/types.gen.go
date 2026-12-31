@@ -70,6 +70,66 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for IgnoredEmailReason.
+const (
+	AutoSubmitted     IgnoredEmailReason = "auto_submitted"
+	BlockedContact    IgnoredEmailReason = "blocked_contact"
+	Bounce            IgnoredEmailReason = "bounce"
+	EmptyBody         IgnoredEmailReason = "empty_body"
+	NotificationReply IgnoredEmailReason = "notification_reply"
+	ParseError        IgnoredEmailReason = "parse_error"
+	Precedence        IgnoredEmailReason = "precedence"
+	SelfSender        IgnoredEmailReason = "self_sender"
+)
+
+// Valid indicates whether the value is a known member of the IgnoredEmailReason enum.
+func (e IgnoredEmailReason) Valid() bool {
+	switch e {
+	case AutoSubmitted:
+		return true
+	case BlockedContact:
+		return true
+	case Bounce:
+		return true
+	case EmptyBody:
+		return true
+	case NotificationReply:
+		return true
+	case ParseError:
+		return true
+	case Precedence:
+		return true
+	case SelfSender:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboundEmailResultStatus.
+const (
+	Created   InboundEmailResultStatus = "created"
+	Duplicate InboundEmailResultStatus = "duplicate"
+	Ignored   InboundEmailResultStatus = "ignored"
+	Replied   InboundEmailResultStatus = "replied"
+)
+
+// Valid indicates whether the value is a known member of the InboundEmailResultStatus enum.
+func (e InboundEmailResultStatus) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Duplicate:
+		return true
+	case Ignored:
+		return true
+	case Replied:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InboxMessageFrom.
 const (
 	InboxMessageFromCustomer  InboxMessageFrom = "customer"
@@ -171,6 +231,9 @@ const (
 	LogActionContactMerged        LogAction = "contact_merged"
 	LogActionConversationDeleted  LogAction = "conversation_deleted"
 	LogActionConversationsExpired LogAction = "conversations_expired"
+	LogActionMailboxAdded         LogAction = "mailbox_added"
+	LogActionMailboxChanged       LogAction = "mailbox_changed"
+	LogActionMailboxDeleted       LogAction = "mailbox_deleted"
 	LogActionPersonAdded          LogAction = "person_added"
 	LogActionPersonChanged        LogAction = "person_changed"
 	LogActionRetentionChanged     LogAction = "retention_changed"
@@ -199,6 +262,12 @@ func (e LogAction) Valid() bool {
 	case LogActionConversationDeleted:
 		return true
 	case LogActionConversationsExpired:
+		return true
+	case LogActionMailboxAdded:
+		return true
+	case LogActionMailboxChanged:
+		return true
+	case LogActionMailboxDeleted:
 		return true
 	case LogActionPersonAdded:
 		return true
@@ -2976,6 +3045,9 @@ type FoundConversation struct {
 		Name  *string `json:"name"`
 	} `json:"contacts"`
 
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
+	EmailParts []InboxEmailPart `json:"emailParts"`
+
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
 	Found *FoundMessage `json:"found"`
 	Id    string        `json:"id"`
@@ -3030,6 +3102,54 @@ type Holiday struct {
 	Name string `json:"name"`
 }
 
+// IgnoredEmail defines model for IgnoredEmail.
+type IgnoredEmail struct {
+	CreatedAt   int                `json:"created_at"`
+	Detail      string             `json:"detail"`
+	FromAddress string             `json:"from_address"`
+	Id          string             `json:"id"`
+	MailboxId   *string            `json:"mailbox_id"`
+	MessageId   string             `json:"message_id"`
+	Reason      IgnoredEmailReason `json:"reason"`
+	Subject     string             `json:"subject"`
+	ToAddress   string             `json:"to_address"`
+}
+
+// IgnoredEmailList defines model for IgnoredEmailList.
+type IgnoredEmailList struct {
+	IgnoredEmails []IgnoredEmail `json:"ignored_emails"`
+	Next          *string        `json:"next"`
+}
+
+// IgnoredEmailReason defines model for IgnoredEmailReason.
+type IgnoredEmailReason string
+
+// InboundEmailInput defines model for InboundEmailInput.
+type InboundEmailInput struct {
+	// Raw Raw RFC 5322 email message.
+	Raw string `json:"raw"`
+}
+
+// InboundEmailResult defines model for InboundEmailResult.
+type InboundEmailResult struct {
+	ConversationId *string                  `json:"conversation_id,omitempty"`
+	IgnoredId      *string                  `json:"ignored_id,omitempty"`
+	PartId         *string                  `json:"part_id,omitempty"`
+	Reason         *IgnoredEmailReason      `json:"reason,omitempty"`
+	Status         InboundEmailResultStatus `json:"status"`
+}
+
+// InboundEmailResultStatus defines model for InboundEmailResult.Status.
+type InboundEmailResultStatus string
+
+// InboxEmailPart defines model for InboxEmailPart.
+type InboxEmailPart struct {
+	DroppedFiles *[]string `json:"droppedFiles,omitempty"`
+	Part         string    `json:"part"`
+	QuotedHtml   *string   `json:"quotedHtml,omitempty"`
+	SendError    *string   `json:"sendError,omitempty"`
+}
+
 // InboxItem defines model for InboxItem.
 type InboxItem struct {
 	// ActiveAt When the last message or note was written, in seconds.
@@ -3043,8 +3163,11 @@ type InboxItem struct {
 		Id    string  `json:"id"`
 		Name  *string `json:"name"`
 	} `json:"contacts"`
-	Id   string        `json:"id"`
-	Last *InboxMessage `json:"last"`
+
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
+	EmailParts []InboxEmailPart `json:"emailParts"`
+	Id         string           `json:"id"`
+	Last       *InboxMessage    `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3191,6 +3314,50 @@ type LogEntry struct {
 
 // LogEntrySource defines model for LogEntry.Source.
 type LogEntrySource string
+
+// Mailbox A configured support email address.
+type Mailbox struct {
+	Address             string `json:"address"`
+	CreatedAt           int    `json:"created_at"`
+	Enabled             bool   `json:"enabled"`
+	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
+	Id                  string `json:"id"`
+	IsDefault           bool   `json:"is_default"`
+	Name                string `json:"name"`
+	ReplyDomain         string `json:"reply_domain"`
+	UpdatedAt           int    `json:"updated_at"`
+}
+
+// MailboxInput defines model for MailboxInput.
+type MailboxInput struct {
+	Address             string  `json:"address"`
+	Enabled             *bool   `json:"enabled,omitempty"`
+	HandoffDelaySeconds *int    `json:"handoff_delay_seconds,omitempty"`
+	IsDefault           *bool   `json:"is_default,omitempty"`
+	Name                string  `json:"name"`
+	ReplyDomain         *string `json:"reply_domain,omitempty"`
+}
+
+// MailboxList defines model for MailboxList.
+type MailboxList struct {
+	Mailboxes []Mailbox `json:"mailboxes"`
+}
+
+// MailboxWithToken defines model for MailboxWithToken.
+type MailboxWithToken struct {
+	Address             string `json:"address"`
+	CreatedAt           int    `json:"created_at"`
+	Enabled             bool   `json:"enabled"`
+	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
+	Id                  string `json:"id"`
+
+	// IngestToken One-time bearer token for delivering inbound mail to this mailbox.
+	IngestToken string `json:"ingest_token"`
+	IsDefault   bool   `json:"is_default"`
+	Name        string `json:"name"`
+	ReplyDomain string `json:"reply_domain"`
+	UpdatedAt   int    `json:"updated_at"`
+}
 
 // NewCompany defines model for NewCompany.
 type NewCompany struct {
@@ -6157,6 +6324,14 @@ type ListLogParams struct {
 // ListLogParamsKind defines parameters for ListLog.
 type ListLogParamsKind string
 
+// ListIgnoredEmailsParams defines parameters for ListIgnoredEmails.
+type ListIgnoredEmailsParams struct {
+	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor    *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	MailboxId *string             `form:"mailbox_id,omitempty" json:"mailbox_id,omitempty"`
+	Reason    *IgnoredEmailReason `form:"reason,omitempty" json:"reason,omitempty"`
+}
+
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
 	Unread *ListNotificationsParamsUnread `form:"unread,omitempty" json:"unread,omitempty"`
@@ -6518,6 +6693,15 @@ type ChangeInboxViewJSONRequestBody = InboxViewChange
 
 // AddInboxNoteJSONRequestBody defines body for AddInboxNote for application/json ContentType.
 type AddInboxNoteJSONRequestBody = NewNote
+
+// CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
+type CreateMailboxJSONRequestBody = MailboxInput
+
+// UpdateMailboxJSONRequestBody defines body for UpdateMailbox for application/json ContentType.
+type UpdateMailboxJSONRequestBody = MailboxInput
+
+// IngestMailboxEmailJSONRequestBody defines body for IngestMailboxEmail for application/json ContentType.
+type IngestMailboxEmailJSONRequestBody = InboundEmailInput
 
 // ChangeNotificationSettingsJSONRequestBody defines body for ChangeNotificationSettings for application/json ContentType.
 type ChangeNotificationSettingsJSONRequestBody = NotificationSettingsChange

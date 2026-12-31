@@ -37,7 +37,7 @@ const by = (e: Entry) => e.person?.name ?? t(`logSource.${e.source}`)
 function value(field: string, text: string) {
   if (field === 'permissions') return text.split(', ').map((p) => t(`permission.${p}`)).join(', ')
   if (field === 'conversations') return t(`sees.${text}`)
-  if (['administrator', 'active', 'notes'].includes(field)) return text === 'true' ? t('contacts.yes') : t('log.no')
+  if (['administrator', 'active', 'notes', 'enabled', 'is_default'].includes(field)) return text === 'true' ? t('contacts.yes') : t('log.no')
   return text
 }
 const lists = ['permissions', 'members']

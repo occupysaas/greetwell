@@ -75,6 +75,7 @@ var unlogged = []string{
 	"PUT /api/greetwell/1/notifications/{id}", "POST /api/greetwell/1/notifications/read", "PUT /api/greetwell/1/notification-settings",
 	"PUT /api/greetwell/1/response-times/{team}", "DELETE /api/greetwell/1/response-times/{team}", "POST /api/greetwell/1/response-times/example",
 	"POST /api/greetwell/1/saved-replies", "PUT /api/greetwell/1/saved-replies/{id}", "DELETE /api/greetwell/1/saved-replies/{id}",
+	"POST /api/greetwell/1/mailboxes/{id}/inbound",
 }
 
 func TestLog(t *testing.T) {
@@ -89,7 +90,7 @@ func TestLog(t *testing.T) {
 	firm, talk, other := ada.company("lake"), ada.begin(rosa, "Hello"), ada.begin(rosa, "Bye")
 	role := as[api.Role](ada.want(201, "POST", rolesPath, `{"name":"Reader","conversations":"own","permissions":["see_contacts"]}`)).at("id").(string)
 	equal(t, "role", ada.newest(), "role_added Reader; conversations: - > own; permissions: - > see_contacts")
-	var team, token string
+	var team, token, mb string
 	done := map[string]bool{"POST " + own + "/roles": true}
 	source := ada.want(200, "GET", "/conversations/"+talk, "").at("source", "id").(string)
 	for _, c := range []struct {
@@ -122,6 +123,18 @@ func TestLog(t *testing.T) {
 		}, "text_redacted"},
 		{"DELETE /conversations/{conversation_id}", func() { ada.want(200, "DELETE", "/conversations/"+other, "") }, "conversation_deleted"},
 		{"PUT " + own + "/retention", func() { ada.want(200, "PUT", retentionPath, `{"days":365}`) }, "retention_changed; days: - > 365"},
+		{"POST " + own + "/mailboxes", func() {
+			mb = ada.want(201, "POST", own+"/mailboxes", `{"name":"Support","address":"support@example.com"}`).at("id").(string)
+		}, "mailbox_added support@example.com"},
+		{"PUT " + own + "/mailboxes/{id}", func() {
+			ada.want(200, "PUT", own+"/mailboxes/"+mb, `{"name":"Help Desk","address":"support@example.com"}`)
+		}, "mailbox_changed support@example.com; name: Support > Help Desk"},
+		{"POST " + own + "/mailboxes/{id}/rotate-token", func() {
+			ada.want(200, "POST", own+"/mailboxes/"+mb+"/rotate-token", "")
+		}, "mailbox_changed support@example.com; ingest_token: rotated > new"},
+		{"DELETE " + own + "/mailboxes/{id}", func() {
+			ada.want(204, "DELETE", own+"/mailboxes/"+mb, "")
+		}, "mailbox_deleted support@example.com"},
 		{"GET " + own + "/contacts/{id}/export", func() { ada.export(rosa, "notes=true") }, "contact_exported Rosa; notes: - > true"},
 		{"DELETE /contacts/{contact_id}", func() { ada.want(200, "DELETE", "/contacts/"+rosa, "") }, "contact_deleted; merged: " + lead + " > -"},
 	} {
@@ -159,7 +172,7 @@ func TestLog(t *testing.T) {
 	if err := s.db.QueryRow(t.Context(), "SELECT string_agg(l::text, ' ') FROM log l").Scan(&all); err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{"Rosa", "rosa@", "Quentin", "lake", "secret text", "greetwell_"} {
+	for _, secret := range []string{"Rosa", "rosa@", "Quentin", "lake", "secret text", "greetwell_", "gw_in_"} {
 		if strings.Contains(all, secret) {
 			t.Errorf("the log has %q", secret)
 		}

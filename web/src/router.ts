@@ -28,6 +28,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/contacts', meta: { title: 'nav.contacts', needs: 'see_contacts' }, component: () => import('./contacts/ContactsPage.vue') },
   { path: '/companies', meta: { title: 'nav.companies', needs: 'see_contacts' }, component: () => import('./contacts/CompaniesPage.vue') },
   { path: '/team', meta: { title: 'team.title', administrators: true }, component: () => import('./admin/TeamPage.vue') },
+  { path: '/email', meta: { title: 'email.title', administrators: true }, component: () => import('./admin/EmailPage.vue') },
 ]
 
 export const router = createRouter({

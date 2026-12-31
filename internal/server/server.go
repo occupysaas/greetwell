@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"path"
 	"strings"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
+	"github.com/occupysaas/greetwell/internal/mailbox"
 	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/replies"
 	"github.com/occupysaas/greetwell/internal/reports"
@@ -40,6 +42,9 @@ type Config struct {
 	OIDC auth.OIDCConfig
 	// Email says whether the server sends emails.
 	Email bool
+	// NotificationFrom is the bare SMTP From address used for teammate
+	// notifications (N1), so inbound replies to it are suppressed.
+	NotificationFrom string
 	// Proxies are the networks of proxies whose X-Forwarded-For is true.
 	Proxies []netip.Prefix
 }
@@ -90,8 +95,21 @@ func routes(c Config) (*http.ServeMux, error) {
 	people := &contacts.Service{DB: c.DB, Auth: accounts}
 	people.Routes(mux)
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
-	talks := &conversations.Service{DB: c.DB, Auth: accounts, Pictures: files.NewFetcher(files.Public)}
+	talks := &conversations.Service{
+		DB:       c.DB,
+		Auth:     accounts,
+		Pictures: files.NewFetcher(files.Public),
+	}
+	if c.Email {
+		talks.OnPublicReply = mailbox.EnqueueReply
+		talks.OnCustomerActivity = mailbox.CancelHandoff
+	}
 	talks.Routes(mux)
+	var siteHost string
+	if u, err := url.Parse(c.URL); err == nil {
+		siteHost = u.Hostname()
+	}
+	(&mailbox.Service{DB: c.DB, Auth: accounts, NotificationFrom: c.NotificationFrom, SiteHost: siteHost}).Routes(mux)
 	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
