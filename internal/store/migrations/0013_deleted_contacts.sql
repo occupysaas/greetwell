@@ -5,7 +5,7 @@ CREATE VIEW deleted_contacts AS
     WITH RECURSIVE gone (id) AS (
         SELECT subject FROM log WHERE action = 'contact_deleted'
         UNION
-        SELECT c ->> 'before' FROM gone JOIN log m ON m.action = 'contact_merged' AND m.subject = gone.id
+        SELECT c ->> 'before' FROM gone JOIN log m ON m.action IN ('contact_merged', 'contact_deleted') AND m.subject = gone.id
             CROSS JOIN LATERAL jsonb_array_elements(m.changes) c
         WHERE c ->> 'field' = 'merged'
     )

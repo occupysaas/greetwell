@@ -21,7 +21,7 @@ Open the contact, then **More actions → Delete**. It shows what goes before yo
 
 - Conversations that only this contact was in are deleted.
 - In conversations with others, the contact's texts and files are removed. What your team wrote stays, even if it quotes them.
-- The log keeps the contact's id, who deleted it and when. Nothing else stays in the database.
+- The log keeps the contact's id, the ids of those merged into it, who deleted it and when. Nothing else stays in the database.
 - Emails that were sent and files that were downloaded are out of reach.
 
 ## Old conversations

@@ -50,7 +50,12 @@ func deleteOne(ctx context.Context, db *pgxpool.Pool, by audit.Actor, id string)
 		if _, err := tx.Exec(ctx, "DELETE FROM contacts WHERE id = $1", id); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, by, audit.Entry{Action: audit.ContactDeleted, Subject: id})
+		// The entries about merging may be gone from the log by now.
+		e := audit.Entry{Action: audit.ContactDeleted, Subject: id}
+		for _, one := range merged {
+			e.Changes.Text("merged", one, "")
+		}
+		return audit.Record(ctx, tx, by, e)
 	})
 	if err != nil {
 		return nil, err

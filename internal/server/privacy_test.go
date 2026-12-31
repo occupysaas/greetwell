@@ -123,7 +123,7 @@ func TestLog(t *testing.T) {
 		{"DELETE /conversations/{conversation_id}", func() { ada.want(200, "DELETE", "/conversations/"+other, "") }, "conversation_deleted"},
 		{"PUT " + own + "/retention", func() { ada.want(200, "PUT", retentionPath, `{"days":365}`) }, "retention_changed; days: - > 365"},
 		{"GET " + own + "/contacts/{id}/export", func() { ada.export(rosa, "notes=true") }, "contact_exported Rosa; notes: - > true"},
-		{"DELETE /contacts/{contact_id}", func() { ada.want(200, "DELETE", "/contacts/"+rosa, "") }, "contact_deleted"},
+		{"DELETE /contacts/{contact_id}", func() { ada.want(200, "DELETE", "/contacts/"+rosa, "") }, "contact_deleted; merged: " + lead + " > -"},
 	} {
 		before := s.entries()
 		c.do()
@@ -598,6 +598,10 @@ func TestDeletedContactsGoAgain(t *testing.T) {
 	ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, early, middle))
 	ada.want(200, "PUT", "/contacts/"+middle, `{"role":"lead"}`)
 	ada.want(200, "POST", "/contacts/merge", fmt.Sprintf(`{"from":%q,"into":%q}`, middle, rosa))
+	// After two years the log forgets the merges.
+	if _, err := s.db.Exec(t.Context(), "ALTER TABLE log DISABLE TRIGGER keep_log; DELETE FROM log WHERE action = 'contact_merged'; ALTER TABLE log ENABLE TRIGGER keep_log"); err != nil {
+		t.Fatal(err)
+	}
 	ada.want(200, "DELETE", "/contacts/"+rosa, "")
 	rows, err := s.db.Query(t.Context(), "SELECT id FROM deleted_contacts")
 	if err != nil {
