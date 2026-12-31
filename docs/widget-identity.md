@@ -1,0 +1,179 @@
+# Tell the widget who signed in
+
+Your server signs a short-lived token for the person signed in to your site. Greetwell checks it on each request.
+That lets someone use the same contact on a phone and a computer. The widget can check identity now. Chat comes later.
+
+## Set it up
+
+1. As an administrator, open **Team → Widget**. Turn on **Show widget on websites**, list your site's origins under
+   **Allowed websites** and put the embed code before the closing body tag.
+2. Under **Signed-in users**, choose **Create secret**. Copy it before closing the dialog. You see it only once.
+3. Save it on your server as `GREETWELL_WIDGET_SECRET`. **Use the text exactly as shown.** Don't decode it or add a newline.
+   Anyone with the secret can sign in to the widget as any user. Keep it out of pages, source control and logs.
+4. Add `/greetwell-token` to your site. Check the session on every request. Return 401 if nobody is signed in.
+   Take the user ID from that session. Never let the browser choose whose token to issue.
+   Return just the token as plain text over HTTPS with `Cache-Control: no-store`. Keep tokens out of logs too.
+
+## Sign a token on the server
+
+Use a JSON Web Token (JWT) signed with HS256. The whole token must fit in 8 KB. Claim names are case sensitive.
+
+- `user_id` is required. Use a permanent ID you never reassign. Greetwell matches it exactly to the contact's
+  `external_id`. Use 1 to 255 characters without a NUL. A whole number like `42` matches `"42"`.
+  Fractions and exponents aren't accepted. Pass large IDs as text to avoid rounding.
+- `exp` is required. Use Unix seconds, at most 24 hours ahead. The examples give each token one hour.
+  Greetwell also checks `iat` and `nbf` if present. Clocks can differ by a minute.
+- `email` and `name` can update the contact. Greetwell ignores an invalid email or name and accepts the rest of
+  the token. Email never joins contacts. Other claims are ignored.
+
+These functions use only the standard library. Call one with the signed-in user's ID as a string.
+
+### Node.js
+
+```js
+const { createHmac } = require('node:crypto')
+
+function widgetToken(userId) {
+  const key = process.env.GREETWELL_WIDGET_SECRET
+  if (!key) throw new Error('Missing widget secret')
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const header = encode({ alg: 'HS256' })
+  const body = encode({ user_id: userId, exp: Math.floor(Date.now() / 1000) + 3600 })
+  const input = header + '.' + body
+  return input + '.' + createHmac('sha256', key).update(input).digest('base64url')
+}
+```
+
+### Go
+
+```go
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"os"
+	"time"
+)
+
+func widgetToken(userID string) string {
+	key := os.Getenv("GREETWELL_WIDGET_SECRET")
+	if key == "" {
+		panic("missing widget secret")
+	}
+	encode := base64.RawURLEncoding.EncodeToString
+	header := encode([]byte(`{"alg":"HS256"}`))
+	body, _ := json.Marshal(map[string]any{"user_id": userID, "exp": time.Now().Unix() + 3600})
+	input := header + "." + encode(body)
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(input))
+	return input + "." + encode(mac.Sum(nil))
+}
+```
+
+### Python
+
+```python
+import base64
+import hmac
+import json
+import os
+import time
+
+def widget_token(user_id):
+    key = os.environ["GREETWELL_WIDGET_SECRET"].encode()
+    if not key:
+        raise ValueError("Missing widget secret")
+
+    def encode(data):
+        return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+    header = encode(b'{"alg":"HS256"}')
+    body = json.dumps({"user_id": user_id, "exp": int(time.time()) + 3600})
+    data = header + b"." + encode(body.encode())
+    signature = hmac.digest(key, data, "sha256")
+    return (data + b"." + encode(signature)).decode("ascii")
+```
+
+### PHP 8
+
+```php
+<?php
+function widgetToken(string $userId): string
+{
+    $key = getenv('GREETWELL_WIDGET_SECRET');
+    if (!$key) {
+        throw new RuntimeException('Missing widget secret');
+    }
+    $encode = fn(string $data) => rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    $header = $encode('{"alg":"HS256"}');
+    $body = json_encode(['user_id' => $userId, 'exp' => time() + 3600], JSON_THROW_ON_ERROR);
+    $input = $header . '.' . $encode($body);
+    return $input . '.' . $encode(hash_hmac('sha256', $input, $key, true));
+}
+```
+
+## Pass the token to the widget
+
+On signed-in pages, add this before the embed code. Leave out `userJwt` for visitors.
+
+```js
+window.greetwellSettings = {
+  ...window.greetwellSettings,
+  userJwt: async () => {
+    const response = await fetch('/greetwell-token', { cache: 'no-store' })
+    if (!response.ok) throw new Error('Could not get a widget token')
+    return response.text()
+  }
+}
+```
+
+You can pass a token string instead. With a function, the widget asks once for a fresh token when one expires.
+On first opening, it checks identity only if it has `userJwt` or a stored visitor secret. Opening creates no contact.
+
+When a signed-in user first sends a message, Greetwell finds or creates the user. A matching lead becomes a user.
+If this browser has a valid visitor secret, the visitor's conversations, notes, tags and companies move to the user.
+The user's details, subscription choice and last visit don't come from the visitor. A stale or blocked secret moves nothing
+and doesn't prevent sign-in. The widget can show only public messages from conversations the contact took part in
+that began in the widget. Private notes stay private.
+
+On a page that stays open, pass `userJwt` to `boot` or `update` when someone signs in.
+An `update` without `userJwt` keeps the user. `Greetwell('update', { userJwt: null })` signs them out of the widget.
+An explicit `undefined` does the same. A new `boot` reads settings afresh. Changing `window.greetwellSettings.userJwt`
+also replaces an earlier override on the next update.
+
+**When someone signs out of your site, call `Greetwell('shutdown')`.** Clear the old page settings too, so a later
+update can't bring the user back. Shutdown forgets the visitor secret and asks the server to revoke it.
+An issued token still works until it expires or you delete its signing secret.
+
+## “We can’t tell who you are”
+
+The widget couldn't confirm the user's identity. It won't start an anonymous visit instead. Open the browser's
+developer console and look for a warning starting with `Greetwell:`. The warning leaves out the token.
+
+- `userJwt failed` or `userJwt timed out` — check the session and whether your endpoint answers within ten seconds.
+- `token_invalid` — check for an empty result, an HTML error page or extra whitespace. Check the secret, HS256,
+  claim names and dates. A function that returns nothing is an error.
+- `token_expired` — check both clocks and make sure the endpoint issues a fresh token each time.
+- `Unauthorized` or `Unexpected visitor response` — check what your server or proxy returns for `/widget/visitor`.
+
+Try again after fixing the cause. A network failure alone doesn't change who is signed in.
+
+## Change a secret without a gap
+
+You can have two secrets at once. Create the second and switch every server to it. Open the widget as a signed-in
+user and check the new secret's last use in **Team → Widget**. Last use updates at most once an hour.
+Give the last tokens signed with the old secret time to expire, including the minute of clock tolerance.
+Then delete the old secret. Tokens signed with it stop working immediately.
+
+**If a secret leaks, delete it immediately.** Don't wait for tokens to expire. Fix the leak, issue a new secret
+and switch your servers to it. Check for misuse. People with old tokens will need fresh ones.
+
+## Move from Intercom
+
+Replace the old embed code with Greetwell's. To keep using `window.intercomSettings.intercom_user_jwt`, turn on
+**Read window.intercomSettings** in **Team → Widget**. An explicit `userJwt` takes precedence.
+Keep the same user IDs, sign with the new Greetwell secret and include `exp`. Replace any old `user_hash` with
+a signed token. A hash or a plain `user_id` in page settings can't identify a user.

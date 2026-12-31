@@ -9,8 +9,9 @@ Intercom. It is an independent clean-room project, not affiliated with Intercom,
 > **Not production ready.** Don't use Greetwell for real customers yet. The first preview,
 > [0.1.0-rc.1](https://github.com/occupysaas/greetwell/releases/tag/v0.1.0-rc.1), is only for trying it out.
 
-**Status:** contacts, the shared inbox, teams, search, response times and reports work. The widget, answering by
-email and the help center are still missing. The [roadmap](docs/paths/README.md) says what comes next, and you can
+**Status:** contacts, the shared inbox, teams, search, response times and reports work. The widget can
+[recognise visitors and signed-in users](docs/widget-identity.md). Chat, answering by email and the help center
+are still missing. The [roadmap](docs/paths/README.md) says what comes next, and you can
 [vote for what comes after 0.1.0](https://github.com/occupysaas/greetwell/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
 
 <picture>
