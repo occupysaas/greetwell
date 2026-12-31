@@ -169,6 +169,10 @@ func TestLog(t *testing.T) {
 	ada.want(204, "DELETE", rolesPath+"/"+role, "")
 	equal(t, "role deleted", ada.newest(), "role_deleted Helper")
 	done["DELETE "+own+"/roles/{id}"] = true
+	// Only a visitor's sign-in writes to the log, as a merge: see TestVisitorSignsIn.
+	for _, method := range []string{"OPTIONS", "POST", "DELETE"} {
+		done[method+" "+visitorPath] = true
+	}
 	for _, operation := range declared(t) {
 		if strings.HasPrefix(operation, "GET ") || done[operation] || slices.Contains(unlogged, operation) {
 			continue
