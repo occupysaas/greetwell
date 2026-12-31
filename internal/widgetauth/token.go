@@ -52,7 +52,7 @@ func (s *Service) token(ctx context.Context, raw string, now time.Time) (claims,
 		if err != nil {
 			continue
 		}
-		c, err := readClaims(body, now.Unix())
+		c, err := readClaims(body, now)
 		if err != nil {
 			return claims{}, err
 		}
@@ -63,7 +63,13 @@ func (s *Service) token(ctx context.Context, raw string, now time.Time) (claims,
 	return claims{}, errInvalid
 }
 
-func readClaims(body []byte, now int64) (claims, error) {
+// Compare seconds directly so that fractions survive and large dates cannot wrap.
+func numericDate(raw json.RawMessage) (float64, bool) {
+	seconds, err := strconv.ParseFloat(string(raw), 64)
+	return seconds, err == nil && seconds >= -1<<63 && seconds < 1<<63
+}
+
+func readClaims(body []byte, clock time.Time) (claims, error) {
 	// A struct would also accept USER_ID. Keep numbers as written, even above 2^53.
 	var fields map[string]json.RawMessage
 	if !utf8.Valid(body) || json.Unmarshal(body, &fields) != nil {
@@ -85,14 +91,15 @@ func readClaims(body []byte, now int64) (claims, error) {
 		return claims{}, errInvalid
 	}
 	const day, skew = 24 * 60 * 60, 60
-	exp, err := strconv.ParseInt(string(fields["exp"]), 10, 64)
-	if err != nil || exp > now+day {
+	now := float64(clock.Unix()) + float64(clock.Nanosecond())/1e9
+	exp, ok := numericDate(fields["exp"])
+	if !ok || exp > now+day+skew {
 		return claims{}, errInvalid
 	}
 	for _, name := range []string{"iat", "nbf"} {
 		if raw, ok := fields[name]; ok {
-			when, err := strconv.ParseInt(string(raw), 10, 64)
-			if err != nil || when > now+skew {
+			when, ok := numericDate(raw)
+			if !ok || when > now+skew {
 				return claims{}, errInvalid
 			}
 		}

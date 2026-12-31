@@ -76,6 +76,9 @@ func TestToken(t *testing.T) {
 			check(signed(first, "HS256", `{"user_id":`+value+`,"exp":1800003600,"iat":1800000059}`), id, "")
 		}
 	}
+	check(signed(first, "HS256", `{"user_id":"a","exp":1800086459}`), "a", "")
+	check(signed(first, "HS256", `{"user_id":"a","exp":1800086460.1}`), "", bad)
+	check(signed(first, "HS256", `{"user_id":"a","exp":1799999939.9}`), "", "token_expired")
 	check(signed(first, "HS256", `{"user_id":"a","exp":1799999939}`), "", "token_expired")
 	for _, body := range []string{
 		`{"user_id":"a"}`, `{"exp":1800003600}`, `{"USER_ID":"a","exp":1800003600}`, `{"user_id":"a","EXP":1800003600}`,
@@ -88,12 +91,16 @@ func TestToken(t *testing.T) {
 		check(signed(first, "HS256", `{"user_id":`+value+`,"exp":1800003600}`), "", bad)
 	}
 	for _, field := range []string{"exp", "iat", "nbf"} {
-		for _, v := range []string{"1800000000.1", "18446744073709551617", `"1800000000"`, "null"} {
+		withDate := func(v string) string {
 			body := `{"user_id":42,"` + field + `":` + v
 			if field != "exp" {
 				body += `,"exp":1800003600`
 			}
-			check(signed(first, "HS256", body+"}"), "", bad)
+			return signed(first, "HS256", body+"}")
+		}
+		check(withDate("1800000059.75"), "42", "")
+		for _, v := range []string{"1e400", "1e300", "-1e300", "9223372036854775808", "18446744073709551617", `"1800000000"`, "null", "true"} {
+			check(withDate(v), "", bad)
 		}
 	}
 	for _, extra := range []string{`"email":"bad","name":1`, `"email":false,"name":"\u0000"`, `"email":"a\u0000@example.com","name":"` + strings.Repeat("y", 256) + `"`} {
