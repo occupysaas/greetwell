@@ -51,7 +51,13 @@ func (s *Service) within(ctx context.Context, do func(tx pgx.Tx) error) error {
 		return ctx.Err()
 	}
 	defer func() { <-s.running }()
-	return pgx.BeginTxFunc(ctx, s.DB, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, do)
+	return pgx.BeginTxFunc(ctx, s.DB, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		// Compiling these queries takes longer than it saves.
+		if _, err := tx.Exec(ctx, "SET LOCAL jit = off"); err != nil {
+			return err
+		}
+		return do(tx)
+	})
 }
 
 func (s *Service) show(w http.ResponseWriter, r *http.Request, u auth.User) error {
