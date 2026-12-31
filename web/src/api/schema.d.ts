@@ -2251,8 +2251,16 @@ export interface components {
                 part: string;
                 name: string;
             }[];
+            /** @description Email details per part: folded quoted text, files dropped over limits, or delivery errors. */
+            emailParts: components["schemas"]["InboxEmailPart"][];
             /** @description Its response targets, the newest of each kind. */
             clocks: components["schemas"]["ResponseClock"][];
+        };
+        InboxEmailPart: {
+            part: string;
+            quotedHtml?: string;
+            droppedFiles?: string[];
+            sendError?: string;
         };
         /** @description What was written last, also if it is a note. */
         InboxMessage: {
@@ -2598,7 +2606,7 @@ export interface components {
             handoff_delay_seconds?: number;
         };
         /** @enum {string} */
-        IgnoredEmailReason: "auto_submitted" | "precedence" | "auto_response_suppress" | "bounce" | "notification_reply" | "self_sender" | "blocked_contact" | "empty_body";
+        IgnoredEmailReason: "auto_submitted" | "precedence" | "bounce" | "notification_reply" | "self_sender" | "blocked_contact" | "empty_body" | "parse_error";
         IgnoredEmail: {
             id: string;
             mailbox_id: string | null;

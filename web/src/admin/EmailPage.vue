@@ -76,12 +76,12 @@ async function rotateMailboxToken() {
 const allReasons: Schemas['IgnoredEmailReason'][] = [
   'auto_submitted',
   'precedence',
-  'auto_response_suppress',
   'bounce',
   'notification_reply',
   'self_sender',
   'blocked_contact',
   'empty_body',
+  'parse_error',
 ]
 const reasonFilter = ref('')
 const reasonOptions = computed(() => [

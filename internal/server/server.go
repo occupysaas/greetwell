@@ -96,11 +96,13 @@ func routes(c Config) (*http.ServeMux, error) {
 	people.Routes(mux)
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	talks := &conversations.Service{
-		DB:                 c.DB,
-		Auth:               accounts,
-		Pictures:           files.NewFetcher(files.Public),
-		OnPublicReply:      mailbox.EnqueueReply,
-		OnCustomerActivity: mailbox.CancelHandoff,
+		DB:       c.DB,
+		Auth:     accounts,
+		Pictures: files.NewFetcher(files.Public),
+	}
+	if c.Email {
+		talks.OnPublicReply = mailbox.EnqueueReply
+		talks.OnCustomerActivity = mailbox.CancelHandoff
 	}
 	talks.Routes(mux)
 	var siteHost string

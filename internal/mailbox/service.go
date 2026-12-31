@@ -318,9 +318,9 @@ func (s *Service) listIgnored(w http.ResponseWriter, r *http.Request, _ auth.Use
 	cursor := q.Cursor("id")
 	mailboxFilter := q.Text("mailbox_id")
 	reasonFilter := q.OneOf("reason",
-		ReasonAutoSubmitted, ReasonPrecedence, ReasonAutoResponseSuppress,
-		ReasonBounce, ReasonNotificationReply, ReasonSelfSender,
-		ReasonBlockedContact, ReasonEmptyBody)
+		ReasonAutoSubmitted, ReasonPrecedence, ReasonBounce,
+		ReasonNotificationReply, ReasonSelfSender,
+		ReasonBlockedContact, ReasonEmptyBody, ReasonParseError)
 	var filterMailboxID *int64
 	if mailboxFilter != "" {
 		id, ok := httpapi.ParseID(mailboxFilter)

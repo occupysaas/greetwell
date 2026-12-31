@@ -72,21 +72,19 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for IgnoredEmailReason.
 const (
-	AutoResponseSuppress IgnoredEmailReason = "auto_response_suppress"
-	AutoSubmitted        IgnoredEmailReason = "auto_submitted"
-	BlockedContact       IgnoredEmailReason = "blocked_contact"
-	Bounce               IgnoredEmailReason = "bounce"
-	EmptyBody            IgnoredEmailReason = "empty_body"
-	NotificationReply    IgnoredEmailReason = "notification_reply"
-	Precedence           IgnoredEmailReason = "precedence"
-	SelfSender           IgnoredEmailReason = "self_sender"
+	AutoSubmitted     IgnoredEmailReason = "auto_submitted"
+	BlockedContact    IgnoredEmailReason = "blocked_contact"
+	Bounce            IgnoredEmailReason = "bounce"
+	EmptyBody         IgnoredEmailReason = "empty_body"
+	NotificationReply IgnoredEmailReason = "notification_reply"
+	ParseError        IgnoredEmailReason = "parse_error"
+	Precedence        IgnoredEmailReason = "precedence"
+	SelfSender        IgnoredEmailReason = "self_sender"
 )
 
 // Valid indicates whether the value is a known member of the IgnoredEmailReason enum.
 func (e IgnoredEmailReason) Valid() bool {
 	switch e {
-	case AutoResponseSuppress:
-		return true
 	case AutoSubmitted:
 		return true
 	case BlockedContact:
@@ -96,6 +94,8 @@ func (e IgnoredEmailReason) Valid() bool {
 	case EmptyBody:
 		return true
 	case NotificationReply:
+		return true
+	case ParseError:
 		return true
 	case Precedence:
 		return true
@@ -3045,6 +3045,9 @@ type FoundConversation struct {
 		Name  *string `json:"name"`
 	} `json:"contacts"`
 
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors.
+	EmailParts []InboxEmailPart `json:"emailParts"`
+
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
 	Found *FoundMessage `json:"found"`
 	Id    string        `json:"id"`
@@ -3139,6 +3142,14 @@ type InboundEmailResult struct {
 // InboundEmailResultStatus defines model for InboundEmailResult.Status.
 type InboundEmailResultStatus string
 
+// InboxEmailPart defines model for InboxEmailPart.
+type InboxEmailPart struct {
+	DroppedFiles *[]string `json:"droppedFiles,omitempty"`
+	Part         string    `json:"part"`
+	QuotedHtml   *string   `json:"quotedHtml,omitempty"`
+	SendError    *string   `json:"sendError,omitempty"`
+}
+
 // InboxItem defines model for InboxItem.
 type InboxItem struct {
 	// ActiveAt When the last message or note was written, in seconds.
@@ -3152,8 +3163,11 @@ type InboxItem struct {
 		Id    string  `json:"id"`
 		Name  *string `json:"name"`
 	} `json:"contacts"`
-	Id   string        `json:"id"`
-	Last *InboxMessage `json:"last"`
+
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors.
+	EmailParts []InboxEmailPart `json:"emailParts"`
+	Id         string           `json:"id"`
+	Last       *InboxMessage    `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`

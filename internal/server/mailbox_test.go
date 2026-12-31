@@ -4,18 +4,36 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/occupysaas/greetwell/internal/mail"
 	"github.com/occupysaas/greetwell/internal/mail/mailtest"
 	"github.com/occupysaas/greetwell/internal/mailbox"
+	"github.com/occupysaas/greetwell/internal/store/storetest"
 )
+
+func newEmailSite(t *testing.T) *site {
+	t.Helper()
+	db := storetest.New(t)
+	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Live: running(t, db), Email: true, URL: "https://help.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	s := &site{t: t, url: srv.URL, db: db}
+	s.ada = s.addUser("ada@example.com", "Ada Bello", true)
+	s.mei = s.addUser("mei@example.com", "Mei Tanaka", false)
+	return s
+}
 
 func TestMailboxAPIAndEndToEndFlow(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newEmailSite(t)
 	anon := s.anonymous()
 	ada := s.signIn("ada@example.com")
 	mei := s.signIn("mei@example.com")
@@ -117,6 +135,20 @@ func TestMailboxAPIAndEndToEndFlow(t *testing.T) {
 		t.Fatalf("public reply missing from outbound email:\n%s", msgs[0].Data)
 	}
 
+	// Item 5: SMTP refusal records error and surfaces it in /api/greetwell/1/inbox/{id} emailParts.
+	smtpSrv.Answer("RCPT", "550 5.1.1 User unknown")
+	ada.want(200, "POST", "/conversations/"+convID+"/reply",
+		`{"message_type":"comment","type":"admin","admin_id":"1","body":"Checking back in"}`)
+	if err := worker.SendDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	smtpSrv.Answer("RCPT", "ok")
+	inboxItem := ada.want(200, "GET", "/api/greetwell/1/inbox/"+convID, "")
+	sendErr, _ := inboxItem.at("emailParts", 0, "sendError").(string)
+	if !strings.Contains(sendErr, "550") || !strings.Contains(sendErr, "User unknown") {
+		t.Fatalf("inbox item missing SMTP sendError: %q", sendErr)
+	}
+
 	// Send an auto-reply over JSON inbound -> ignored and visible to Ada on /mailboxes/ignored.
 	jsonPayload, _ := json.Marshal(map[string]string{
 		"raw": "From: Rosa Diaz <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Out of Office\r\n" +
@@ -148,8 +180,7 @@ func TestMailboxAPIAndEndToEndFlow(t *testing.T) {
 		t.Fatalf("new token after rotate status = %d, want 200", res.StatusCode)
 	}
 
-	// Redacting an inbound email part must clear email_messages.quoted_html and
-	// subject (for source), and redacting a queued reply cancels email_outbox.
+	// Item 2 (inbox quotedHtml) + GDPR redaction clears quoted_html, subject, and outbox subject.
 	quotedRaw := "From: Rosa Diaz <rosa@example.com>\r\n" +
 		"To: support@example.com\r\n" +
 		"Subject: Sensitive subject\r\n" +
@@ -166,6 +197,14 @@ func TestMailboxAPIAndEndToEndFlow(t *testing.T) {
 	}
 	qConvID := quotedRes["conversation_id"].(string)
 	qPartID := quotedRes["part_id"].(string)
+
+	// Inbox endpoint exposes quotedHtml before redaction.
+	quotedInbox := ada.want(200, "GET", "/api/greetwell/1/inbox/"+qConvID, "")
+	rawQuotedInbox, _ := json.Marshal(quotedInbox.body)
+	if !strings.Contains(string(rawQuotedInbox), "Secret quoted PII") {
+		t.Fatalf("inbox item missing quotedHtml: %s", rawQuotedInbox)
+	}
+
 	// Queue a reply in email_outbox carrying the original subject before redacting source.
 	ada.want(200, "POST", "/conversations/"+qConvID+"/reply",
 		`{"message_type":"comment","type":"admin","admin_id":"1","body":"Looking into it"}`)
@@ -195,6 +234,115 @@ func TestMailboxAPIAndEndToEndFlow(t *testing.T) {
 	for _, action := range []string{"mailbox_added", "mailbox_changed", "mailbox_deleted"} {
 		if !strings.Contains(string(rawLog), action) {
 			t.Fatalf("audit log missing %q: %s", action, rawLog)
+		}
+	}
+}
+
+// Item 10: Without SMTP configured (Email: false), replying to a conversation
+// must NOT pile up rows in email_outbox.
+func TestNoOutboxWithoutSMTP(t *testing.T) {
+	t.Parallel()
+	s := newSite(t) // Email: false
+	ada := s.signIn("ada@example.com")
+
+	created := ada.want(201, "POST", "/api/greetwell/1/mailboxes",
+		`{"name":"Support","address":"support@example.com","is_default":true}`)
+	mbID := created.at("id").(string)
+	token := created.at("ingest_token").(string)
+
+	req, _ := http.NewRequest("POST", s.url+"/api/greetwell/1/mailboxes/"+mbID+"/inbound", bytes.NewReader([]byte(
+		"From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Hi\r\nMessage-ID: <nosmtp@example.com>\r\n\r\nHello\r\n")))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "message/rfc822")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ingested map[string]any
+	_ = json.NewDecoder(res.Body).Decode(&ingested)
+	_ = res.Body.Close()
+	convID := ingested["conversation_id"].(string)
+
+	ada.want(200, "POST", "/conversations/"+convID+"/reply",
+		`{"message_type":"comment","type":"admin","admin_id":"1","body":"We got it"}`)
+
+	var outboxCount int
+	if err := s.db.QueryRow(t.Context(), `SELECT count(*) FROM email_outbox`).Scan(&outboxCount); err != nil {
+		t.Fatal(err)
+	}
+	if outboxCount != 0 {
+		t.Fatalf("email_outbox has %d rows when SMTP is unconfigured, want 0", outboxCount)
+	}
+}
+
+// Item 11: Deleting a contact who shares a conversation with another contact
+// must scrub all of their address, subject, quoted text, and outbox rows.
+func TestDeleteContactInMultiContactThreadPurgesEmailData(t *testing.T) {
+	t.Parallel()
+	s := newEmailSite(t)
+	ada := s.signIn("ada@example.com")
+
+	created := ada.want(201, "POST", "/api/greetwell/1/mailboxes",
+		`{"name":"Support","address":"support@example.com","is_default":true}`)
+	mbID := created.at("id").(string)
+	token := created.at("ingest_token").(string)
+
+	// Contact A starts an email conversation with subject & quoted text.
+	req, _ := http.NewRequest("POST", s.url+"/api/greetwell/1/mailboxes/"+mbID+"/inbound", bytes.NewReader([]byte(
+		"From: Alice Secret <alice-secret@example.com>\r\n"+
+			"To: support@example.com\r\n"+
+			"Subject: Alice Private Subject\r\n"+
+			"Message-ID: <alice-shared-1@example.com>\r\n\r\n"+
+			"Alice message\r\n\r\nOn Mon, Bob wrote:\r\n> Alice secret quote\r\n")))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "message/rfc822")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ingested map[string]any
+	_ = json.NewDecoder(res.Body).Decode(&ingested)
+	_ = res.Body.Close()
+	convID := ingested["conversation_id"].(string)
+
+	// Add Contact B to the same conversation so the conversation survives Alice's deletion.
+	bobID := ada.contact(`{"email":"bob@example.com","name":"Bob"}`)
+	ada.want(200, "POST", "/conversations/"+convID+"/customers",
+		`{"admin_id":"1","customer":{"intercom_user_id":"`+bobID+`"}}`)
+
+	// Ada replies (queued & delivered to Alice, putting Alice's address in email_outbox & outbound email_messages).
+	ada.want(200, "POST", "/conversations/"+convID+"/reply",
+		`{"message_type":"comment","type":"admin","admin_id":"1","body":"Reply to Alice"}`)
+	smtpSrv := mailtest.New(t)
+	sender, err := mail.New(mail.Config{Addr: smtpSrv.Addr, From: "Greetwell <noreply@example.com>", TLS: "off"}, "https://help.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (mailbox.Worker{DB: s.db, Mail: sender, Now: func() time.Time { return time.Now().Add(time.Second) }}).SendDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Delete Alice.
+	var aliceID string
+	if err := s.db.QueryRow(t.Context(), `SELECT id FROM contacts WHERE email = 'alice-secret@example.com'`).Scan(&aliceID); err != nil {
+		t.Fatal(err)
+	}
+	ada.want(200, "DELETE", "/contacts/"+aliceID, "")
+
+	// Conversation survives because Bob is still in it.
+	ada.want(200, "GET", "/conversations/"+convID, "")
+
+	// ZERO trace of Alice's address, subject, or quoted text may remain in email tables.
+	var dump string
+	if err := s.db.QueryRow(t.Context(), `SELECT
+		coalesce((SELECT string_agg(m::text, ' ') FROM email_messages m), '') || ' ' ||
+		coalesce((SELECT string_agg(o::text, ' ') FROM email_outbox o), '') || ' ' ||
+		coalesce((SELECT string_agg(i::text, ' ') FROM ignored_emails i), '')`).Scan(&dump); err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"alice-secret@example.com", "Alice Private Subject", "Alice secret quote"} {
+		if strings.Contains(dump, forbidden) {
+			t.Fatalf("deleted contact data %q remained in email tables: %s", forbidden, dump)
 		}
 	}
 }

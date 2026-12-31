@@ -7,14 +7,14 @@ import (
 
 // Ignored email reasons stored in ignored_emails.reason.
 const (
-	ReasonAutoSubmitted        = "auto_submitted"
-	ReasonPrecedence           = "precedence"
-	ReasonAutoResponseSuppress = "auto_response_suppress"
-	ReasonBounce               = "bounce"
-	ReasonNotificationReply    = "notification_reply"
-	ReasonSelfSender           = "self_sender"
-	ReasonBlockedContact       = "blocked_contact"
-	ReasonEmptyBody            = "empty_body"
+	ReasonAutoSubmitted     = "auto_submitted"
+	ReasonPrecedence        = "precedence"
+	ReasonBounce            = "bounce"
+	ReasonNotificationReply = "notification_reply"
+	ReasonSelfSender        = "self_sender"
+	ReasonBlockedContact    = "blocked_contact"
+	ReasonEmptyBody         = "empty_body"
+	ReasonParseError        = "parse_error"
 )
 
 // SuppressOptions supplies the mailbox and site addresses needed for loop and
@@ -30,6 +30,10 @@ type SuppressOptions struct {
 // ClassifyIgnored checks whether an inbound message must be suppressed rather
 // than creating or replying to a conversation. Every suppressed message gets a
 // structured reason and detail for the administrator audit list.
+//
+// X-Auto-Response-Suppress and Precedence: list alone are intentionally NOT
+// suppressed: the former only requests not sending auto-replies, and group
+// aliases (such as support@ distribution lists) commonly add Precedence: list.
 func ClassifyIgnored(msg ParsedMessage, opts SuppressOptions) (reason, detail string, ignored bool) {
 	if r, d, ok := checkNotificationReply(msg, opts); ok {
 		return r, d, true
@@ -45,12 +49,9 @@ func ClassifyIgnored(msg ParsedMessage, opts SuppressOptions) (reason, detail st
 	}
 	if val := strings.ToLower(strings.TrimSpace(msg.Headers.Get("Precedence"))); val != "" {
 		switch val {
-		case "bulk", "junk", "list", "auto_reply", "auto-reply":
+		case "bulk", "junk", "auto_reply", "auto-reply":
 			return ReasonPrecedence, "Precedence: " + val, true
 		}
-	}
-	if val := strings.TrimSpace(msg.Headers.Get("X-Auto-Response-Suppress")); val != "" {
-		return ReasonAutoResponseSuppress, "X-Auto-Response-Suppress: " + cleanHeaderLine(val, 120), true
 	}
 	return "", "", false
 }

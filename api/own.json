@@ -5480,6 +5480,7 @@
           "mentioned",
           "notified",
           "mentions",
+          "emailParts",
           "clocks"
         ],
         "properties": {
@@ -5596,12 +5597,42 @@
               }
             }
           },
+          "emailParts": {
+            "type": "array",
+            "description": "Email details per part: folded quoted text, files dropped over limits, or delivery errors.",
+            "items": {
+              "$ref": "#/components/schemas/InboxEmailPart"
+            }
+          },
           "clocks": {
             "type": "array",
             "description": "Its response targets, the newest of each kind.",
             "items": {
               "$ref": "#/components/schemas/ResponseClock"
             }
+          }
+        }
+      },
+      "InboxEmailPart": {
+        "type": "object",
+        "required": [
+          "part"
+        ],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "quotedHtml": {
+            "type": "string"
+          },
+          "droppedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sendError": {
+            "type": "string"
           }
         }
       },
@@ -6875,12 +6906,12 @@
         "enum": [
           "auto_submitted",
           "precedence",
-          "auto_response_suppress",
           "bounce",
           "notification_reply",
           "self_sender",
           "blocked_contact",
-          "empty_body"
+          "empty_body",
+          "parse_error"
         ]
       },
       "IgnoredEmail": {

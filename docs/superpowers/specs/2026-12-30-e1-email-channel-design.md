@@ -88,11 +88,14 @@ Numbered `0015` (leaving `0014` reserved for R1 `#63`):
   unique, `to_address`, `subject`, `kind` in `('reply', 'handoff')`, `send_at`, `sent_at`,
   `cancelled_at`, `attempts`, `last_error`).
 - `ignored_emails`: admin-visible audit log of suppressed inbound mail (`reason` in
-  `'auto_submitted'`, `'precedence'`, `'auto_response_suppress'`, `'bounce'`,
-  `'notification_reply'`, `'self_sender'`, `'blocked_contact'`, `'empty_body'`). Deleting a
-  contact also purges matching `ignored_emails` rows via `forget_ignored_emails`.
+  `'auto_submitted'`, `'precedence'`, `'bounce'`, `'notification_reply'`, `'self_sender'`,
+  `'blocked_contact'`, `'empty_body'`, `'parse_error'`). Deleting a contact also purges all
+  email data belonging to them (`email_messages`, `email_outbox`, and `ignored_emails`) even in
+  conversations shared with other contacts, via `forget_contact_email`.
 - `conversations.mailbox_id`: nullable foreign key referencing `mailboxes(id) ON DELETE SET NULL`
-  linking email-originated conversations to their mailbox.
+  linking email-originated conversations to their mailbox. Widget handoff deliveries leave
+  `mailbox_id` untouched so later widget replies continue to respect the handoff delay unless
+  the customer replies by email.
 - `greetwell delete-contacts -restored` calls `mailbox.DropOutbox` alongside
   `notifications.Drop` so restoring a backup never re-sends historical outbound replies.
 
@@ -108,9 +111,12 @@ Numbered `0015` (leaving `0014` reserved for R1 `#63`):
    `status: "duplicate"` without creating duplicate parts.
 4. **Loop, bounce & N1-reply suppression:** Classify `notification_reply`, `self_sender`,
    `bounce` (RFC 3464/6522 `multipart/report; report-type=delivery-status`, `Return-Path: <>`,
-   `MAILER-DAEMON` DSN), `auto_submitted` (RFC 3834 `Auto-Submitted != no`), `precedence`
-   (`bulk|junk|list|auto_reply|auto-reply`), and `auto_response_suppress`. Any match writes an
-   `ignored_emails` row and stops without creating a conversation or sending any auto-reply.
+   `MAILER-DAEMON` DSN), `auto_submitted` (RFC 3834 `Auto-Submitted != no`), and `precedence`
+   (`bulk|junk|auto_reply|auto-reply`). `X-Auto-Response-Suppress` and `Precedence: list` alone
+   are NOT suppressed because the former only requests no auto-reply and group support aliases
+   commonly add `Precedence: list`. Unparseable messages (such as >50 MIME parts) are recorded
+   as `parse_error`. Any match writes an `ignored_emails` row and stops without creating a
+   conversation or sending any auto-reply.
 5. **Untrusted content cleaning:**
    - Extract reply text/HTML, strip common email signatures (`-- `, mobile footers) and quoted
      reply chains (`On ... wrote:`, `-----Original Message-----`, `> ` blocks, `gmail_quote`),

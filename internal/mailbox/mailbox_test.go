@@ -358,12 +358,6 @@ func TestSuppressionRecordsAllIgnoredReasons(t *testing.T) {
 				"Message-ID: <bulk-1@example.com>\r\nPrecedence: bulk\r\n\r\nNewsletter.\r\n",
 		},
 		{
-			name:   "X-Auto-Response-Suppress",
-			reason: mailbox.ReasonAutoResponseSuppress,
-			raw: "From: Auto <auto@example.com>\r\nTo: support@example.com\r\nSubject: Automated\r\n" +
-				"Message-ID: <xars-1@example.com>\r\nX-Auto-Response-Suppress: All\r\n\r\nAuto.\r\n",
-		},
-		{
 			name:   "Bounce DSN",
 			reason: mailbox.ReasonBounce,
 			raw: "Return-Path: <>\r\nFrom: MAILER-DAEMON@example.com\r\nTo: support@example.com\r\n" +
@@ -385,7 +379,12 @@ func TestSuppressionRecordsAllIgnoredReasons(t *testing.T) {
 			name:   "Empty body",
 			reason: mailbox.ReasonEmptyBody,
 			raw: "From: empty@example.com\r\nTo: support@example.com\r\nSubject: Empty\r\n" +
-				"Message-ID: <empty-1@example.com>\r\n\r\n-- \r\nJust a signature\r\n",
+				"Message-ID: <empty-1@example.com>\r\n\r\n   \r\n\r\n",
+		},
+		{
+			name:   "Unparseable too many MIME parts",
+			reason: mailbox.ReasonParseError,
+			raw:    buildManyPartsEmail(55),
 		},
 	}
 
@@ -578,6 +577,47 @@ func TestOutboundRepliesPrivateNotesNeverSentAndWidgetHandoff(t *testing.T) {
 		t.Fatalf("handoff not delivered after delay: got %d messages, want 2", len(msgs))
 	}
 
+	// Item 9: First handoff MUST NOT set conversations.mailbox_id permanently, so
+	// a later widget reply still uses kind='handoff' with the configured delay.
+	var widgetMB *int64
+	if err := db.QueryRow(ctx, `SELECT mailbox_id FROM conversations WHERE id = $1`, widgetConvID).Scan(&widgetMB); err != nil {
+		t.Fatal(err)
+	}
+	if widgetMB != nil {
+		t.Fatalf("widget handoff set conversations.mailbox_id=%d; must remain NULL", *widgetMB)
+	}
+	var secondWidgetReplyID int64
+	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `INSERT INTO conversation_parts
+			(conversation_id, kind, public, author_type, admin, body, body_text, state)
+			VALUES ($1, 'comment', true, 'admin', 1, '<p>Second widget answer</p>', 'Second widget answer', 'open')
+			RETURNING id`, widgetConvID).Scan(&secondWidgetReplyID); err != nil {
+			return err
+		}
+		return mailbox.EnqueueReply(ctx, tx, widgetConvID, secondWidgetReplyID)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var secondKind string
+	if err := db.QueryRow(ctx, `SELECT kind FROM email_outbox WHERE part_id = $1`, secondWidgetReplyID).Scan(&secondKind); err != nil {
+		t.Fatal(err)
+	}
+	if secondKind != "handoff" {
+		t.Fatalf("second widget reply kind = %q, want handoff", secondKind)
+	}
+	// Must NOT be sent immediately before handoff_delay_seconds elapses.
+	if err := worker.SendDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(smtpSrv.Messages()) != 2 {
+		t.Fatalf("second widget reply sent immediately without handoff delay: %d messages", len(smtpSrv.Messages()))
+	}
+	// Clean up second outbox row before step 5.
+	if _, err := db.Exec(ctx, `DELETE FROM email_outbox WHERE part_id = $1`, secondWidgetReplyID); err != nil {
+		t.Fatal(err)
+	}
+
 	// 5. Handoff cancellation when visitor replies in widget before delay elapses.
 	var cancelConvID, cancelPartID int64
 	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
@@ -732,5 +772,251 @@ func TestUntrustedDateIgnoredConcurrentDedupMultiContactAndRetention(t *testing.
 	}
 	if toLeft != 0 {
 		t.Fatalf("deleting contact left %d ignored_emails matching to_address", toLeft)
+	}
+}
+
+func buildManyPartsEmail(count int) string {
+	var b strings.Builder
+	b.WriteString("From: Many <many@example.com>\r\n")
+	b.WriteString("To: support@example.com\r\n")
+	b.WriteString("Subject: Too many parts\r\n")
+	b.WriteString("Message-ID: <many-parts@example.com>\r\n")
+	b.WriteString("MIME-Version: 1.0\r\n")
+	b.WriteString("Content-Type: multipart/mixed; boundary=\"manyb\"\r\n\r\n")
+	for i := 0; i < count; i++ {
+		fmt.Fprintf(&b, "--manyb\r\nContent-Type: text/plain\r\n\r\npart %d\r\n", i)
+	}
+	b.WriteString("--manyb--\r\n")
+	return b.String()
+}
+
+func TestQuoteStrippingPreservesCustomerTextAndAllowsListHeaders(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	ctx := t.Context()
+
+	mbID, _ := setupMailbox(t, db, "support@example.com", true, 120)
+	svc := &mailbox.Service{DB: db, NotificationFrom: "noreply@example.com", SiteHost: "help.example.com"}
+
+	// 1. Plain text bottom-posted answer below quoted lines must be kept.
+	p1, err := mailbox.ParseRaw([]byte(
+		"From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Re: Size\r\n\r\n" +
+			"On Mon, Ada wrote:\r\n> Which frame size?\r\n\r\nMedium please!\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p1.BodyText, "Medium please!") {
+		t.Fatalf("bottom-posted answer lost: BodyText=%q QuotedHTML=%q", p1.BodyText, p1.QuotedHTML)
+	}
+
+	// 2. Plain text inline answers between quoted lines must be kept.
+	p2, err := mailbox.ParseRaw([]byte(
+		"From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Re: Questions\r\n\r\n" +
+			"> Frame size?\r\nMedium.\r\n> Color?\r\nBlue.\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p2.BodyText, "Medium.") || !strings.Contains(p2.BodyText, "Blue.") {
+		t.Fatalf("inline answers lost: BodyText=%q", p2.BodyText)
+	}
+
+	// 3. Gmail forwarded email without a top comment must NOT become empty.
+	p3, err := mailbox.ParseRaw([]byte(
+		"From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Fwd: Receipt\r\n" +
+			"MIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+			`<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------</div><p>Order #991 receipt</p></div>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p3.BodyText, "Order #991 receipt") {
+		t.Fatalf("Gmail forwarded email lost: BodyText=%q QuotedHTML=%q", p3.BodyText, p3.QuotedHTML)
+	}
+
+	// 4. Gmail HTML answer placed below a gmail_quote must be kept.
+	p4, err := mailbox.ParseRaw([]byte(
+		"From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Re: Brake\r\n" +
+			"MIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+			`<div class="gmail_quote"><blockquote>Which wheel?</blockquote></div><div><p>The rear wheel.</p></div>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p4.BodyText, "The rear wheel.") {
+		t.Fatalf("Gmail bottom-posted HTML reply lost: BodyText=%q", p4.BodyText)
+	}
+
+	// 5. Bare "--" line (without trailing space) must NOT discard following text.
+	p5, err := mailbox.ParseRaw([]byte(
+		"From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Notes\r\n\r\n" +
+			"First part\r\n--\r\nSecond part must stay\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p5.BodyText, "Second part must stay") {
+		t.Fatalf("text after bare '--' was dropped: BodyText=%q", p5.BodyText)
+	}
+
+	// 6. Spec update: X-Auto-Response-Suppress and Precedence: list alone are NOT ignored.
+	xarsRes, err := svc.Ingest(ctx, mbID, []byte(
+		"From: Customer <cust1@example.com>\r\nTo: support@example.com\r\nSubject: Exchange mail\r\n"+
+			"Message-ID: <allow-xars@example.com>\r\nX-Auto-Response-Suppress: All\r\n\r\nNeed invoice copy.\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if xarsRes.Status != "created" {
+		t.Fatalf("X-Auto-Response-Suppress email = %+v, want created", xarsRes)
+	}
+
+	listRes, err := svc.Ingest(ctx, mbID, []byte(
+		"From: Customer <cust2@example.com>\r\nTo: support@example.com\r\nSubject: Via support group\r\n"+
+			"Message-ID: <allow-list@example.com>\r\nPrecedence: list\r\n\r\nSent through support alias.\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listRes.Status != "created" {
+		t.Fatalf("Precedence: list email = %+v, want created", listRes)
+	}
+}
+
+func TestDroppedAttachmentsRecordedInEmailMessages(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	ctx := t.Context()
+
+	mbID, _ := setupMailbox(t, db, "support@example.com", true, 120)
+	svc := &mailbox.Service{DB: db}
+
+	// Build an email with an oversized (>10 MiB) attachment and no body text.
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	attPart, err := mw.CreatePart(textproto.MIMEHeader{
+		"Content-Type":        {"application/octet-stream"},
+		"Content-Disposition": {`attachment; filename="huge-video.mp4"`},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := attPart.Write(bytes.Repeat([]byte("A"), (10<<20)+64)); err != nil {
+		t.Fatal(err)
+	}
+	_ = mw.Close()
+
+	raw := "From: Rosa <rosa@example.com>\r\nTo: support@example.com\r\nSubject: Video\r\n" +
+		"Message-ID: <oversized-1@example.com>\r\nMIME-Version: 1.0\r\n" +
+		`Content-Type: multipart/mixed; boundary="` + mw.Boundary() + "\"\r\n\r\n" + buf.String()
+
+	res, err := svc.Ingest(ctx, mbID, []byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != "created" {
+		t.Fatalf("oversized-only email = %+v, want created (not dropped as empty_body)", res)
+	}
+	var dropped []string
+	if err := db.QueryRow(ctx, `SELECT dropped_files FROM email_messages WHERE part_id = $1`, res.PartID).Scan(&dropped); err != nil {
+		t.Fatal(err)
+	}
+	if len(dropped) != 1 || dropped[0] != "huge-video.mp4" {
+		t.Fatalf("dropped_files = %v, want [huge-video.mp4]", dropped)
+	}
+}
+
+func TestUnsubscribedSecondContactAndExpiredOutbox(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	ctx := t.Context()
+
+	if _, err := auth.AddUser(ctx, db, auth.User{Email: "ada@example.com", Name: "Ada Bello", Administrator: true}, "correct horse battery"); err != nil {
+		t.Fatal(err)
+	}
+	smtpSrv := mailtest.New(t)
+	sender, err := mail.New(mail.Config{Addr: smtpSrv.Addr, From: "Greetwell <noreply@example.com>", TLS: "off"}, "https://help.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mbID, _ := setupMailbox(t, db, "support@example.com", true, 120)
+	svc := &mailbox.Service{DB: db}
+
+	// Item 6: Unsubscribed contact writes by email -> MUST still receive reply!
+	if _, err := db.Exec(ctx, `INSERT INTO contacts (id, role, email, unsubscribed_from_emails)
+		VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'user', 'unsub@example.com', true)`); err != nil {
+		t.Fatal(err)
+	}
+	res1, err := svc.Ingest(ctx, mbID, []byte(
+		"From: Unsub <unsub@example.com>\r\nTo: support@example.com\r\nSubject: Help me\r\n"+
+			"Message-ID: <unsub-1@example.com>\r\n\r\nI unsubscribed from newsletters but need support.\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conv1, _ := strconv.ParseInt(res1.ConversationID, 10, 64)
+	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		var pid int64
+		if err := tx.QueryRow(ctx, `INSERT INTO conversation_parts
+			(conversation_id, kind, public, author_type, admin, body, body_text, state)
+			VALUES ($1, 'comment', true, 'admin', 1, '<p>Happy to help!</p>', 'Happy to help!', 'open') RETURNING id`, conv1).Scan(&pid); err != nil {
+			return err
+		}
+		return mailbox.EnqueueReply(ctx, tx, conv1, pid)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Item 7: Second contact added to conversation asks by email -> reply goes to SECOND contact!
+	if _, err := db.Exec(ctx, `INSERT INTO contacts (id, role, email) VALUES ('bbbbbbbbbbbbbbbbbbbbbbbb', 'user', 'second@example.com')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO conversation_contacts (conversation_id, contact_id) VALUES ($1, 'bbbbbbbbbbbbbbbbbbbbbbbb')`, conv1); err != nil {
+		t.Fatal(err)
+	}
+	res2, err := svc.Ingest(ctx, mbID, []byte(
+		"From: Second <second@example.com>\r\nTo: support@example.com\r\nSubject: Re: Help me\r\n"+
+			"Message-ID: <second-1@example.com>\r\nIn-Reply-To: <unsub-1@example.com>\r\n\r\nFollow-up from second contact.\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res2.Status != "replied" || res2.ConversationID != res1.ConversationID {
+		t.Fatalf("second contact reply = %+v, want replied to %s", res2, res1.ConversationID)
+	}
+	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		var pid int64
+		if err := tx.QueryRow(ctx, `INSERT INTO conversation_parts
+			(conversation_id, kind, public, author_type, admin, body, body_text, state)
+			VALUES ($1, 'comment', true, 'admin', 1, '<p>Answering second contact!</p>', 'Answering second contact!', 'open') RETURNING id`, conv1).Scan(&pid); err != nil {
+			return err
+		}
+		return mailbox.EnqueueReply(ctx, tx, conv1, pid)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Item 10 (defense-in-depth): An ancient 90-day-old outbox row must be expired, not sent.
+	var stalePartID int64
+	if err := db.QueryRow(ctx, `INSERT INTO conversation_parts
+		(conversation_id, kind, public, author_type, admin, body, body_text, state)
+		VALUES ($1, 'comment', true, 'admin', 1, '<p>90 days old</p>', '90 days old', 'open') RETURNING id`, conv1).Scan(&stalePartID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO email_outbox
+		(mailbox_id, conversation_id, part_id, to_address, subject, kind, send_at, created_at)
+		VALUES ($1, $2, $3, 'unsub@example.com', 'Old', 'reply', now() - interval '90 days', now() - interval '90 days')`,
+		mbID, conv1, stalePartID); err != nil {
+		t.Fatal(err)
+	}
+
+	worker := mailbox.Worker{DB: db, Mail: sender, Now: func() time.Time { return time.Now().Add(time.Second) }}
+	if err := worker.SendDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	msgs := smtpSrv.Messages()
+	if len(msgs) != 2 {
+		t.Fatalf("SMTP received %d messages, want 2 (unsub + second contact; 90-day-old expired)", len(msgs))
+	}
+	if msgs[0].To != "unsub@example.com" {
+		t.Fatalf("msg[0].To = %q, want unsub@example.com", msgs[0].To)
+	}
+	if msgs[1].To != "second@example.com" {
+		t.Fatalf("msg[1].To = %q, want second@example.com", msgs[1].To)
 	}
 }

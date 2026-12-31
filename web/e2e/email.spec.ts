@@ -31,12 +31,15 @@ test('adds a mailbox, receives inbound email, shows ignored mail, rotates token,
   // Deliver a valid customer email and an auto-submitted email through the inbound endpoint.
   const subject = `Parcel question ${tag}`
   const bodyText = `Where is my order ${tag}?`
+  const quotedLine = `Earlier thread ${tag}`
   const inboundOk = await page.request.post(endpointText, {
     headers: { Authorization: `Bearer ${tokenText}`, 'Content-Type': 'message/rfc822' },
-    data: `From: Rosa Diaz <rosa-${tag}@example.com>\r\nTo: ${address}\r\nSubject: ${subject}\r\nMessage-ID: <msg-${tag}@example.com>\r\n\r\n${bodyText}\r\n`,
+    data: `From: Rosa Diaz <rosa-${tag}@example.com>\r\nTo: ${address}\r\nSubject: ${subject}\r\nMessage-ID: <msg-${tag}@example.com>\r\n\r\n${bodyText}\r\n\r\nOn Mon, Ada wrote:\r\n> ${quotedLine}\r\n`,
   })
   expect(inboundOk.ok(), await inboundOk.text()).toBe(true)
-  expect((await inboundOk.json()).status).toBe('created')
+  const inboundOkBody = await inboundOk.json()
+  expect(inboundOkBody.status).toBe('created')
+  const convId = inboundOkBody.conversation_id as string
 
   const inboundIgnored = await page.request.post(endpointText, {
     headers: { Authorization: `Bearer ${tokenText}`, 'Content-Type': 'message/rfc822' },
@@ -75,9 +78,15 @@ test('adds a mailbox, receives inbound email, shows ignored mail, rotates token,
   await page.getByRole('dialog', { name: 'Remove this mailbox?' }).getByRole('button', { name: 'Delete' }).click()
   await expect(row).toHaveCount(0)
 
-  // Verify the customer email conversation landed in the inbox.
-  await open(page, '/app/inbox?assignee=any')
+  // Verify the customer email conversation landed in the inbox with folded quoted text.
+  await open(page, `/app/inbox?assignee=any&conversation=${convId}`)
   await expect(page.getByText(bodyText).first()).toBeVisible()
+  const quotedDetails = page.locator('[data-quoted-email]')
+  await expect(quotedDetails).toBeVisible()
+  await expect(quotedDetails).not.toHaveAttribute('open', '')
+  await quotedDetails.locator('summary').click()
+  await expect(quotedDetails).toContainText(quotedLine)
+  await checkPage(page)
 })
 
 test('a non-administrator cannot open Email settings', async ({ browser, baseURL }) => {

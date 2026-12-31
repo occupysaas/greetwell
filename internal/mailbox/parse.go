@@ -36,22 +36,23 @@ const (
 
 // ParsedMessage is a structured, sanitized view of an inbound RFC 5322 email.
 type ParsedMessage struct {
-	MessageID   string
-	InReplyTo   string
-	References  []string
-	FromAddress string
-	FromName    string
-	ToAddresses []string
-	EnvelopeTo  []string
-	Subject     string
-	Date        *time.Time
-	Headers     netmail.Header
-	ContentType string
-	BodyHTML    string
-	BodyText    string
-	QuotedHTML  string
-	Attachments []files.File
-	IsDSN       bool
+	MessageID    string
+	InReplyTo    string
+	References   []string
+	FromAddress  string
+	FromName     string
+	ToAddresses  []string
+	EnvelopeTo   []string
+	Subject      string
+	Date         *time.Time
+	Headers      netmail.Header
+	ContentType  string
+	BodyHTML     string
+	BodyText     string
+	QuotedHTML   string
+	Attachments  []files.File
+	DroppedFiles []string
+	IsDSN        bool
 }
 
 // ParseRaw parses and sanitizes a raw RFC 5322 email message.
@@ -99,10 +100,13 @@ func ParseRaw(raw []byte) (ParsedMessage, error) {
 
 	var acc mimeAccumulator
 	if err := acc.walk(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), msg.Header.Get("Content-Disposition"), msg.Body, 0); err != nil {
-		return ParsedMessage{}, err
+		// Return already-parsed headers alongside the error so ignored_emails
+		// records who sent the unparseable message and its subject.
+		return out, err
 	}
 	out.IsDSN = acc.isDSN
 	out.Attachments = acc.attachments
+	out.DroppedFiles = acc.droppedFiles
 
 	if acc.htmlBody != "" {
 		freshHTML, quotedHTML := splitHTMLQuote(acc.htmlBody)
@@ -110,11 +114,21 @@ func ParseRaw(raw []byte) (ParsedMessage, error) {
 		if quotedHTML != "" {
 			out.QuotedHTML = cleanBoundedHTML(quotedHTML)
 		}
+		// Never discard customer text when quote/signature extraction left nothing.
+		if out.BodyHTML == "" {
+			out.BodyHTML = cleanBoundedHTML(acc.htmlBody)
+			out.QuotedHTML = ""
+		}
 	} else if acc.textBody != "" {
 		freshText, quotedText := splitPlainQuote(acc.textBody)
 		out.BodyHTML = cleanBoundedText(freshText)
 		if quotedText != "" {
 			out.QuotedHTML = cleanBoundedText(quotedText)
+		}
+		// Never discard customer text when quote/signature extraction left nothing.
+		if out.BodyHTML == "" {
+			out.BodyHTML = cleanBoundedText(acc.textBody)
+			out.QuotedHTML = ""
 		}
 	}
 	if out.BodyHTML != "" {
@@ -140,12 +154,13 @@ func cleanBoundedText(src string) string {
 }
 
 type mimeAccumulator struct {
-	parts       int
-	textBody    string
-	htmlBody    string
-	attachments []files.File
-	attachBytes int
-	isDSN       bool
+	parts        int
+	textBody     string
+	htmlBody     string
+	attachments  []files.File
+	droppedFiles []string
+	attachBytes  int
+	isDSN        bool
 }
 
 func (a *mimeAccumulator) walk(contentType, transferEncoding, disposition string, r io.Reader, depth int) error {
@@ -239,26 +254,57 @@ func (a *mimeAccumulator) walk(contentType, transferEncoding, disposition string
 	if mediaType == "message/rfc822" || mediaType == "text/rfc822-headers" {
 		return nil
 	}
-	if len(a.attachments) >= files.Most {
-		return nil
-	}
-	data, err := readLimited(decoded, files.Largest+1)
-	if err != nil || len(data) == 0 || len(data) > files.Largest {
-		return nil
-	}
-	if a.attachBytes+len(data) > files.LargestTogether {
-		return nil
-	}
 	if filename == "" {
 		filename = "attachment"
 	}
+	cleanedName := cleanAttachmentName(filename)
+	if len(a.attachments) >= files.Most {
+		a.recordDropped(cleanedName)
+		return nil
+	}
+	data, err := readLimited(decoded, files.Largest+1)
+	if err != nil {
+		a.recordDropped(cleanedName)
+		return nil
+	}
+	if len(data) == 0 {
+		// Record empty explicit attachments; ignore empty unnamed inline stubs.
+		if dispType == "attachment" {
+			a.recordDropped(cleanedName)
+		}
+		return nil
+	}
+	if len(data) > files.Largest {
+		a.recordDropped(cleanedName)
+		return nil
+	}
+	if a.attachBytes+len(data) > files.LargestTogether {
+		a.recordDropped(cleanedName)
+		return nil
+	}
 	f, err := files.New(filename, mediaType, data)
 	if err != nil {
+		a.recordDropped(cleanedName)
 		return nil
 	}
 	a.attachments = append(a.attachments, f)
 	a.attachBytes += len(f.Data)
 	return nil
+}
+
+func (a *mimeAccumulator) recordDropped(name string) {
+	if len(a.droppedFiles) >= 50 {
+		return
+	}
+	a.droppedFiles = append(a.droppedFiles, name)
+}
+
+func cleanAttachmentName(name string) string {
+	// Reuse files.New's exact filename cleaning (strips control/bidi chars and paths).
+	if f, err := files.New(name, "application/octet-stream", []byte{0}); err == nil {
+		return f.Name
+	}
+	return "attachment"
 }
 
 func decodeTransfer(r io.Reader, encoding string) io.Reader {
@@ -396,6 +442,9 @@ func collectEnvelopeRecipients(h netmail.Header) []string {
 }
 
 // Quote and signature stripping for HTML and plain text messages.
+// Conservative by design: when in doubt (bottom-posting, inline replies
+// between quoted lines, forwarded emails, or lines after bare "--"), keep the
+// text in the message rather than risking data loss.
 
 var (
 	plainOnWrotePattern = regexp.MustCompile(`(?i)^on .+ wrote:\s*$`)
@@ -410,36 +459,60 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 	cutAt := len(lines)
 	isQuote := false
 
+	hasFreshBefore := func(idx int) bool {
+		return strings.TrimSpace(strings.Join(lines[:idx], "\n")) != ""
+	}
+
 	for i := 0; i < len(lines); i++ {
 		trimmed := strings.TrimSpace(lines[i])
-		// Standard RFC 3676 signature separator ("-- " or "--" on its own line).
-		if lines[i] == "-- " || trimmed == "--" {
+
+		// Standard RFC 3676 signature separator ("-- " with trailing space ONLY,
+		// never bare "--"). Keep the text unless there is content before it and
+		// what follows is a short trailing signature.
+		if lines[i] == "-- " && hasFreshBefore(i) && looksLikeShortSignature(lines[i+1:]) {
 			cutAt = i
 			isQuote = false
 			break
 		}
-		if plainOnWrotePattern.MatchString(trimmed) || plainOrigMsgPattern.MatchString(trimmed) {
-			cutAt = i
-			isQuote = true
-			break
+
+		// Only split trailing quotes when there is real text above them.
+		if !hasFreshBefore(i) {
+			continue
+		}
+
+		if plainOnWrotePattern.MatchString(trimmed) {
+			if isTrailingPlainQuote(lines[i+1:]) {
+				cutAt = i
+				isQuote = true
+				break
+			}
+			continue
 		}
 		// Wrapped "On <date>\n<person> wrote:" across two lines.
 		if i+1 < len(lines) && strings.HasPrefix(strings.ToLower(trimmed), "on ") &&
 			strings.HasSuffix(strings.ToLower(strings.TrimSpace(lines[i+1])), "wrote:") {
+			if isTrailingPlainQuote(lines[i+2:]) {
+				cutAt = i
+				isQuote = true
+				break
+			}
+			continue
+		}
+		if plainOrigMsgPattern.MatchString(trimmed) {
 			cutAt = i
 			isQuote = true
 			break
 		}
-		// Outlook-style forwarded/replied header block: "From: ..." followed by "Sent:" or "Date:".
-		if i > 0 && plainFromHeader.MatchString(trimmed) && i+1 < len(lines) {
+		// Outlook-style replied header block: "From: ..." followed by "Sent:" or "Date:".
+		if plainFromHeader.MatchString(trimmed) && i+1 < len(lines) {
 			next := strings.ToLower(strings.TrimSpace(lines[i+1]))
-			if strings.HasPrefix(next, "sent:") || strings.HasPrefix(next, "date:") || strings.HasPrefix(next, "to:") {
+			if strings.HasPrefix(next, "sent:") || strings.HasPrefix(next, "date:") {
 				cutAt = i
 				isQuote = true
 				break
 			}
 		}
-		// Trailing block of '>' quoted lines.
+		// Trailing block of '>' quoted lines with nothing non-quoted below it.
 		if strings.HasPrefix(trimmed, ">") && allQuotedOrBlank(lines[i:]) {
 			cutAt = i
 			isQuote = true
@@ -452,6 +525,33 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 		quoted = strings.TrimSpace(strings.Join(lines[cutAt:], "\n"))
 	}
 	return fresh, quoted
+}
+
+// isTrailingPlainQuote returns true when the lines following "On ... wrote:"
+// are purely quoted ('>') or blank — preventing bottom-posted or inline replies
+// beneath/between quoted lines from being stripped.
+func isTrailingPlainQuote(lines []string) bool {
+	return allQuotedOrBlank(lines)
+}
+
+func looksLikeShortSignature(lines []string) bool {
+	nonBlank := 0
+	runes := 0
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if t == "" {
+			continue
+		}
+		if strings.HasPrefix(t, ">") || plainOnWrotePattern.MatchString(t) {
+			return false
+		}
+		nonBlank++
+		runes += utf8.RuneCountInString(t)
+		if nonBlank > 6 || runes > 400 {
+			return false
+		}
+	}
+	return nonBlank > 0
 }
 
 func allQuotedOrBlank(lines []string) bool {
@@ -499,28 +599,96 @@ func extractQuotedNodes(parent *html.Node, quoted *[]*html.Node) {
 		if c.Type == html.ElementNode {
 			switch classifyHTMLNode(c) {
 			case htmlNodeQuote:
-				parent.RemoveChild(c)
-				*quoted = append(*quoted, c)
-				c = next
-				continue
-			case htmlNodeSignature:
-				parent.RemoveChild(c)
-				c = next
-				continue
-			case htmlNodeCutRest:
-				// Outlook #appendonsend / #divRplyFwdMsg marks everything from here onward as quoted.
-				for cur := c; cur != nil; {
-					n2 := cur.NextSibling
-					parent.RemoveChild(cur)
-					*quoted = append(*quoted, cur)
-					cur = n2
+				// Only fold a quote node when it is NOT a forwarded message
+				// AND there is no reply text after it (preserving bottom-posted
+				// and inline replies between quotes).
+				if !isForwardedHTML(c) && !hasTrailingMeaningfulContent(c) {
+					parent.RemoveChild(c)
+					*quoted = append(*quoted, c)
+					c = next
+					continue
 				}
-				return
+			case htmlNodeSignature:
+				if !hasTrailingMeaningfulContent(c) {
+					parent.RemoveChild(c)
+					c = next
+					continue
+				}
+			case htmlNodeCutRest:
+				if !isForwardedHTML(c) && hasPrecedingMeaningfulContent(c) {
+					// Outlook #appendonsend / #divRplyFwdMsg marks trailing quote.
+					for cur := c; cur != nil; {
+						n2 := cur.NextSibling
+						parent.RemoveChild(cur)
+						*quoted = append(*quoted, cur)
+						cur = n2
+					}
+					return
+				}
 			}
 			extractQuotedNodes(c, quoted)
 		}
 		c = next
 	}
+}
+
+func isForwardedHTML(n *html.Node) bool {
+	text := strings.ToLower(extractNodeText(n))
+	return strings.Contains(text, "forwarded message") ||
+		strings.Contains(text, "begin forwarded message") ||
+		strings.Contains(text, "original message") && strings.Contains(text, "from:") && !hasPrecedingMeaningfulContent(n)
+}
+
+func hasTrailingMeaningfulContent(n *html.Node) bool {
+	for cur := n; cur != nil; cur = cur.Parent {
+		for sib := cur.NextSibling; sib != nil; sib = sib.NextSibling {
+			if nodeHasNonQuoteText(sib) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasPrecedingMeaningfulContent(n *html.Node) bool {
+	for cur := n; cur != nil; cur = cur.Parent {
+		for sib := cur.PrevSibling; sib != nil; sib = sib.PrevSibling {
+			if strings.TrimSpace(extractNodeText(sib)) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func nodeHasNonQuoteText(n *html.Node) bool {
+	if n.Type == html.TextNode {
+		return strings.TrimSpace(n.Data) != ""
+	}
+	if n.Type != html.ElementNode {
+		return false
+	}
+	kind := classifyHTMLNode(n)
+	if kind == htmlNodeQuote || kind == htmlNodeSignature {
+		return false
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if nodeHasNonQuoteText(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func extractNodeText(n *html.Node) string {
+	if n.Type == html.TextNode {
+		return n.Data
+	}
+	var b strings.Builder
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		b.WriteString(extractNodeText(c))
+	}
+	return b.String()
 }
 
 type htmlNodeKind int

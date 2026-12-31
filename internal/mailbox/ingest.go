@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/conversations"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/richtext"
 )
 
 // IngestResult describes what happened to an inbound RFC 5322 email.
@@ -43,19 +44,25 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 	if len(raw) > MaxRawBytes {
 		return IngestResult{}, httpapi.Fail(http.StatusRequestEntityTooLarge, "The email message is too large.")
 	}
-	msg, err := ParseRaw(raw)
-	if err != nil {
-		return IngestResult{}, httpapi.Fail(http.StatusBadRequest, "The email message could not be parsed.")
-	}
+	msg, parseErr := ParseRaw(raw)
 
 	var result IngestResult
-	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		mb, err := loadMailboxForIngest(ctx, tx, mailboxID)
 		if err != nil {
 			return err
 		}
 		if !mb.enabled {
 			return httpapi.Fail(http.StatusConflict, "This mailbox is disabled.")
+		}
+
+		if parseErr != nil {
+			ignoredID, err := recordIgnored(ctx, tx, mb.id, msg, ReasonParseError, cleanHeaderLine(parseErr.Error(), 300))
+			if err != nil {
+				return err
+			}
+			result = IngestResult{Status: "ignored", Reason: ReasonParseError, IgnoredID: strconv.FormatInt(ignoredID, 10)}
+			return nil
 		}
 
 		// Serialize concurrent deliveries of the same (mailbox_id, message_id)
@@ -102,13 +109,20 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 			return nil
 		}
 
-		if msg.BodyHTML == "" && len(msg.Attachments) == 0 {
+		if msg.BodyHTML == "" && len(msg.Attachments) == 0 && len(msg.DroppedFiles) == 0 {
 			ignoredID, err := recordIgnored(ctx, tx, mb.id, msg, ReasonEmptyBody, "message has no readable text or attachments")
 			if err != nil {
 				return err
 			}
 			result = IngestResult{Status: "ignored", Reason: ReasonEmptyBody, IgnoredID: strconv.FormatInt(ignoredID, 10)}
 			return nil
+		}
+		// If every attachment was dropped over size/count limits and there was no
+		// text body, still create/append the message with a clear notice so it is
+		// never lost silently.
+		if msg.BodyHTML == "" && len(msg.Attachments) == 0 && len(msg.DroppedFiles) > 0 {
+			msg.BodyText = "Files not included (over the limit): " + strings.Join(msg.DroppedFiles, ", ")
+			msg.BodyHTML = richtext.FromText(msg.BodyText)
 		}
 
 		// Serialize contact lookup/creation per normalized sender email so
@@ -151,6 +165,9 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 			if err != nil {
 				return err
 			}
+			if _, err := tx.Exec(ctx, `UPDATE conversations SET mailbox_id = $2 WHERE id = $1 AND mailbox_id IS NULL`, convID, mb.id); err != nil {
+				return err
+			}
 			if err := CancelHandoff(ctx, tx, convID); err != nil {
 				return err
 			}
@@ -178,10 +195,14 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 		if toAddrs == nil {
 			toAddrs = []string{}
 		}
+		dropped := msg.DroppedFiles
+		if dropped == nil {
+			dropped = []string{}
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO email_messages
-			(mailbox_id, conversation_id, part_id, direction, message_id, in_reply_to, references_ids, from_address, to_addresses, subject, quoted_html)
-			VALUES ($1, $2, $3, 'inbound', $4, $5, $6, $7, $8, $9, $10)`,
-			mb.id, convID, partID, storedMessageID, msg.InReplyTo, refs, msg.FromAddress, toAddrs, msg.Subject, quoted); err != nil {
+			(mailbox_id, conversation_id, part_id, direction, message_id, in_reply_to, references_ids, from_address, to_addresses, subject, quoted_html, dropped_files)
+			VALUES ($1, $2, $3, 'inbound', $4, $5, $6, $7, $8, $9, $10, $11)`,
+			mb.id, convID, partID, storedMessageID, msg.InReplyTo, refs, msg.FromAddress, toAddrs, msg.Subject, quoted, dropped); err != nil {
 			return err
 		}
 

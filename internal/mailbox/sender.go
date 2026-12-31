@@ -26,6 +26,7 @@ import (
 const (
 	maxOutboxAttempts = 8
 	outboxLease       = 2 * time.Minute
+	maxOutboxAge      = 24 * time.Hour
 	maxReferences     = 20
 )
 
@@ -56,17 +57,34 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 		return err
 	}
 
+	// Reply to whichever participating contact wrote most recently (falling
+	// back to the first contact added, e.g. for admin-initiated conversations).
+	// Do NOT filter out unsubscribed_from_emails: answering a customer's own
+	// support question is transactional, not a marketing newsletter.
 	var toAddress string
 	err = tx.QueryRow(ctx, `SELECT c.email
-		FROM conversation_contacts cc
-		JOIN contacts c ON c.id = cc.contact_id
-		WHERE cc.conversation_id = $1
+		FROM conversation_parts p
+		JOIN conversation_contacts cc ON cc.conversation_id = p.conversation_id AND cc.contact_id = p.contact_id
+		JOIN contacts c ON c.id = p.contact_id
+		WHERE p.conversation_id = $1
+			AND p.author_type IN ('user', 'lead')
+			AND p.contact_id IS NOT NULL
 			AND c.email IS NOT NULL
 			AND NOT c.blocked
-			AND NOT c.unsubscribed_from_emails
 			AND NOT c.has_hard_bounced
-		ORDER BY cc.added_at ASC, c.seq ASC
+		ORDER BY p.created_at DESC, p.id DESC
 		LIMIT 1`, convID).Scan(&toAddress)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `SELECT c.email
+			FROM conversation_contacts cc
+			JOIN contacts c ON c.id = cc.contact_id
+			WHERE cc.conversation_id = $1
+				AND c.email IS NOT NULL
+				AND NOT c.blocked
+				AND NOT c.has_hard_bounced
+			ORDER BY cc.added_at ASC, c.seq ASC
+			LIMIT 1`, convID).Scan(&toAddress)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -160,6 +178,7 @@ type outboxJob struct {
 	subject        string
 	kind           string
 	attempts       int
+	createdAt      time.Time
 	now            time.Time
 }
 
@@ -201,10 +220,10 @@ func (w Worker) claim(ctx context.Context) (outboxJob, error) {
 				LIMIT 1
 				FOR UPDATE SKIP LOCKED
 			)
-			RETURNING id, mailbox_id, conversation_id, part_id, to_address, subject, kind, attempts`,
+			RETURNING id, mailbox_id, conversation_id, part_id, to_address, subject, kind, attempts, created_at`,
 			job.now, job.now.Add(outboxLease)).Scan(
 			&job.id, &job.mailboxID, &job.conversationID, &job.partID,
-			&job.toAddress, &job.subject, &job.kind, &job.attempts)
+			&job.toAddress, &job.subject, &job.kind, &job.attempts, &job.createdAt)
 		return err
 	})
 	return job, err
@@ -217,6 +236,11 @@ type outboundAttachment struct {
 }
 
 func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
+	// Never deliver ancient queued replies (e.g. if SMTP was turned on months later).
+	if job.now.Sub(job.createdAt) > maxOutboxAge {
+		return w.cancelJob(ctx, job.id, "expired before delivery")
+	}
+
 	// Strictly read from customer_parts and customer_files views so private
 	// notes and private files can never be sent.
 	var bodyHTML, bodyText, adminName *string
@@ -242,13 +266,13 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 		return w.retryJob(ctx, job, err)
 	}
 
-	// Verify recipient contact is still deliverable (not blocked/unsubscribed/bounced).
+	// Verify recipient contact is still deliverable (not blocked or hard-bounced).
 	var deliverable bool
 	err = w.DB.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM conversation_contacts cc
 		JOIN contacts c ON c.id = cc.contact_id
 		WHERE cc.conversation_id = $1 AND c.email = lower($2)
-			AND NOT c.blocked AND NOT c.unsubscribed_from_emails AND NOT c.has_hard_bounced
+			AND NOT c.blocked AND NOT c.has_hard_bounced
 	)`, job.conversationID, job.toAddress).Scan(&deliverable)
 	if err != nil {
 		return w.retryJob(ctx, job, err)
@@ -363,11 +387,10 @@ func (w Worker) markSent(ctx context.Context, job outboxJob, mailboxID int64, fr
 			mailboxID, job.conversationID, job.partID, messageID, inReplyTo, refs, fromAddr, []string{job.toAddress}, subject); err != nil {
 			return err
 		}
-		// Attach the mailbox to handoff conversations so the customer's email reply
-		// threads straight back into the same conversation.
-		_, err := tx.Exec(ctx, `UPDATE conversations SET mailbox_id = $2 WHERE id = $1 AND mailbox_id IS NULL`,
-			job.conversationID, mailboxID)
-		return err
+		// Do NOT set conversations.mailbox_id on widget handoff: later widget
+		// replies must keep using the handoff delay unless the customer replies
+		// by email (which sets mailbox_id in Ingest).
+		return nil
 	})
 }
 

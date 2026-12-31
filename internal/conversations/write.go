@@ -820,7 +820,7 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if _, err := tx.Exec(ctx, "DELETE FROM notifications WHERE part_id = $1", partID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "UPDATE email_messages SET quoted_html = NULL WHERE part_id = $1", partID); err != nil {
+		if _, err := tx.Exec(ctx, "UPDATE email_messages SET quoted_html = NULL, dropped_files = '{}' WHERE part_id = $1", partID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "UPDATE email_outbox SET cancelled_at = now(), last_error = 'redacted' WHERE part_id = $1 AND sent_at IS NULL AND cancelled_at IS NULL", partID); err != nil {

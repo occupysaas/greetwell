@@ -21,7 +21,7 @@ CREATE INDEX conversations_mailbox ON conversations (mailbox_id) WHERE mailbox_i
 -- Every inbound and outbound email message associated with a conversation part.
 CREATE TABLE email_messages (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    mailbox_id      bigint NOT NULL REFERENCES mailboxes (id) ON DELETE CASCADE,
+    mailbox_id      bigint REFERENCES mailboxes (id) ON DELETE SET NULL,
     conversation_id bigint NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
     part_id         bigint NOT NULL REFERENCES conversation_parts (id) ON DELETE CASCADE,
     direction       text NOT NULL CHECK (direction IN ('inbound', 'outbound')),
@@ -32,11 +32,13 @@ CREATE TABLE email_messages (
     to_addresses    text[] NOT NULL DEFAULT '{}',
     subject         text NOT NULL DEFAULT '',
     quoted_html     text,
+    dropped_files   text[] NOT NULL DEFAULT '{}',
     created_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (mailbox_id, message_id)
 );
 CREATE INDEX email_messages_conversation ON email_messages (conversation_id, created_at, id);
 CREATE INDEX email_messages_message_id ON email_messages (message_id);
+CREATE INDEX email_messages_part ON email_messages (part_id);
 
 -- Outbound customer emails waiting for delivery (immediate replies and delayed
 -- widget-to-email handoffs). The sender reads bodies only from customer_parts
@@ -58,9 +60,15 @@ CREATE TABLE email_outbox (
 );
 CREATE INDEX email_outbox_due ON email_outbox (send_at, id) WHERE sent_at IS NULL AND cancelled_at IS NULL;
 CREATE INDEX email_outbox_conversation ON email_outbox (conversation_id) WHERE sent_at IS NULL AND cancelled_at IS NULL;
+CREATE INDEX email_outbox_failed ON email_outbox (conversation_id, part_id)
+    WHERE sent_at IS NULL AND cancelled_at IS NOT NULL AND last_error <> '';
 
--- Record of inbound emails suppressed by loop, bounce, auto-submitted, or
--- safety filters so administrators can audit why a message did not become a
+CREATE TRIGGER live_email_outbox_failed AFTER UPDATE ON email_outbox
+    FOR EACH ROW WHEN (NEW.cancelled_at IS NOT NULL AND NEW.sent_at IS NULL AND NEW.last_error <> '')
+    EXECUTE FUNCTION live_changed('conversation', 'conversation_id');
+
+-- Record of inbound emails suppressed by loop, bounce, auto-submitted, parse,
+-- or safety filters so administrators can audit why a message did not become a
 -- conversation.
 CREATE TABLE ignored_emails (
     id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -70,9 +78,9 @@ CREATE TABLE ignored_emails (
     to_address   text NOT NULL DEFAULT '',
     subject      text NOT NULL DEFAULT '',
     reason       text NOT NULL CHECK (reason IN (
-                     'auto_submitted', 'precedence', 'auto_response_suppress',
-                     'bounce', 'notification_reply', 'self_sender',
-                     'blocked_contact', 'empty_body'
+                     'auto_submitted', 'precedence', 'bounce',
+                     'notification_reply', 'self_sender',
+                     'blocked_contact', 'empty_body', 'parse_error'
                  )),
     detail       text NOT NULL DEFAULT '',
     created_at   timestamptz NOT NULL DEFAULT now()
@@ -81,12 +89,44 @@ CREATE INDEX ignored_emails_recent ON ignored_emails (created_at DESC, id DESC);
 CREATE INDEX ignored_emails_from ON ignored_emails (lower(from_address)) WHERE from_address <> '';
 CREATE INDEX ignored_emails_to ON ignored_emails (lower(to_address)) WHERE to_address <> '';
 
--- Deleting a contact also removes any ignored email rows carrying their address.
-CREATE FUNCTION forget_ignored_emails() RETURNS trigger LANGUAGE plpgsql AS $$
+-- Deleting a contact removes all of their email data even in conversations
+-- shared with other contacts (runs after forget_conversations alphabetically).
+CREATE FUNCTION forget_contact_email() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    their_parts   bigint[];
+    their_sources bigint[];
 BEGIN
+    SELECT array_agg(id) INTO their_parts FROM conversation_parts WHERE contact_id = OLD.id;
+    SELECT array_agg(conversation_id) INTO their_sources FROM conversation_parts WHERE contact_id = OLD.id AND kind = 'source';
+
+    IF their_parts IS NOT NULL THEN
+        UPDATE email_messages
+        SET from_address = '',
+            to_addresses = '{}',
+            subject = '',
+            quoted_html = NULL,
+            dropped_files = '{}'
+        WHERE part_id = ANY (their_parts);
+    END IF;
+
+    IF their_sources IS NOT NULL THEN
+        UPDATE email_messages SET subject = '' WHERE conversation_id = ANY (their_sources);
+        UPDATE email_outbox SET subject = '' WHERE conversation_id = ANY (their_sources);
+    END IF;
+
     IF OLD.email IS NOT NULL THEN
+        UPDATE email_messages
+        SET from_address = CASE WHEN lower(from_address) = OLD.email THEN '' ELSE from_address END,
+            to_addresses = COALESCE(
+                (SELECT array_agg(a) FROM unnest(to_addresses) AS a WHERE lower(a) <> OLD.email),
+                '{}'
+            )
+        WHERE lower(from_address) = OLD.email
+            OR EXISTS (SELECT 1 FROM unnest(to_addresses) AS a WHERE lower(a) = OLD.email);
+
+        DELETE FROM email_outbox WHERE lower(to_address) = OLD.email;
         DELETE FROM ignored_emails WHERE lower(from_address) = OLD.email OR lower(to_address) = OLD.email;
     END IF;
     RETURN OLD;
 END $$;
-CREATE TRIGGER forget_ignored_emails BEFORE DELETE ON contacts FOR EACH ROW EXECUTE FUNCTION forget_ignored_emails();
+CREATE TRIGGER forget_email_data BEFORE DELETE ON contacts FOR EACH ROW EXECUTE FUNCTION forget_contact_email();
