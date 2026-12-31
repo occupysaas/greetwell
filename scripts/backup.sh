@@ -24,7 +24,9 @@ docker compose exec -T db pg_dump -U greetwell -Fc greetwell </dev/null |
 docker compose exec -T db psql -U greetwell -d greetwell -qAt -v ON_ERROR_STOP=1 -c 'SELECT id FROM deleted_contacts' </dev/null >"$list.part" ||
 	{ echo "There is no new backup: the deleted contacts can't be read" >&2; exit 1; }
 if [ -e "$list" ]; then
-	sed '/^#/d' "$list" >>"$list.part"
+	[ "$(tail -n 1 -- "$list")" = "# $(grep -cE '^[0-9a-f]{24}$' -- "$list" || true) contacts" ] ||
+		echo "Warning: $list was damaged. The new one has what is left of it, and who was deleted in the last two years. Compare it with an older copy" >&2
+	grep -E '^[0-9a-f]{24}$' -- "$list" >>"$list.part" || true
 fi
 sort -u -o "$list.part" "$list.part"
 echo "# $(wc -l <"$list.part" | tr -d ' ') contacts" >>"$list.part"

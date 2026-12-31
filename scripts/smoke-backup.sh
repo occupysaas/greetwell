@@ -75,6 +75,16 @@ sleep 1 # the name has the second
 ./scripts/backup.sh "$work/good" >/dev/null
 [ "$(cat "$list")" = "$(id 1; echo; id 2; echo; id 3; echo; echo "# 3 contacts")" ] || { echo "The list lost something"; cat "$list"; exit 1; }
 
+# A list that was damaged: the backup is made, says so, and passes nothing broken on.
+{ id 3; echo; printf 0000; } >"$list"
+sleep 1
+./scripts/backup.sh "$work/good" >/dev/null 2>"$work/out"
+grep -q "was damaged" "$work/out"
+[ "$(cat "$list")" = "$(id 1; echo; id 2; echo; id 3; echo; echo "# 3 contacts")" ] || { echo "The damaged list was passed on"; cat "$list"; exit 1; }
+sleep 1
+./scripts/backup.sh "$work/good" >/dev/null 2>"$work/out"
+if grep -q "was damaged" "$work/out"; then echo "A good list is called damaged"; exit 1; fi
+
 restore() { printf '\n%s\n' "$1" | ./scripts/restore.sh "${@:2}"; }
 size=$(stat -c %s "$file")
 head -c $((size / 2)) "$file" >"$work/short"
