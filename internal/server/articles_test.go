@@ -52,7 +52,7 @@ func TestHelpCenterPermissions(t *testing.T) {
 	anon.want(401, "GET", helpCenterPath, "")
 	anon.want(401, "GET", helpArticlesPath, "")
 
-	// Default Member role (Mei) does NOT have write_help_center (decision 70 / #8240973262).
+	// Default Member role (Mei) does NOT have write_help_center (decision 72).
 	mei.want(403, "POST", helpCollectionsPath, `{"name":"Billing"}`)
 	mei.want(403, "POST", helpArticlesPath, `{"title":"Secret","state":"published"}`)
 	mei.want(403, "PUT", helpCenterPath, `{"displayName":"Hacked","websiteTurnedOn":false}`)
@@ -308,4 +308,69 @@ func TestHelpCenterCompatAPIAndOrdering(t *testing.T) {
 	delC := ada.want(200, "DELETE", "/help_center/collections/"+c2ID, "")
 	equal(t, "deleted collection", delC.at("deleted"), true)
 	ada.want(404, "GET", "/help_center/collections/"+c2ID, "")
+}
+
+func TestHelpArticlesKeepWhatAChangeLeavesOut(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada, anon := s.signIn("ada@example.com"), s.anonymous()
+	coll := ada.want(201, "POST", helpCollectionsPath, `{"name":"Care"}`).at("id").(string)
+	a := ada.want(201, "POST", helpArticlesPath, fmt.Sprintf(`{"title":"דף עזרה","description":"Short","bodyHtml":"<p>Long</p>","collectionId":%q}`, coll))
+	id := a.at("id").(string)
+	got := ada.want(200, "PUT", helpArticlesPath+"/"+id, `{"title":"דף עזרה","state":"published"}`)
+	equal(t, "body", got.at("bodyHtml"), "<p>Long</p>")
+	equal(t, "description", got.at("description"), "Short")
+	equal(t, "collection", got.at("collectionId"), coll)
+
+	// Addresses can have only ASCII.
+	address := got.at("url").(string)
+	if !strings.HasSuffix(address, "/help/articles/%D7%93%D7%A3-%D7%A2%D7%96%D7%A8%D7%94") {
+		t.Errorf("the address is %s", address)
+	}
+	path := address[strings.Index(address, "/help/"):]
+	page, _ := anon.wantRaw(200, "GET", path)
+	sitemap, _ := anon.wantRaw(200, "GET", "/help/sitemap.xml")
+	if !strings.Contains(page, path+`"`) || !strings.Contains(sitemap, path+"<") {
+		t.Error("the page or the sitemap has another address")
+	}
+}
+
+func TestHelpArticlesOrderOfAPart(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	coll := ada.want(201, "POST", helpCollectionsPath, `{"name":"Care"}`).at("id").(string)
+	var ids []string
+	for i := range 55 {
+		in := "null"
+		if i%2 == 1 {
+			in = `"` + coll + `"`
+		}
+		ids = append(ids, ada.want(201, "POST", helpArticlesPath, fmt.Sprintf(`{"title":"Article %d","collectionId":%s}`, i, in)).at("id").(string))
+	}
+	list := func(query string) (all []string) {
+		next := helpArticlesPath + query
+		for next != "" {
+			page := ada.want(200, "GET", next, "")
+			for _, a := range page.at("articles").([]any) {
+				all = append(all, a.(map[string]any)["id"].(string))
+			}
+			next, _ = page.at("next").(string)
+			if at := strings.Index(next, "/api/"); at > 0 {
+				next = next[at:]
+			}
+		}
+		return all
+	}
+	order := func(ids ...string) {
+		ada.want(204, "PUT", helpArticlesPath+"/order", fmt.Sprintf(`{"ids":["%s"]}`, strings.Join(ids, `","`)))
+	}
+	order(ids...)
+	equal(t, "all pages", strings.Join(list(""), " "), strings.Join(ids, " "))
+
+	// Two of one collection change places. Everything else stays, also on the other page.
+	order(ids[3], ids[1], "999999")
+	ids[1], ids[3] = ids[3], ids[1]
+	equal(t, "after a change", strings.Join(list(""), " "), strings.Join(ids, " "))
+	equal(t, "in the collection", strings.Join(list("?collectionId=" + coll)[:3], " "), strings.Join([]string{ids[1], ids[3], ids[5]}, " "))
 }

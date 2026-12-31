@@ -18,6 +18,7 @@ func TestIsCompatible(t *testing.T) {
 		"/help": false, "/help/": false, "/help/articles/a": false, "/widget/help/search": false,
 		"/help_center/collections": true, "/help_center/help_centers": true, "/articles": true,
 		"/api/greetwell": false, "/api/greetwell/1/session": false,
+		"/widget": false, "/widget/config": false, "/widget/loader.js": false, "/widgetx": true,
 	} {
 		if got := IsCompatible(path); got != want {
 			t.Errorf("IsCompatible(%q) = %v, want %v", path, got, want)

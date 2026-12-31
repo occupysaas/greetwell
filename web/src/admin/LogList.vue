@@ -37,10 +37,10 @@ const by = (e: Entry) => e.person?.name ?? t(`logSource.${e.source}`)
 function value(field: string, text: string) {
   if (field === 'permissions') return text.split(', ').map((p) => t(`permission.${p}`)).join(', ')
   if (field === 'conversations') return t(`sees.${text}`)
-  if (['administrator', 'active', 'notes'].includes(field)) return text === 'true' ? t('contacts.yes') : t('log.no')
+  if (['administrator', 'active', 'notes', 'enabled', 'is_default', 'intercom_compat'].includes(field)) return text === 'true' ? t('contacts.yes') : t('log.no')
   return text
 }
-const lists = ['permissions', 'members']
+const lists = ['permissions', 'members', 'languages', 'allowed_origins']
 function changed({ field, before, after }: Entry['changes'][number]) {
   const [old, now] = [before && value(field, before), after && value(field, after)]
   // A list says what came and went, everything else what it was and is.

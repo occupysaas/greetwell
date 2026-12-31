@@ -61,7 +61,8 @@ function save() {
   const body = {
     title: values.title.trim(),
     description: values.description.trim(),
-    bodyHtml: editor.value?.read() ?? initialHtml.value,
+    // Without a change the text stays as it is, also what the editor doesn't know.
+    ...(bodyDirty.value && editor.value && { bodyHtml: editor.value.read() }),
     state: (values.state === 'published' ? 'published' : 'draft') as 'draft' | 'published',
     collectionId: values.collectionId || null,
   }

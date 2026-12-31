@@ -17,7 +17,7 @@
 
 ## Tasks
 
-- [x] **1. Schema, permission & contract:** migration `0015_help_center.sql`, `access.WriteHelpCenter` in `internal/access` & `RoleForm.vue`, `IsCompatible` excluding `/help` and `/widget`, `api/operations.json` (`H1` -> `built`), `api/own.json`, `npm run generate`, `NOTICE` update.
+- [x] **1. Schema, permission & contract:** migration `0017_help_center.sql`, `access.WriteHelpCenter` in `internal/access` & `RoleForm.vue`, `IsCompatible` excluding `/help` and `/widget`, `api/operations.json` (`H1` -> `built`), `api/own.json`, `npm run generate`, `NOTICE` update.
 - [x] **2. Core & APIs (`internal/articles`):** collections CRUD + ordering + cycle check, articles CRUD + ordering + publish/unpublish + `richtext.Clean` + PostgreSQL `words_of` search, help centers list/retrieve/update, all 13 Intercom-compatible operations, Greetwell app operations, and `/widget/help/search`.
 - [x] **3. Public SEO site (`/help/`):** server-rendered HTML templates for `/help/`, `/help/collections/{slug}`, `/help/articles/{slug}`, `/help/sitemap.xml`, and `/help/style.css`, strictly published-only and respecting `website_turned_on`.
 - [x] **4. Server tests (`internal/server/articles_test.go`):** draft-leak tests (unauthenticated + non-writer), `403` permission tests (default Member role vs custom `write_help_center` role vs Admin), XSS sanitizer tests, FTS search + highlight tests, collection & article ordering, `sitemap.xml`, `website_turned_on = false`, and `TestContract`.

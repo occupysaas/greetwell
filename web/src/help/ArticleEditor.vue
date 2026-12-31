@@ -112,7 +112,7 @@ onMounted(() => {
       role: 'textbox',
       'aria-multiline': 'true',
       'aria-label': props.label,
-      class: 'article-editor-body min-h-56 px-3 py-2 outline-none',
+      class: 'article-editor-body min-h-56 px-3 py-2 whitespace-pre-wrap wrap-anywhere',
     },
     dispatchTransaction(tr) {
       if (!view) return

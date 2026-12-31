@@ -3,6 +3,7 @@ package articles
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -531,6 +532,9 @@ func (s *Service) appUpdateArticle(w http.ResponseWriter, r *http.Request, _ aut
 	}
 	var updated articleRow
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if err := lockArticle(r.Context(), tx, id); err != nil {
+			return err
+		}
 		cur, err := s.loadArticleRow(r.Context(), tx, id, true)
 		if err != nil {
 			return err
@@ -625,22 +629,32 @@ func (s *Service) reorderTable(w http.ResponseWriter, r *http.Request, table str
 		seen[id] = true
 		ids = append(ids, id)
 	}
-	var updateSQL string
-	switch table {
-	case "help_articles":
-		updateSQL = "UPDATE help_articles SET position = $2, updated_at = now() WHERE id = $1"
-	case "help_collections":
-		updateSQL = "UPDATE help_collections SET position = $2, updated_at = now() WHERE id = $1"
-	default:
-		return fmt.Errorf("unknown table %q", table)
-	}
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		for pos, id := range ids {
-			if _, err := tx.Exec(r.Context(), updateSQL, id, pos); err != nil {
-				return err
+		// The ids can be a part of the list, such as one page or one collection. They share
+		// the places that they have now, and everything else stays where it is.
+		if _, err := tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(hashtext('order:' || $1))", table); err != nil {
+			return err
+		}
+		rows, err := tx.Query(r.Context(), "SELECT id FROM "+pgx.Identifier{table}.Sanitize()+" ORDER BY position, id")
+		if err != nil {
+			return err
+		}
+		all, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return err
+		}
+		ids = slices.DeleteFunc(ids, func(id int64) bool { return !slices.Contains(all, id) })
+		next := 0
+		for i, id := range all {
+			if seen[id] {
+				all[i] = ids[next]
+				next++
 			}
 		}
-		return nil
+		_, err = tx.Exec(r.Context(), "UPDATE "+pgx.Identifier{table}.Sanitize()+` t SET position = o.place - 1
+			FROM unnest($1::bigint[]) WITH ORDINALITY o (id, place)
+			WHERE t.id = o.id AND t.position <> o.place - 1`, all)
+		return err
 	})
 	if err != nil {
 		return err

@@ -107,6 +107,12 @@ func (s *Sender) SignIn() string {
 // Server is the host and port of the SMTP server.
 func (s *Sender) Server() string { return s.config.Addr }
 
+// Host is this site's host name, used in Message-IDs and SMTP HELO.
+func (s *Sender) Host() string { return s.host }
+
+// FromAddress is the bare email address configured as GREETWELL_SMTP_FROM.
+func (s *Sender) FromAddress() string { return s.from.Address }
+
 // From is who the emails are from.
 func (s *Sender) From() string {
 	if s.from.Name == "" {
@@ -121,13 +127,22 @@ func (s *Sender) Send(ctx context.Context, m Message) error {
 	if err != nil {
 		return err
 	}
+	return s.SendRaw(ctx, s.from.Address, m.To, data)
+}
+
+// SendRaw hands an already-built RFC 5322 message to the SMTP server.
+// envelopeFrom defaults to GREETWELL_SMTP_FROM when empty.
+func (s *Sender) SendRaw(ctx context.Context, envelopeFrom, to string, data []byte) error {
+	if envelopeFrom == "" {
+		envelopeFrom = s.from.Address
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	err = s.deliver(ctx, m.To, data, false)
+	err := s.deliver(ctx, envelopeFrom, to, data, false)
 	if errors.Is(err, errTokenRefused) {
 		// The mail server refused the token: ask the endpoint for a fresh one
 		// and try this message's sign-in once more.
-		err = s.deliver(ctx, m.To, data, true)
+		err = s.deliver(ctx, envelopeFrom, to, data, true)
 		if errors.Is(err, errTokenRefused) {
 			return fmt.Errorf("%w: %w", ErrLater, err)
 		}
@@ -137,7 +152,7 @@ func (s *Sender) Send(ctx context.Context, m Message) error {
 
 // deliver sends one message over one connection. fresh asks for a new access
 // token even if the one kept hasn't ended.
-func (s *Sender) deliver(ctx context.Context, to string, data []byte, fresh bool) error {
+func (s *Sender) deliver(ctx context.Context, envelopeFrom, to string, data []byte, fresh bool) error {
 	var dialer net.Dialer
 	raw, err := dialer.DialContext(ctx, "tcp", s.config.Addr)
 	if err != nil {
@@ -178,7 +193,7 @@ func (s *Sender) deliver(ctx context.Context, to string, data []byte, fresh bool
 			return err
 		}
 	}
-	if err := c.Mail(s.from.Address); err != nil {
+	if err := c.Mail(envelopeFrom); err != nil {
 		return err
 	}
 	if err := c.Rcpt(to); err != nil {

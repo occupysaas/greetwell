@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -116,7 +117,7 @@ func (s *Service) origin(r *http.Request) string {
 }
 
 func (s *Service) publicURL(r *http.Request, p string) string {
-	return s.origin(r) + p
+	return s.origin(r) + (&url.URL{Path: p}).EscapedPath()
 }
 
 var (
@@ -238,6 +239,13 @@ func (s *Service) loadArticleRow(ctx context.Context, q interface {
 	return a, err
 }
 
+// lockArticle keeps others from changing an article until tx ends, so that what is
+// left out of a change isn't written back from an older version.
+func lockArticle(ctx context.Context, tx pgx.Tx, id int64) error {
+	_, err := tx.Exec(ctx, "SELECT FROM help_articles WHERE id = $1 FOR UPDATE", id)
+	return err
+}
+
 func (s *Service) collectionAncestors(ctx context.Context, collectionID *int64) ([]int64, error) {
 	if collectionID == nil {
 		return []int64{}, nil
@@ -272,6 +280,10 @@ func checkCollectionParent(ctx context.Context, tx pgx.Tx, helpCenterID int64, s
 		return httpapi.Invalid(map[string]string{"parent_id": "A collection can't be inside itself."})
 	}
 	var cur *int64
+	// Two changes at once could each be fine and form a loop together.
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('help_collections'))"); err != nil {
+		return err
+	}
 	id := *parentID
 	seen := map[int64]bool{selfID: selfID != 0}
 	for depth := 0; depth < 32; depth++ {
@@ -332,7 +344,7 @@ func makeSlug(title, fallback string) string {
 	var b strings.Builder
 	prevHyphen := true
 	for _, r := range strings.ToLower(strings.TrimSpace(stripBidi(title))) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		if unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsDigit(r) {
 			b.WriteRune(r)
 			prevHyphen = false
 		} else if !prevHyphen {
@@ -472,14 +484,14 @@ func buildSnippet(text string, words []string) string {
 		return text
 	}
 	lower := strings.ToLower(text)
-	startByte := 0
+	// Small letters can take another number of bytes, but not another number of characters.
+	startRune := 0
 	for _, w := range words {
 		if idx := strings.Index(lower, w); idx >= 0 {
-			startByte = idx
+			startRune = utf8.RuneCountInString(lower[:idx])
 			break
 		}
 	}
-	startRune := utf8.RuneCountInString(text[:startByte])
 	from := max(0, startRune-40)
 	to := min(len(runes), from+180)
 	prefix := ""

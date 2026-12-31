@@ -22,12 +22,13 @@ import PrivacySettings from './PrivacySettings.vue'
 import RoleForm from './RoleForm.vue'
 import TeamForm from './TeamForm.vue'
 import TimesList from './TimesList.vue'
+import WidgetSettings from './WidgetSettings.vue'
 
 // Who works here, in which teams, and what each role may do. Only for administrators.
 const { t } = useI18n()
 const session = useSessionStore()
 const tab = ref<string>('people')
-useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }, { key: 'times', label: t('times.title') }, { key: 'privacy', label: t('privacy.title') }, { key: 'log', label: t('log.title') }], tab)
+useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }, { key: 'times', label: t('times.title') }, { key: 'privacy', label: t('privacy.title') }, { key: 'log', label: t('log.title') }, { key: 'widget', label: t('widget.title') }], tab)
 
 const typed = ref('')
 const search = useDelayed(typed)
@@ -146,6 +147,7 @@ const remove = () => api.DELETE('/api/greetwell/1/roles/{id}', { params: { path:
   <TabPanel tab="times" class="pt-4"><TimesList v-if="tab === 'times'" /></TabPanel>
   <TabPanel tab="privacy" class="pt-4"><PrivacySettings v-if="tab === 'privacy'" /></TabPanel>
   <TabPanel tab="log" class="pt-4"><LogList v-if="tab === 'log'" /></TabPanel>
+  <TabPanel tab="widget" class="pt-4"><WidgetSettings v-if="tab === 'widget'" /></TabPanel>
   <PersonForm v-model:open="editingPerson" :person="person" :roles="roles" @saved="changed" />
   <TeamForm v-model:open="editingTeam" :team="team" @saved="changed" />
   <ConfirmDialog v-model:open="deletingTeam" :title="t('team.deleteTeamTitle')" :text="t('team.deleteTeamText', { name: team?.name ?? '' })" :action="t('action.delete')" :act="removeTeam" @done="changed" />

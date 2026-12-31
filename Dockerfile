@@ -5,6 +5,7 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+COPY widget/ ../widget/
 # The build settings load the mock server, which reads the API contract.
 COPY api/openapi.json ../api/
 RUN npm run build
@@ -18,6 +19,8 @@ COPY internal/ internal/
 COPY web/embed.go web/
 COPY web/src/locales/ web/src/locales/
 COPY --from=web /src/web/dist/ web/dist/
+COPY widget/embed.go widget/
+COPY --from=web /src/widget/dist/ widget/dist/
 COPY LICENSE NOTICE ./
 COPY scripts/notices.sh scripts/
 RUN ./scripts/notices.sh /licenses

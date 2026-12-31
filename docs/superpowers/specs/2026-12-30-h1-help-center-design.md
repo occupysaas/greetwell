@@ -12,7 +12,7 @@ A team writes, orders, and publishes help articles organized into collections on
 
 1. **Editor:** Reuse Sophidora's Apache-2.0 ProseMirror editor approach (recorded with commit `5d10fd8fdd514fe9d8769a08bf2c52fdb221ac44` in `NOTICE`), kept decoupled from Sophidora's wiki-specific blocks, and paired with `internal/richtext.Clean` server-side HTML sanitization on every save so zero untrusted HTML reaches the public `/help/` site.
 2. **Permission:** Add a dedicated permission `write_help_center` ("Write and publish help articles"). An article is public, so not everyone who answers customers should be able to publish one. Administrators have it by default, and no other role has it at first (like shared replies in decision 41).
-3. **Migration number:** `0015_help_center.sql` (`0014` is reserved for R1 `#63`; re-check against `main` before merge).
+3. **Migration number:** `0017_help_center.sql`.
 
 ## Out of scope
 
@@ -25,7 +25,7 @@ A team writes, orders, and publishes help articles organized into collections on
 - **Signed-in teammates without `write_help_center`:** May read help centers, collections, and **published** articles (read-only in `/app/help` and `GET` endpoints). Draft articles are invisible to them (`404` on `GET /articles/{id}` and excluded from lists/search, matching decision 28). Every write operation (`POST`/`PUT`/`DELETE` on articles, collections, reordering, or help center settings) returns `403` (`action_forbidden`).
 - **Administrators and roles with `write_help_center`:** Full read (drafts and published) and full write/order/publish/unpublish/delete access across collections, articles, and help center settings.
 
-## Data model (`0015_help_center.sql`)
+## Data model (`0017_help_center.sql`)
 
 1. **`help_centers`**: seeded with default row `id = 1`, `identifier = 'help'`, `display_name = 'Help Center'`, `website_turned_on = true`, `default_locale = 'en'`.
 2. **`help_collections`**: `id`, `help_center_id`, `parent_id` (nullable self-FK, cycle-free), `name` (up to 255 chars), `description` (up to 2,000 chars), `slug` (unique per help center, URL-safe ASCII/Unicode slug with deterministic collision suffixing), `position` (`order` in Intercom API), `created_at`, `updated_at`, plus `live_changed('help_collection', 'id')` trigger.

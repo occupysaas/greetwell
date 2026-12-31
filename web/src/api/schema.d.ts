@@ -753,6 +753,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/widget/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Appearance, language and embed settings for the website widget */
+        get: operations["getWidgetSettings"];
+        /** Change the website widget appearance, languages, allowed origins or Intercom compatibility */
+        put: operations["changeWidgetSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/widget/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public configuration loaded by the embeddable website widget */
+        get: operations["getWidgetConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/greetwell/1/retention": {
         parameters: {
             query?: never;
@@ -976,6 +1011,93 @@ export interface paths {
         post?: never;
         /** Delete a help center article */
         delete: operations["deleteHelpArticle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List configured email mailboxes */
+        get: operations["listMailboxes"];
+        put?: never;
+        /** Add an email mailbox */
+        post: operations["createMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/mailboxes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an email mailbox */
+        put: operations["updateMailbox"];
+        post?: never;
+        /** Remove an email mailbox */
+        delete: operations["deleteMailbox"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/mailboxes/{id}/rotate-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a mailbox's inbound ingest token */
+        post: operations["rotateMailboxToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/mailboxes/ignored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List inbound emails that were ignored, with reasons */
+        get: operations["listIgnoredEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/mailboxes/{id}/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deliver a raw RFC 5322 email message into a mailbox */
+        post: operations["ingestMailboxEmail"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2306,8 +2428,16 @@ export interface components {
                 part: string;
                 name: string;
             }[];
+            /** @description Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation. */
+            emailParts: components["schemas"]["InboxEmailPart"][];
             /** @description Its response targets, the newest of each kind. */
             clocks: components["schemas"]["ResponseClock"][];
+        };
+        InboxEmailPart: {
+            part: string;
+            quotedHtml?: string;
+            droppedFiles?: string[];
+            sendError?: string;
         };
         /** @description What was written last, also if it is a note. */
         InboxMessage: {
@@ -2507,7 +2637,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed";
+        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed" | "mailbox_added" | "mailbox_changed" | "mailbox_deleted" | "widget_changed";
         /** @description Something that a teammate, the command line or the server did. */
         LogEntry: {
             id: string;
@@ -2692,6 +2822,110 @@ export interface components {
         };
         HelpOrder: {
             ids: string[];
+        };
+        WidgetSettingsInput: {
+            enabled: boolean;
+            accent_color: string;
+            background_color: string;
+            /** @enum {string} */
+            position: "left" | "right";
+            horizontal_padding: number;
+            vertical_padding: number;
+            title: string;
+            greeting: string;
+            /** @enum {string} */
+            default_language: "en" | "de" | "fr" | "pt-BR" | "he";
+            languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
+            allowed_origins: string[];
+            intercom_compat: boolean;
+        };
+        WidgetSettings: {
+            enabled: boolean;
+            accent_color: string;
+            background_color: string;
+            /** @enum {string} */
+            position: "left" | "right";
+            horizontal_padding: number;
+            vertical_padding: number;
+            title: string;
+            greeting: string;
+            /** @enum {string} */
+            default_language: "en" | "de" | "fr" | "pt-BR" | "he";
+            languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
+            allowed_origins: string[];
+            intercom_compat: boolean;
+        };
+        WidgetPublicConfig: {
+            enabled: boolean;
+            accent_color: string;
+            background_color: string;
+            /** @enum {string} */
+            position: "left" | "right";
+            horizontal_padding: number;
+            vertical_padding: number;
+            title: string;
+            greeting: string;
+            /** @enum {string} */
+            default_language: "en" | "de" | "fr" | "pt-BR" | "he";
+            languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
+            intercom_compat: boolean;
+            rtl_languages: string[];
+        };
+        /** @description A configured support email address. */
+        Mailbox: {
+            id: string;
+            name: string;
+            address: string;
+            reply_domain: string;
+            enabled: boolean;
+            is_default: boolean;
+            handoff_delay_seconds: number;
+            created_at: number;
+            updated_at: number;
+        };
+        MailboxWithToken: components["schemas"]["Mailbox"] & {
+            /** @description One-time bearer token for delivering inbound mail to this mailbox. */
+            ingest_token: string;
+        };
+        MailboxList: {
+            mailboxes: components["schemas"]["Mailbox"][];
+        };
+        MailboxInput: {
+            name: string;
+            address: string;
+            reply_domain?: string;
+            enabled?: boolean;
+            is_default?: boolean;
+            handoff_delay_seconds?: number;
+        };
+        /** @enum {string} */
+        IgnoredEmailReason: "auto_submitted" | "precedence" | "bounce" | "notification_reply" | "self_sender" | "blocked_contact" | "empty_body" | "parse_error";
+        IgnoredEmail: {
+            id: string;
+            mailbox_id: string | null;
+            message_id: string;
+            from_address: string;
+            to_address: string;
+            subject: string;
+            reason: components["schemas"]["IgnoredEmailReason"];
+            detail: string;
+            created_at: number;
+        };
+        IgnoredEmailList: {
+            ignored_emails: components["schemas"]["IgnoredEmail"][];
+            next: string | null;
+        };
+        InboundEmailInput: {
+            /** @description Raw RFC 5322 email message. */
+            raw: string;
+        };
+        InboundEmailResult: {
+            /** @enum {string} */
+            status: "created" | "replied" | "duplicate" | "ignored";
+            conversation_id?: string;
+            part_id?: string;
+            reason?: components["schemas"]["IgnoredEmailReason"];
+            ignored_id?: string;
         };
         addressable_list: {
             type?: string;
@@ -7199,6 +7433,124 @@ export interface operations {
             };
         };
     };
+    getWidgetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetSettings"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeWidgetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The updated widget settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetSettings"];
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWidgetConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Safe public widget appearance and language configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetPublicConfig"];
+                };
+            };
+            /** @description The request origin is not in the configured allowed origins list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getRetention: {
         parameters: {
             query?: never;
@@ -7865,7 +8217,7 @@ export interface operations {
                 q?: string;
                 state?: "draft" | "published";
                 collectionId?: string;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -8145,6 +8497,368 @@ export interface operations {
             };
             /** @description There is no such article. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMailboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxList"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can see mailboxes. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailboxInput"];
+            };
+        };
+        responses: {
+            /** @description The new mailbox and its one-time inbound ingest token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxWithToken"];
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can add mailboxes. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailboxInput"];
+            };
+        };
+        responses: {
+            /** @description The updated mailbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailbox"];
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can change mailboxes. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such mailbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can remove mailboxes. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such mailbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rotateMailboxToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox with its new one-time ingest token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxWithToken"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can rotate mailbox tokens. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such mailbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listIgnoredEmails: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                mailbox_id?: string;
+                reason?: components["schemas"]["IgnoredEmailReason"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ignored emails, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IgnoredEmailList"];
+                };
+            };
+            /** @description A query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can inspect ignored emails. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ingestMailboxEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboundEmailInput"];
+                "message/rfc822": string;
+            };
+        };
+        responses: {
+            /** @description The message was processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundEmailResult"];
+                };
+            };
+            /** @description The email message could not be parsed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The mailbox ingest token is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The mailbox is disabled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The email message is too large. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2,14 +2,17 @@ package articles
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"errors"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/richtext"
 )
 
@@ -105,7 +108,7 @@ h1 { font-size: 2rem; margin-bottom: 0.75rem; }
   font-weight: 700;
   border: 2px solid var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: light-dark(#ffffff, #121212);
   cursor: pointer;
 }
 .grid {
@@ -287,6 +290,9 @@ var publicTmpl = template.Must(template.New("help").Parse(`<!DOCTYPE html>
       <h1>{{.Article.Title}}</h1>
       {{- if .Article.Description}}<p class="lead">{{.Article.Description}}</p>{{end}}
       <article class="body">{{.BodyHTML}}</article>
+      {{- else if eq .Kind "error"}}
+      <h1>Something went wrong</h1>
+      <p class="lead">Please try again in a moment.</p>
       {{- else}}
       <h1>Page not found</h1>
       <p class="lead">This help center page does not exist or is not published.</p>
@@ -353,12 +359,25 @@ func (s *Service) renderPublic(w http.ResponseWriter, status int, data publicPag
 	_, _ = w.Write(buf.Bytes())
 }
 
+// publicError says that a page can't be shown now. "Not found" would make search engines
+// forget it.
+func (s *Service) publicError(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() == nil {
+		slog.Error("help center page failed", "path", r.URL.Path, "error", err)
+	}
+	s.renderPublic(w, http.StatusInternalServerError, publicPageData{Kind: "error", SiteName: "Help Center", PageTitle: "Something went wrong"})
+}
+
 func (s *Service) loadOnlineCenter(w http.ResponseWriter, r *http.Request) (helpCenterRow, bool) {
 	if s.DB == nil {
 		s.renderPublic(w, http.StatusNotFound, publicPageData{Kind: "notfound", SiteName: "Help Center", PageTitle: "Not found · Help Center"})
 		return helpCenterRow{}, false
 	}
 	hc, err := s.loadHelpCenter(r.Context(), defaultHelpCenterID)
+	if err != nil && !errors.Is(err, errHelpCenter) {
+		s.publicError(w, r, err)
+		return helpCenterRow{}, false
+	}
 	if err != nil || !hc.WebsiteTurnedOn {
 		name := "Help Center"
 		if err == nil && hc.DisplayName != "" {
@@ -433,22 +452,32 @@ func (s *Service) publicHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if query != "" {
 		words, err := searchWords(r.Context(), s.DB, query)
-		if err == nil && len(words) > 0 {
+		var tooLong *httpapi.Error
+		if err != nil && !errors.As(err, &tooLong) {
+			s.publicError(w, r, err)
+			return
+		}
+		if len(words) > 0 {
 			rows, err := s.DB.Query(r.Context(), `SELECT title, slug, description, body_text
 				FROM help_articles
 				WHERE help_center_id = $1 AND state = 'published'
 				  AND search_words @@ $2::text::tsquery
 				ORDER BY ts_rank(search_words, $2::text::tsquery) DESC, position, id
 				LIMIT 50`, hc.ID, tsQuery(words, " & "))
-			if err == nil {
-				items, _ := pgx.CollectRows(rows, func(row pgx.CollectableRow) (publicArticleItem, error) {
-					var it publicArticleItem
-					var bodyText string
-					err := row.Scan(&it.Title, &it.Slug, &it.Description, &bodyText)
-					it.Snippet = buildSnippet(bodyText, words)
-					return it, err
-				})
-				data.Articles = items
+			if err != nil {
+				s.publicError(w, r, err)
+				return
+			}
+			data.Articles, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (publicArticleItem, error) {
+				var it publicArticleItem
+				var bodyText string
+				err := row.Scan(&it.Title, &it.Slug, &it.Description, &bodyText)
+				it.Snippet = buildSnippet(bodyText, words)
+				return it, err
+			})
+			if err != nil {
+				s.publicError(w, r, err)
+				return
 			}
 		}
 		data.PageTitle = "Search · " + hc.DisplayName
@@ -457,28 +486,39 @@ func (s *Service) publicHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	colls, err := s.listAllCollectionRows(r.Context())
-	if err == nil {
-		totals := visibleCollections(colls)
-		for _, c := range colls {
-			if c.HelpCenterID == hc.ID && c.ParentID == nil && totals[c.ID] > 0 {
-				c.PublishedCount = totals[c.ID]
-				data.Collections = append(data.Collections, c)
-			}
+	if err != nil {
+		s.publicError(w, r, err)
+		return
+	}
+	totals := visibleCollections(colls)
+	for _, c := range colls {
+		if c.HelpCenterID == hc.ID && c.ParentID == nil && totals[c.ID] > 0 {
+			c.PublishedCount = totals[c.ID]
+			data.Collections = append(data.Collections, c)
 		}
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT title, slug, description
-		FROM help_articles
-		WHERE help_center_id = $1 AND state = 'published' AND collection_id IS NULL
-		ORDER BY position, id
-		LIMIT 100`, hc.ID)
-	if err == nil {
-		data.Articles, _ = pgx.CollectRows(rows, func(row pgx.CollectableRow) (publicArticleItem, error) {
-			var it publicArticleItem
-			err := row.Scan(&it.Title, &it.Slug, &it.Description)
-			return it, err
-		})
+	data.Articles, err = s.publishedIn(r.Context(), hc.ID, nil)
+	if err != nil {
+		s.publicError(w, r, err)
+		return
 	}
 	s.renderPublic(w, http.StatusOK, data)
+}
+
+// publishedIn are the published articles of a collection, or those without one.
+func (s *Service) publishedIn(ctx context.Context, center int64, collection *int64) ([]publicArticleItem, error) {
+	rows, err := s.DB.Query(ctx, `SELECT title, slug, description
+		FROM help_articles
+		WHERE help_center_id = $1 AND collection_id IS NOT DISTINCT FROM $2 AND state = 'published'
+		ORDER BY position, id`, center, collection)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (publicArticleItem, error) {
+		var it publicArticleItem
+		err := row.Scan(&it.Title, &it.Slug, &it.Description)
+		return it, err
+	})
 }
 
 func (s *Service) publicCollection(w http.ResponseWriter, r *http.Request) {
@@ -491,13 +531,17 @@ func (s *Service) publicCollection(w http.ResponseWriter, r *http.Request) {
 	err := s.DB.QueryRow(r.Context(), `SELECT id, help_center_id, parent_id, name, description, slug, position, created_at, updated_at
 		FROM help_collections WHERE help_center_id = $1 AND slug = $2`, hc.ID, slug).Scan(
 		&coll.ID, &coll.HelpCenterID, &coll.ParentID, &coll.Name, &coll.Description, &coll.Slug, &coll.Position, &coll.CreatedAt, &coll.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) || err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		s.publicNotFound(w, r)
+		return
+	}
+	if err != nil {
+		s.publicError(w, r, err)
 		return
 	}
 	allColls, err := s.listAllCollectionRows(r.Context())
 	if err != nil {
-		s.publicNotFound(w, r)
+		s.publicError(w, r, err)
 		return
 	}
 	totals := visibleCollections(allColls)
@@ -508,17 +552,10 @@ func (s *Service) publicCollection(w http.ResponseWriter, r *http.Request) {
 			subs = append(subs, c)
 		}
 	}
-	artRows, err := s.DB.Query(r.Context(), `SELECT title, slug, description
-		FROM help_articles
-		WHERE help_center_id = $1 AND collection_id = $2 AND state = 'published'
-		ORDER BY position, id`, hc.ID, coll.ID)
-	var articles []publicArticleItem
-	if err == nil {
-		articles, _ = pgx.CollectRows(artRows, func(row pgx.CollectableRow) (publicArticleItem, error) {
-			var it publicArticleItem
-			err := row.Scan(&it.Title, &it.Slug, &it.Description)
-			return it, err
-		})
+	articles, err := s.publishedIn(r.Context(), hc.ID, &coll.ID)
+	if err != nil {
+		s.publicError(w, r, err)
+		return
 	}
 	// Never leak empty or draft-only collections to public visitors.
 	if len(articles) == 0 && len(subs) == 0 {
@@ -549,8 +586,12 @@ func (s *Service) publicArticle(w http.ResponseWriter, r *http.Request) {
 		WHERE help_center_id = $1 AND slug = $2 AND state = 'published'`, hc.ID, slug).Scan(
 		&a.ID, &a.HelpCenterID, &a.CollectionID, &a.AuthorID, &a.Title, &a.Slug, &a.Description,
 		&a.BodyHTML, &a.BodyText, &a.State, &a.Position, &a.PublishedAt, &a.CreatedAt, &a.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) || err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		s.publicNotFound(w, r)
+		return
+	}
+	if err != nil {
+		s.publicError(w, r, err)
 		return
 	}
 	var coll *collectionRow
@@ -600,31 +641,38 @@ func (s *Service) publicSitemap(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 	colls, err := s.listAllCollectionRows(r.Context())
-	if err == nil {
-		totals := visibleCollections(colls)
-		for _, c := range colls {
-			if c.HelpCenterID == hc.ID && totals[c.ID] > 0 {
-				set.URLs = append(set.URLs, sitemapURL{
-					Loc:     s.publicURL(r, "/help/collections/"+c.Slug),
-					LastMod: c.UpdatedAt.UTC().Format(time.RFC3339),
-				})
-			}
+	if err != nil {
+		s.publicError(w, r, err)
+		return
+	}
+	totals := visibleCollections(colls)
+	for _, c := range colls {
+		if c.HelpCenterID == hc.ID && totals[c.ID] > 0 {
+			set.URLs = append(set.URLs, sitemapURL{
+				Loc:     s.publicURL(r, "/help/collections/"+c.Slug),
+				LastMod: c.UpdatedAt.UTC().Format(time.RFC3339),
+			})
 		}
 	}
 	rows, err := s.DB.Query(r.Context(), `SELECT slug, updated_at
 		FROM help_articles
 		WHERE help_center_id = $1 AND state = 'published'
 		ORDER BY position, id`, hc.ID)
-	if err == nil {
-		var slug string
-		var updated time.Time
-		_, _ = pgx.ForEachRow(rows, []any{&slug, &updated}, func() error {
-			set.URLs = append(set.URLs, sitemapURL{
-				Loc:     s.publicURL(r, "/help/articles/"+slug),
-				LastMod: updated.UTC().Format(time.RFC3339),
-			})
-			return nil
+	if err != nil {
+		s.publicError(w, r, err)
+		return
+	}
+	var slug string
+	var updated time.Time
+	if _, err := pgx.ForEachRow(rows, []any{&slug, &updated}, func() error {
+		set.URLs = append(set.URLs, sitemapURL{
+			Loc:     s.publicURL(r, "/help/articles/"+slug),
+			LastMod: updated.UTC().Format(time.RFC3339),
 		})
+		return nil
+	}); err != nil {
+		s.publicError(w, r, err)
+		return
 	}
 	out, err := xml.MarshalIndent(set, "", "  ")
 	if err != nil {

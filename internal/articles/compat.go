@@ -635,6 +635,9 @@ func (s *Service) compatUpdateArticle(w http.ResponseWriter, r *http.Request, _ 
 	}
 	var updated articleRow
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if err := lockArticle(r.Context(), tx, id); err != nil {
+			return err
+		}
 		cur, err := s.loadArticleRow(r.Context(), tx, id, true)
 		if err != nil {
 			return err

@@ -48,6 +48,22 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   previewContactDeletion: { path: { id: contactId(1) } },
   exportContact: { path: { id: contactId(1) } },
   previewRetention: {},
+  changeWidgetSettings: {
+    body: {
+      enabled: true,
+      accent_color: '#1a56db',
+      background_color: '#ffffff',
+      position: 'right',
+      horizontal_padding: 20,
+      vertical_padding: 20,
+      title: 'Support',
+      greeting: 'Hi! How can we help?',
+      default_language: 'en',
+      languages: ['en', 'he'],
+      allowed_origins: ['https://example.com'],
+      intercom_compat: true,
+    },
+  },
   getContactDetails: { path: { id: contactId(1) } },
   MergeContact: { body: { from: contactId(5), into: contactId(1) } },
   listNotes: { path: { contact_id: contactId(1) } },
@@ -99,6 +115,11 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   changeHelpArticle: { path: { id: '71' }, body: { title: 'Brake check 2', state: 'published', bodyHtml: '<p>Check.</p>' } },
   deleteHelpArticle: { path: { id: '71' } },
   orderHelpArticles: { body: { ids: ['71', '72'] } },
+  createMailbox: { body: { name: 'Billing', address: 'billing@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: false, handoff_delay_seconds: 120 } },
+  updateMailbox: { path: { id: '61' }, body: { name: 'Support Desk', address: 'support@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: true, handoff_delay_seconds: 90 } },
+  deleteMailbox: { path: { id: '61' } },
+  rotateMailboxToken: { path: { id: '61' } },
+  ingestMailboxEmail: { path: { id: '61' }, body: { raw: 'From: rosa@example.com\r\nTo: support@example.com\r\nSubject: Hi\r\n\r\nHello\r\n' } },
 }
 const redirects = new Set<OperationId>(['startSingleSignOn', 'finishSingleSignOn', 'signedOut'])
 

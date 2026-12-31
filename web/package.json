@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --mode mock",
-    "build": "vite build",
+    "build": "vite build && node ../widget/build.mjs",
+    "build:widget": "node ../widget/build.mjs",
     "typecheck": "tsc --runExternalCode --noEmit",
     "check:locales": "node scripts/check-locales.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",

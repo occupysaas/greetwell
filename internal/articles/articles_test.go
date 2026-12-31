@@ -1,6 +1,7 @@
 package articles
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -10,6 +11,7 @@ func TestMakeSlugAndSanitize(t *testing.T) {
 		"Getting Started!":           "getting-started",
 		"  Two-Factor  Setup (2FA) ": "two-factor-setup-2fa",
 		"שלום עולם":                  "שלום-עולם",
+		"हिन्दी में":                 "हिन्दी-में",
 		"   !!!   ":                  "article",
 		"Safe\u202eBidi\u200fTitle":  "safebidititle",
 	} {
@@ -24,5 +26,16 @@ func TestMakeSlugAndSanitize(t *testing.T) {
 	}
 	if textOut == "" {
 		t.Errorf("sanitizeBody text is empty")
+	}
+}
+
+// A capital letter and its small one can differ in length.
+func TestSnippetWithLettersOfOtherLengths(t *testing.T) {
+	t.Parallel()
+	for _, letter := range []string{"Ⱥ", "İ", "K", "ẞ"} {
+		text := strings.Repeat(letter+" ", 200) + "brake " + strings.Repeat("x ", 100)
+		if got := buildSnippet(text, []string{"brake"}); !strings.Contains(got, "brake") {
+			t.Errorf("the snippet after %s lacks the word: %q", letter, got)
+		}
 	}
 }

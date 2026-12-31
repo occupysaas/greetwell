@@ -28,7 +28,7 @@ func (s *site) role(ada *client, conversations string, permissions ...string) st
 
 // open are the operations that need no right, only an account or not even that. Think
 // twice before adding one: everything else refuses someone whose role allows nothing.
-var open = regexp.MustCompile(`^(GET (/api/greetwell/1/response-times|/widget/help/search|/articles|/articles/\{article_id\}|/articles/search|/help_center/collections|/help_center/collections/\{collection_id\}|/help_center/help_centers|/help_center/help_centers/\{help_center_id\}|/api/greetwell/1/help/(center|collections|articles|articles/\{id\}))|\w+ (/healthz|/me|/admins|/admins/\{admin_id\}(/away)?|/teams|/teams/\{team_id\}|/api/greetwell/1/(session|tokens|tokens/\{id\}|sign-in|oidc/.*|live|presence/\{id\})))$`)
+var open = regexp.MustCompile(`^(GET (/api/greetwell/1/response-times|/widget/config|/widget/help/search|/articles|/articles/\{article_id\}|/articles/search|/help_center/collections|/help_center/collections/\{collection_id\}|/help_center/help_centers|/help_center/help_centers/\{help_center_id\}|/api/greetwell/1/help/(center|collections|articles|articles/\{id\}))|POST /api/greetwell/1/mailboxes/\{id\}/inbound|\w+ (/healthz|/me|/admins|/admins/\{admin_id\}(/away)?|/teams|/teams/\{team_id\}|/api/greetwell/1/(session|tokens|tokens/\{id\}|sign-in|oidc/.*|live|presence/\{id\})))$`)
 
 func TestEveryOperationAsksForRights(t *testing.T) {
 	t.Parallel()
