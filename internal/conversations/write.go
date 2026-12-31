@@ -430,8 +430,14 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 			if p.public {
 				t.waitingSince, t.read = nil, true
 			}
-			_, err := t.add(ctx, tx, p)
-			return err
+			partID, err := t.add(ctx, tx, p)
+			if err != nil {
+				return err
+			}
+			if p.public && p.kind != "note" && s.OnPublicReply != nil {
+				return s.OnPublicReply(ctx, tx, t.id, partID)
+			}
+			return nil
 		})
 	}
 
@@ -478,7 +484,13 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 				return err
 			}
 		}
-		return t.handOver(ctx, tx)
+		if err := t.handOver(ctx, tx); err != nil {
+			return err
+		}
+		if s.OnCustomerActivity != nil {
+			return s.OnCustomerActivity(ctx, tx, t.id)
+		}
+		return nil
 	})
 }
 
@@ -637,8 +649,14 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 				p.kind = "assign_and_reopen"
 			}
 		}
-		_, err := t.add(ctx, tx, p)
-		return err
+		partID, err := t.add(ctx, tx, p)
+		if err != nil {
+			return err
+		}
+		if p.public && p.kind != "note" && p.author.kind == "admin" && s.OnPublicReply != nil {
+			return s.OnPublicReply(ctx, tx, t.id, partID)
+		}
+		return nil
 	})
 }
 
@@ -802,8 +820,20 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if _, err := tx.Exec(ctx, "DELETE FROM notifications WHERE part_id = $1", partID); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, "UPDATE email_messages SET quoted_html = NULL WHERE part_id = $1", partID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "UPDATE email_outbox SET cancelled_at = now(), last_error = 'redacted' WHERE part_id = $1 AND sent_at IS NULL AND cancelled_at IS NULL", partID); err != nil {
+			return err
+		}
 		if body.Type == "source" {
 			if _, err := tx.Exec(ctx, "UPDATE conversations SET subject = '' WHERE id = $1", id); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "UPDATE email_messages SET subject = '' WHERE conversation_id = $1", id); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "UPDATE email_outbox SET subject = '' WHERE conversation_id = $1", id); err != nil {
 				return err
 			}
 		}
