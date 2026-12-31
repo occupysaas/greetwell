@@ -144,8 +144,9 @@ type row struct {
 	// Mentioned says that a note mentions who asks, and they haven't looked yet.
 	Mentioned bool `json:"mentioned"`
 	// Notified says that who asks has unread notifications about it.
-	Notified   bool        `json:"notified"`
-	Mentions   []mention   `json:"mentions"`
+	Notified bool      `json:"notified"`
+	Mentions []mention `json:"mentions"`
+	// EmailParts are only looked up for one conversation: quoted texts can be long.
 	EmailParts []emailPart `json:"emailParts"`
 	// Clocks are about the response targets: the newest of each kind.
 	Clocks []sla.Shown `json:"clocks"`
@@ -169,23 +170,7 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 					AND (p.body IS NOT NULL OR p.kind IN ('source', 'comment', 'note', 'quick_reply')) ORDER BY p.created_at DESC, p.id DESC LIMIT 1),
 			EXISTS (SELECT FROM mentions m WHERE m.conversation_id = c.id AND m.person = %[5]d AND m.seen_at IS NULL),
 			EXISTS (SELECT FROM notifications n WHERE n.conversation_id = c.id AND n.person = %[5]d AND n.read_at IS NULL),
-			coalesce((SELECT jsonb_agg(jsonb_build_object('part', m.part_id::text, 'name', m.name) ORDER BY m.part_id, m.name) FROM mentions m WHERE m.conversation_id = c.id), '[]'),
-			coalesce((SELECT jsonb_agg(ep ORDER BY ep_part) FROM (
-				SELECT em.part_id AS ep_part,
-					jsonb_strip_nulls(jsonb_build_object(
-						'part', em.part_id::text,
-						'quotedHtml', nullif(em.quoted_html, ''),
-						'droppedFiles', CASE WHEN cardinality(em.dropped_files) > 0 THEN to_jsonb(em.dropped_files) END
-					)) AS ep
-				FROM email_messages em
-				WHERE em.conversation_id = c.id AND (coalesce(em.quoted_html, '') <> '' OR cardinality(em.dropped_files) > 0)
-				UNION ALL
-				SELECT eo.part_id AS ep_part,
-					jsonb_build_object('part', eo.part_id::text, 'sendError', eo.last_error) AS ep
-				FROM email_outbox eo
-				WHERE eo.conversation_id = c.id AND eo.sent_at IS NULL AND eo.cancelled_at IS NOT NULL
-					AND eo.last_error <> '' AND eo.last_error NOT IN ('redacted', 'dropped after backup restore')
-			) eps), '[]')
+			coalesce((SELECT jsonb_agg(jsonb_build_object('part', m.part_id::text, 'name', m.name) ORDER BY m.part_id, m.name) FROM mentions m WHERE m.conversation_id = c.id), '[]')
 		FROM picked c LEFT JOIN users u ON u.number = c.assignee LEFT JOIN teams t ON t.id = c.team
 		ORDER BY c.key %[3]s, c.id %[3]s`, condition, key, direction, most, u.Number), args...)
 	if err != nil {
@@ -195,7 +180,8 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
-		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.EmailParts)
+		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions)
+		c.EmailParts = []emailPart{}
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
 	})
@@ -271,6 +257,16 @@ func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) 
 	}
 	if len(found) == 0 {
 		return errConversation
+	}
+	if err := s.DB.QueryRow(r.Context(), `SELECT coalesce(jsonb_agg(about ORDER BY part), '[]') FROM (
+			SELECT part_id AS part, jsonb_strip_nulls(jsonb_build_object('part', part_id::text, 'quotedHtml', nullif(quoted_html, ''),
+				'droppedFiles', CASE WHEN cardinality(dropped_files) > 0 THEN to_jsonb(dropped_files) END)) AS about
+			FROM email_messages WHERE conversation_id = $1 AND (quoted_html <> '' OR cardinality(dropped_files) > 0)
+			UNION ALL
+			SELECT part_id, jsonb_build_object('part', part_id::text, 'sendError', last_error)
+			FROM email_outbox WHERE conversation_id = $1 AND sent_at IS NULL AND cancelled_at IS NOT NULL
+				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')) parts`, id).Scan(&found[0].EmailParts); err != nil {
+		return err
 	}
 	httpapi.JSON(w, http.StatusOK, found[0])
 	return nil

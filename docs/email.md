@@ -79,10 +79,10 @@ a routing rule that delivers a copy to Postfix.
 
 ### Save the mailbox token
 
-Create `/etc/greetwell-inbound.env` readable only by the pipe user (`nobody` or a dedicated
-`greetwell-mail` user):
+Create a user for the script, and a file with the token that only this user can read:
 
 ```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin greetwell-mail
 install -d -m 750 -o root -g greetwell-mail /etc/greetwell
 cat <<'EOF' > /etc/greetwell/inbound-1.env
 GREETWELL_INBOUND_URL=https://support.example.com/api/greetwell/1/mailboxes/1/inbound
@@ -112,32 +112,41 @@ http_code=$(curl -sS --max-time 30 \
   "${GREETWELL_INBOUND_URL}") || exit 75
 
 # 2xx: delivered (created, replied, duplicate, or recorded in ignored_emails).
-# 4xx: permanent failure (wrong token or disabled mailbox) — do not retry forever.
-# 5xx: temporary failure — exit 75 (EX_TEMPFAIL) so Postfix queues and retries.
+# 400 and 413: this email is empty or too large, so the sender gets it back.
+# Anything else, such as a wrong token or a disabled mailbox, can be put right: exit 75
+# (EX_TEMPFAIL) makes Postfix keep the email and try again, for 5 days unless you change it.
 case "$http_code" in
-  2*) exit 0 ;;
-  5*) exit 75 ;;
-  *)  exit 69 ;;
+  2*)      exit 0 ;;
+  400|413) exit 69 ;;
+  *)       exit 75 ;;
 esac
 ```
 
 ### Configure Postfix for `support@…` and `reply+…`
 
 In `/etc/postfix/main.cf`, enable `+` sub-addressing so every `reply+<conversation>-<sig>@mail.example.com`
-address matches `reply@mail.example.com`:
+address matches `reply@mail.example.com`. The `D` flag below needs one recipient at a time:
 
 ```text
 recipient_delimiter = +
 relay_domains = mail.example.com
+relay_recipient_maps = hash:/etc/postfix/transport
 transport_maps = hash:/etc/postfix/transport
+greetwell_destination_recipient_limit = 1
+message_size_limit = 26214400
 ```
 
-In `/etc/postfix/transport`, route both the support address and `reply@mail.example.com` to the
-`greetwell` pipe transport:
+Only the addresses in the transport map are accepted then. If the `MX` record of `example.com`
+itself points to this server, add `example.com` to `relay_domains` as well. Then all its other
+addresses are refused, so only do that when it has none.
+
+In `/etc/postfix/transport`, route the support address, the address that it is forwarded to, and
+`reply@mail.example.com` to the `greetwell` pipe transport:
 
 ```text
-support@example.com     greetwell:
-reply@mail.example.com  greetwell:
+support@example.com       greetwell:
+support@mail.example.com  greetwell:
+reply@mail.example.com    greetwell:
 ```
 
 Compile the map:

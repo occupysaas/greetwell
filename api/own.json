@@ -5599,7 +5599,7 @@
           },
           "emailParts": {
             "type": "array",
-            "description": "Email details per part: folded quoted text, files dropped over limits, or delivery errors.",
+            "description": "Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.",
             "items": {
               "$ref": "#/components/schemas/InboxEmailPart"
             }

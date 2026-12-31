@@ -3045,7 +3045,7 @@ type FoundConversation struct {
 		Name  *string `json:"name"`
 	} `json:"contacts"`
 
-	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors.
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
 	EmailParts []InboxEmailPart `json:"emailParts"`
 
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
@@ -3164,7 +3164,7 @@ type InboxItem struct {
 		Name  *string `json:"name"`
 	} `json:"contacts"`
 
-	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors.
+	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
 	EmailParts []InboxEmailPart `json:"emailParts"`
 	Id         string           `json:"id"`
 	Last       *InboxMessage    `json:"last"`

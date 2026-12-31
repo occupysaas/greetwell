@@ -32,6 +32,8 @@ const (
 	maxSubject   = 500
 	maxBodyRunes = 100_000
 	maxMessageID = 512
+
+	mostReferences = 50
 )
 
 // ParsedMessage is a structured, sanitized view of an inbound RFC 5322 email.
@@ -80,9 +82,11 @@ func ParseRaw(raw []byte) (ParsedMessage, error) {
 		out.FromName = cleanHeaderLine(decodeRFC2047(fromList[0].Name), 200)
 	}
 	if toList, err := parseAddressList(msg.Header.Get("To")); err == nil {
+		seen := map[string]bool{}
 		for _, a := range toList {
 			addr := strings.ToLower(strings.TrimSpace(a.Address))
-			if addr != "" && !slices.Contains(out.ToAddresses, addr) {
+			if addr != "" && !seen[addr] {
+				seen[addr] = true
 				out.ToAddresses = append(out.ToAddresses, addr)
 			}
 		}
@@ -386,23 +390,25 @@ func normalizeMessageID(raw string) string {
 
 func parseReferences(headers []string) []string {
 	var ids []string
-	for _, h := range headers {
+	for _, h := range headers[max(0, len(headers)-mostReferences):] {
 		matches := msgIDPattern.FindAllStringSubmatch(h, -1)
 		if len(matches) > 0 {
-			for _, m := range matches {
+			// Each is looked for in the database. The newest are last.
+			for _, m := range matches[max(0, len(matches)-mostReferences):] {
 				if id := normalizeMessageID(m[1]); id != "" && !slices.Contains(ids, id) {
 					ids = append(ids, id)
 				}
 			}
 			continue
 		}
-		for _, tok := range strings.Fields(h) {
+		words := strings.Fields(h)
+		for _, tok := range words[max(0, len(words)-mostReferences):] {
 			if id := normalizeMessageID(tok); id != "" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
 	}
-	return ids
+	return ids[max(0, len(ids)-mostReferences):]
 }
 
 func parseAddressList(raw string) ([]*netmail.Address, error) {
@@ -421,6 +427,7 @@ func parseAddressList(raw string) ([]*netmail.Address, error) {
 
 func collectEnvelopeRecipients(h netmail.Header) []string {
 	var out []string
+	seen := map[string]bool{}
 	add := func(raw string) {
 		list, err := parseAddressList(raw)
 		if err != nil {
@@ -428,7 +435,8 @@ func collectEnvelopeRecipients(h netmail.Header) []string {
 		}
 		for _, a := range list {
 			addr := strings.ToLower(strings.TrimSpace(a.Address))
-			if addr != "" && !slices.Contains(out, addr) {
+			if addr != "" && !seen[addr] {
+				seen[addr] = true
 				out = append(out, addr)
 			}
 		}
@@ -459,9 +467,24 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 	cutAt := len(lines)
 	isQuote := false
 
-	hasFreshBefore := func(idx int) bool {
-		return strings.TrimSpace(strings.Join(lines[:idx], "\n")) != ""
+	// An email can have millions of lines, so what is above and below a line is worked
+	// out once and not again for each.
+	firstText, lastQuoted, lastOther := len(lines), -1, -1
+	for i, line := range lines {
+		switch t := strings.TrimSpace(line); {
+		case t == "":
+			continue
+		case strings.HasPrefix(t, ">"):
+			lastQuoted = i
+		default:
+			lastOther = i
+		}
+		firstText = min(firstText, i)
 	}
+	hasFreshBefore := func(i int) bool { return firstText < i }
+	// onlyQuoted says whether everything from line i on is quoted or blank, so that an
+	// answer below or between quoted lines stays in the message.
+	onlyQuoted := func(i int) bool { return lastOther < i && i <= lastQuoted }
 
 	for i := 0; i < len(lines); i++ {
 		trimmed := strings.TrimSpace(lines[i])
@@ -481,7 +504,7 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 		}
 
 		if plainOnWrotePattern.MatchString(trimmed) {
-			if isTrailingPlainQuote(lines[i+1:]) {
+			if onlyQuoted(i + 1) {
 				cutAt = i
 				isQuote = true
 				break
@@ -491,7 +514,7 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 		// Wrapped "On <date>\n<person> wrote:" across two lines.
 		if i+1 < len(lines) && strings.HasPrefix(strings.ToLower(trimmed), "on ") &&
 			strings.HasSuffix(strings.ToLower(strings.TrimSpace(lines[i+1])), "wrote:") {
-			if isTrailingPlainQuote(lines[i+2:]) {
+			if onlyQuoted(i + 2) {
 				cutAt = i
 				isQuote = true
 				break
@@ -513,7 +536,7 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 			}
 		}
 		// Trailing block of '>' quoted lines with nothing non-quoted below it.
-		if strings.HasPrefix(trimmed, ">") && allQuotedOrBlank(lines[i:]) {
+		if strings.HasPrefix(trimmed, ">") && onlyQuoted(i) {
 			cutAt = i
 			isQuote = true
 			break
@@ -525,13 +548,6 @@ func splitPlainQuote(text string) (fresh, quoted string) {
 		quoted = strings.TrimSpace(strings.Join(lines[cutAt:], "\n"))
 	}
 	return fresh, quoted
-}
-
-// isTrailingPlainQuote returns true when the lines following "On ... wrote:"
-// are purely quoted ('>') or blank — preventing bottom-posted or inline replies
-// beneath/between quoted lines from being stripped.
-func isTrailingPlainQuote(lines []string) bool {
-	return allQuotedOrBlank(lines)
 }
 
 func looksLikeShortSignature(lines []string) bool {
@@ -554,21 +570,6 @@ func looksLikeShortSignature(lines []string) bool {
 	return nonBlank > 0
 }
 
-func allQuotedOrBlank(lines []string) bool {
-	sawQuote := false
-	for _, l := range lines {
-		t := strings.TrimSpace(l)
-		if t == "" {
-			continue
-		}
-		if !strings.HasPrefix(t, ">") {
-			return false
-		}
-		sawQuote = true
-	}
-	return sawQuote
-}
-
 func splitHTMLQuote(rawHTML string) (fresh, quoted string) {
 	body := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
 	nodes, err := html.ParseFragment(strings.NewReader(rawHTML), body)
@@ -579,116 +580,135 @@ func splitHTMLQuote(rawHTML string) (fresh, quoted string) {
 	for _, n := range nodes {
 		root.AppendChild(n)
 	}
-	var quotedNodes []*html.Node
-	extractQuotedNodes(root, &quotedNodes)
+	split := newQuoteSplitter(root)
+	split.walk(root, false)
 
 	var freshBuf bytes.Buffer
 	for c := root.FirstChild; c != nil; c = c.NextSibling {
 		_ = html.Render(&freshBuf, c)
 	}
 	var quotedBuf bytes.Buffer
-	for _, q := range quotedNodes {
+	for _, q := range split.quoted {
 		_ = html.Render(&quotedBuf, q)
 	}
 	return freshBuf.String(), quotedBuf.String()
 }
 
-func extractQuotedNodes(parent *html.Node, quoted *[]*html.Node) {
+// quoteSplitter takes the quotes and signatures out of an email. An email can have very
+// many tags, so what the decisions need is worked out once for all of them.
+type quoteSplitter struct {
+	quoted []*html.Node
+	// own are the nodes with text that isn't in a quote or signature inside them.
+	own map[*html.Node]bool
+	// span is where the text of a node is in the text of the whole email.
+	span map[*html.Node][2]int
+	// Where these are in the text.
+	forwarded, original, from []int
+	// before says that there is text above, in what stays.
+	before bool
+}
+
+func newQuoteSplitter(root *html.Node) *quoteSplitter {
+	s := &quoteSplitter{own: map[*html.Node]bool{}, span: map[*html.Node][2]int{}}
+	var text strings.Builder
+	var look func(*html.Node) bool
+	look = func(n *html.Node) (own bool) {
+		start := text.Len()
+		if n.Type == html.TextNode {
+			text.WriteString(strings.ToLower(n.Data))
+			own = strings.TrimSpace(n.Data) != ""
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			own = look(c) || own
+		}
+		if n.Type == html.ElementNode {
+			if kind := classifyHTMLNode(n); kind == htmlNodeQuote || kind == htmlNodeSignature {
+				own = false
+			}
+		}
+		s.own[n], s.span[n] = own, [2]int{start, text.Len()}
+		return own
+	}
+	look(root)
+	all := text.String()
+	s.forwarded, s.original, s.from = places(all, "forwarded message"), places(all, "original message"), places(all, "from:")
+	return s
+}
+
+func places(text, word string) (at []int) {
+	for from := 0; ; {
+		i := strings.Index(text[from:], word)
+		if i < 0 {
+			return at
+		}
+		at = append(at, from+i)
+		from += i + len(word)
+	}
+}
+
+// has says whether the text of n has a word of this length at one of these places.
+func (s *quoteSplitter) has(n *html.Node, at []int, length int) bool {
+	span := s.span[n]
+	i, _ := slices.BinarySearch(at, span[0])
+	return i < len(at) && at[i]+length <= span[1]
+}
+
+func (s *quoteSplitter) isForwarded(n *html.Node) bool {
+	return s.has(n, s.forwarded, len("forwarded message")) ||
+		!s.before && s.has(n, s.original, len("original message")) && s.has(n, s.from, len("from:"))
+}
+
+// walk goes through what is in parent. after says that the customer wrote something below it.
+func (s *quoteSplitter) walk(parent *html.Node, after bool) {
+	var last *html.Node // the last child with text of the customer
+	for c := parent.LastChild; c != nil; c = c.PrevSibling {
+		if s.own[c] {
+			last = c
+			break
+		}
+	}
+	below := after || last != nil
 	for c := parent.FirstChild; c != nil; {
 		next := c.NextSibling
+		if c == last {
+			below = after
+		}
+		if c.Type == html.TextNode {
+			s.before = s.before || strings.TrimSpace(c.Data) != ""
+		}
 		if c.Type == html.ElementNode {
 			switch classifyHTMLNode(c) {
 			case htmlNodeQuote:
-				// Only fold a quote node when it is NOT a forwarded message
-				// AND there is no reply text after it (preserving bottom-posted
-				// and inline replies between quotes).
-				if !isForwardedHTML(c) && !hasTrailingMeaningfulContent(c) {
+				// A forwarded email is what the customer wants to show, and an answer
+				// can be below or between quotes.
+				if !below && !s.isForwarded(c) {
 					parent.RemoveChild(c)
-					*quoted = append(*quoted, c)
+					s.quoted = append(s.quoted, c)
 					c = next
 					continue
 				}
 			case htmlNodeSignature:
-				if !hasTrailingMeaningfulContent(c) {
+				if !below {
 					parent.RemoveChild(c)
 					c = next
 					continue
 				}
 			case htmlNodeCutRest:
-				if !isForwardedHTML(c) && hasPrecedingMeaningfulContent(c) {
-					// Outlook #appendonsend / #divRplyFwdMsg marks trailing quote.
+				if s.before && !s.isForwarded(c) {
+					// In Outlook, everything from here on is the quote.
 					for cur := c; cur != nil; {
-						n2 := cur.NextSibling
+						following := cur.NextSibling
 						parent.RemoveChild(cur)
-						*quoted = append(*quoted, cur)
-						cur = n2
+						s.quoted = append(s.quoted, cur)
+						cur = following
 					}
 					return
 				}
 			}
-			extractQuotedNodes(c, quoted)
+			s.walk(c, below)
 		}
 		c = next
 	}
-}
-
-func isForwardedHTML(n *html.Node) bool {
-	text := strings.ToLower(extractNodeText(n))
-	return strings.Contains(text, "forwarded message") ||
-		strings.Contains(text, "begin forwarded message") ||
-		strings.Contains(text, "original message") && strings.Contains(text, "from:") && !hasPrecedingMeaningfulContent(n)
-}
-
-func hasTrailingMeaningfulContent(n *html.Node) bool {
-	for cur := n; cur != nil; cur = cur.Parent {
-		for sib := cur.NextSibling; sib != nil; sib = sib.NextSibling {
-			if nodeHasNonQuoteText(sib) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func hasPrecedingMeaningfulContent(n *html.Node) bool {
-	for cur := n; cur != nil; cur = cur.Parent {
-		for sib := cur.PrevSibling; sib != nil; sib = sib.PrevSibling {
-			if strings.TrimSpace(extractNodeText(sib)) != "" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func nodeHasNonQuoteText(n *html.Node) bool {
-	if n.Type == html.TextNode {
-		return strings.TrimSpace(n.Data) != ""
-	}
-	if n.Type != html.ElementNode {
-		return false
-	}
-	kind := classifyHTMLNode(n)
-	if kind == htmlNodeQuote || kind == htmlNodeSignature {
-		return false
-	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if nodeHasNonQuoteText(c) {
-			return true
-		}
-	}
-	return false
-}
-
-func extractNodeText(n *html.Node) string {
-	if n.Type == html.TextNode {
-		return n.Data
-	}
-	var b strings.Builder
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		b.WriteString(extractNodeText(c))
-	}
-	return b.String()
 }
 
 type htmlNodeKind int

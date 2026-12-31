@@ -2251,7 +2251,7 @@ export interface components {
                 part: string;
                 name: string;
             }[];
-            /** @description Email details per part: folded quoted text, files dropped over limits, or delivery errors. */
+            /** @description Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation. */
             emailParts: components["schemas"]["InboxEmailPart"][];
             /** @description Its response targets, the newest of each kind. */
             clocks: components["schemas"]["ResponseClock"][];

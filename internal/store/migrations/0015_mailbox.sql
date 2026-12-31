@@ -95,7 +95,24 @@ CREATE FUNCTION forget_contact_email() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     their_parts   bigint[];
     their_sources bigint[];
+    successor     contacts;
 BEGIN
+    -- After a merge, everything belongs to the other contact, and so do the answers that wait.
+    SELECT c.* INTO successor FROM merged_contacts m JOIN contacts c ON c.id = m.into_id WHERE m.id = OLD.id;
+    IF FOUND THEN
+        -- Without an address of its own, it gets this one. Otherwise nobody has this one any more.
+        IF successor.email <> OLD.email THEN
+            UPDATE email_messages
+            SET from_address = CASE WHEN lower(from_address) = OLD.email THEN successor.email ELSE from_address END,
+                to_addresses = ARRAY(SELECT CASE WHEN lower(a) = OLD.email THEN successor.email ELSE a END FROM unnest(to_addresses) WITH ORDINALITY AS t (a, n) ORDER BY n)
+            WHERE conversation_id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = successor.id)
+                AND (lower(from_address) = OLD.email OR OLD.email = ANY (SELECT lower(a) FROM unnest(to_addresses) AS a));
+            UPDATE email_outbox SET to_address = successor.email
+            WHERE lower(to_address) = OLD.email AND conversation_id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = successor.id);
+        END IF;
+        RETURN OLD;
+    END IF;
+
     SELECT array_agg(id) INTO their_parts FROM conversation_parts WHERE contact_id = OLD.id;
     SELECT array_agg(conversation_id) INTO their_sources FROM conversation_parts WHERE contact_id = OLD.id AND kind = 'source';
 
@@ -121,10 +138,14 @@ BEGIN
                 (SELECT array_agg(a) FROM unnest(to_addresses) AS a WHERE lower(a) <> OLD.email),
                 '{}'
             )
-        WHERE lower(from_address) = OLD.email
-            OR EXISTS (SELECT 1 FROM unnest(to_addresses) AS a WHERE lower(a) = OLD.email);
+        WHERE (lower(from_address) = OLD.email OR EXISTS (SELECT 1 FROM unnest(to_addresses) AS a WHERE lower(a) = OLD.email))
+            -- Leads can share an address.
+            AND NOT EXISTS (SELECT FROM conversation_contacts l JOIN contacts c ON c.id = l.contact_id
+                WHERE l.conversation_id = email_messages.conversation_id AND c.id <> OLD.id AND c.email = OLD.email);
 
-        DELETE FROM email_outbox WHERE lower(to_address) = OLD.email;
+        DELETE FROM email_outbox WHERE lower(to_address) = OLD.email
+            AND NOT EXISTS (SELECT FROM conversation_contacts l JOIN contacts c ON c.id = l.contact_id
+                WHERE l.conversation_id = email_outbox.conversation_id AND c.id <> OLD.id AND c.email = OLD.email);
         DELETE FROM ignored_emails WHERE lower(from_address) = OLD.email OR lower(to_address) = OLD.email;
     END IF;
     RETURN OLD;
