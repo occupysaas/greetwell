@@ -29,6 +29,7 @@ test('admin customizes website widget, sees audit entry, and resets cleanly', as
   const member = await colleague(browser, baseURL!)
   const forbidden = await member.request.get('/api/greetwell/1/widget/settings')
   expect(forbidden.status()).toBe(403)
+  expect((await member.request.get('/api/greetwell/1/widget/secrets')).status()).toBe(403)
   await member.context().close()
 
   // Edit widget settings via modal, verify audit log, then restore defaults.
@@ -63,6 +64,73 @@ test('admin customizes website widget, sees audit entry, and resets cleanly', as
   await form.getByLabel('Read window.intercomSettings').uncheck()
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(form).toHaveCount(0)
+})
+
+test('admin sees each widget signing secret once and can delete it', async ({ page }) => {
+  await open(page, '/app/team')
+  const widget = page.getByRole('tab', { name: 'Widget' })
+  await widget.click()
+  const create = page.getByRole('button', { name: 'Create secret' })
+  const dialog = page.getByRole('dialog')
+  const list = page.getByRole('list', { name: 'Signed-in users' })
+  await expect(create).toBeEnabled()
+  for (let count = 1; count <= 2; count++) {
+    await create.click()
+    await dialog.getByRole('button', { name: 'Create secret' }).click()
+    await expect(dialog.locator('code')).toBeVisible()
+    expect(await dialog.locator('code').evaluate(el => /^[A-Za-z0-9_-]{43}$/.test(el.textContent!))).toBe(true)
+    // Keep the test secret off the system clipboard. The first attempt fails.
+    await page.evaluate(() => {
+      let refused = true
+      navigator.clipboard.writeText = async text => {
+        if (refused) {
+          refused = false
+          throw new Error()
+        }
+        if (text !== document.querySelector('dialog[open] code')?.textContent) throw new Error()
+      }
+    })
+    const copy = dialog.getByRole('button', { name: 'Copy secret' })
+    await copy.click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await copy.click()
+    await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible()
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await expect(dialog.getByRole('link')).toHaveAttribute('href', 'https://github.com/occupysaas/greetwell/blob/main/docs/widget-identity.md')
+    await page.mouse.click(1, 1)
+    await page.keyboard.press('Escape')
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(list.getByRole('listitem')).toHaveCount(count)
+    await expect(page.getByText(/^[A-Za-z0-9_-]{43}$/)).toHaveCount(0)
+  }
+  await expect(create).toBeDisabled()
+  await checkPage(page)
+  await page.reload()
+  await widget.click()
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(create).toBeDisabled()
+  await expect(page.getByText(/^[A-Za-z0-9_-]{43}$/)).toHaveCount(0)
+
+  await open(page, '/app/team', 'he')
+  await page.getByRole('tab', { name: 'ווידג׳ט' }).click()
+  await expect(page.getByRole('list', { name: 'משתמשים מחוברים' }).getByRole('listitem')).toHaveCount(2)
+  await checkPage(page)
+  await open(page, '/app/team', 'en', 'dark')
+  await widget.click()
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(create).toBeDisabled()
+  await checkPage(page)
+  for (let count = 1; count >= 0; count--) {
+    await list.getByRole('button', { name: /Delete/ }).first().click()
+    await expect(dialog).toContainText('Tokens signed with this secret will stop working immediately.')
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(list.getByRole('listitem')).toHaveCount(count)
+    await expect(create).toBeEnabled()
+  }
+  await page.getByRole('tab', { name: 'Log' }).click()
+  await expect(page.locator('[data-action="widget_secret_created"]').first()).toContainText('Widget signing secret created')
+  await expect(page.locator('[data-action="widget_secret_deleted"]').first()).toContainText('Widget signing secret deleted')
 })
 
 test('embedded widget isolates hostile host CSS, supports keyboard, RTL Hebrew, intercomSettings & axe-core', async ({ page, baseURL }) => {

@@ -136,6 +136,7 @@ export const seed = () => {
       { id: '71', title: 'Brake check', slug: 'brake-check', description: 'How to check your pads.', bodyHtml: '<p>Squeeze both levers before riding.</p>', state: 'published', collectionId: '61', collectionName: 'Getting started', authorId: '1', authorName: 'Ada Bello', position: 0, url: 'http://localhost/help/articles/brake-check', publishedAt: start, createdAt: start, updatedAt: start },
       { id: '72', title: 'Winter storage', slug: 'winter-storage', description: 'Draft seasonal notes.', bodyHtml: '<p>Keep tires inflated.</p>', state: 'draft', collectionId: '61', collectionName: 'Getting started', authorId: '1', authorName: 'Ada Bello', position: 1, url: null, publishedAt: null, createdAt: start, updatedAt: start },
     ] as Schemas['HelpArticle'][],
+    widgetSecrets: [] as Schemas['WidgetSecret'][],
     widget: {
       enabled: true,
       accent_color: '#1a56db',

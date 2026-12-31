@@ -7,6 +7,7 @@ import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import WidgetForm from './WidgetForm.vue'
+import WidgetSecrets from './WidgetSecrets.vue'
 
 const { t } = useI18n()
 const settings = shallowRef<Schemas['WidgetSettings']>()
@@ -83,6 +84,7 @@ async function copySnippet() {
       </div>
     </section>
 
+    <WidgetSecrets />
     <WidgetForm v-model:open="editing" :settings="settings" @saved="load" />
   </template>
 </template>
