@@ -21,6 +21,7 @@ import TabPanel from '../ui/TabPanel.vue'
 import type { Choice } from '../ui/search'
 import { useTabs } from '../ui/tabs'
 import AssignForm from './AssignForm.vue'
+import ConversationAttributes from './ConversationAttributes.vue'
 import MessageText from './MessageText'
 import ReplyForm from './ReplyForm.vue'
 import SnoozeForm from './SnoozeForm.vue'
@@ -216,6 +217,7 @@ useKeys(1, {
       </div>
     </dl>
     <TagBar :tags="item.tags" :editable="mayWrite" :attach="attachConvTag" :detach="detachConvTag" @changed="load" />
+    <ConversationAttributes :id="id" :values="conversation.custom_attributes ?? {}" :editable="mayWrite" @changed="load" />
     <PresentPeople :people="others" />
     <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     <TabList :label="t('inbox.conversation')" />

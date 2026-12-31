@@ -1,6 +1,7 @@
 package contacts
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -214,19 +215,20 @@ func (s *Service) appCompanies(w http.ResponseWriter, r *http.Request, _ auth.Us
 // types a company_id that is taken should find out.
 func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
-		Name      compat.Field[string] `json:"name"`
-		CompanyID compat.Field[string] `json:"companyId"`
-		Website   compat.Field[string] `json:"website"`
-		Industry  compat.Field[string] `json:"industry"`
-		Plan      compat.Field[string] `json:"plan"`
-		Size      compat.Field[int64]  `json:"size"`
+		Name             compat.Field[string] `json:"name"`
+		CompanyID        compat.Field[string] `json:"companyId"`
+		Website          compat.Field[string] `json:"website"`
+		Industry         compat.Field[string] `json:"industry"`
+		Plan             compat.Field[string] `json:"plan"`
+		Size             compat.Field[int64]  `json:"size"`
+		CustomAttributes json.RawMessage      `json:"customAttributes"`
 	}](w, r)
 	if err != nil {
 		return err
 	}
 	wrong := compat.Problems{}
-	f := firm{id: compat.NewID()}
-	if err := (companyRequest{Name: body.Name, Website: body.Website, Industry: body.Industry, Plan: body.Plan, Size: body.Size}).apply(r.Context(), s.DB, &f, wrong); err != nil {
+	f := firm{id: compat.NewID(), customAttrs: map[string]any{}}
+	if err := (companyRequest{Name: body.Name, Website: body.Website, Industry: body.Industry, Plan: body.Plan, Size: body.Size, CustomAttributes: body.CustomAttributes}).apply(r.Context(), s.DB, &f, wrong); err != nil {
 		return err
 	}
 	var companyID *string
@@ -240,8 +242,8 @@ func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User
 	if companyID == nil {
 		companyID = &f.id
 	}
-	_, err = s.DB.Exec(r.Context(), "INSERT INTO companies (id, company_id, name, website, industry, plan, size) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-		f.id, *companyID, f.name, f.website, f.industry, f.plan, f.size)
+	_, err = s.DB.Exec(r.Context(), "INSERT INTO companies (id, company_id, name, website, industry, plan, size, custom_attributes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+		f.id, *companyID, f.name, f.website, f.industry, f.plan, f.size, f.customAttrs)
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "companies_company_id_key" {
 		return httpapi.Fail(http.StatusConflict, "Another company has this company_id.")

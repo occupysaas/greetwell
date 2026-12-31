@@ -358,3 +358,20 @@ func TestSearchByDeepSegment(t *testing.T) {
 	// A segment can't use another one.
 	ada.want(400, "POST", "/api/greetwell/1/segments", `{"name":"Loop","model":"contact","query":`+one+`}`)
 }
+
+// The app sends custom attributes with a new company, and hears which one is wrong.
+func TestNewCompanyWithAttributes(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	ada.want(200, "POST", "/data_attributes", `{"name":"seats","model":"company","data_type":"integer"}`)
+	const companies = "/api/greetwell/1/companies"
+	id := ada.want(201, "POST", companies, `{"name":"Lake Cargo","customAttributes":{"seats":12}}`).at("id").(string)
+	equal(t, "seats", ada.want(200, "GET", "/companies/"+id, "").at("custom_attributes", "seats"), 12.0)
+	plain := ada.want(201, "POST", companies, `{"name":"Hill"}`).at("id").(string)
+	equal(t, "none", len(ada.want(200, "GET", "/companies/"+plain, "").at("custom_attributes").(map[string]any)), 0)
+	for _, wrong := range []string{`{"seats":"many"}`, `{"doors":1}`, `[1]`} {
+		ada.want(400, "POST", companies, `{"name":"Wrong","customAttributes":`+wrong+`}`)
+	}
+	equal(t, "companies", len(ada.want(200, "GET", companies, "").at("companies").([]any)), 2)
+}

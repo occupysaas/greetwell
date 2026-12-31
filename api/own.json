@@ -6334,6 +6334,11 @@
               "integer",
               "null"
             ]
+          },
+          "customAttributes": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Values by the name of the attribute."
           }
         }
       },

@@ -3800,11 +3800,14 @@ type MailboxWithToken struct {
 type NewCompany struct {
 	// CompanyId Made up if it is empty.
 	CompanyId *string `json:"companyId,omitempty"`
-	Industry  *string `json:"industry,omitempty"`
-	Name      string  `json:"name"`
-	Plan      *string `json:"plan,omitempty"`
-	Size      *int    `json:"size"`
-	Website   *string `json:"website,omitempty"`
+
+	// CustomAttributes Values by the name of the attribute.
+	CustomAttributes *map[string]any `json:"customAttributes,omitempty"`
+	Industry         *string         `json:"industry,omitempty"`
+	Name             string          `json:"name"`
+	Plan             *string         `json:"plan,omitempty"`
+	Size             *int            `json:"size"`
+	Website          *string         `json:"website,omitempty"`
 }
 
 // NewNote defines model for NewNote.

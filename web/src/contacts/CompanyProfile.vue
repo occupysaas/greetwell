@@ -14,6 +14,7 @@ import { useCursorList } from '../ui/cursorList'
 import AttachDialog from './AttachDialog.vue'
 import CompanyForm from './CompanyForm.vue'
 import TagBar from './TagBar.vue'
+import { attributeFacts, useAttributes, type Values } from './attributes'
 import { companyName, nameOf, showDate, webAddress } from './text'
 
 const props = defineProps<{ id: string }>()
@@ -48,6 +49,8 @@ async function again() {
   emit('changed')
 }
 
+const { attributes, load: loadAttributes } = useAttributes('company')
+void loadAttributes()
 const facts = computed(() => {
   const c = company.value
   if (!c) return []
@@ -58,10 +61,7 @@ const facts = computed(() => {
     { label: t('companies.plan'), value: c.plan?.name },
     { label: t('companies.companyId'), value: c.company_id },
     { label: t('contacts.added'), value: c.created_at && showDate(c.created_at) },
-    ...Object.entries((c.custom_attributes ?? {}) as Record<string, unknown>).map(([k, v]) => ({
-      label: k,
-      value: v === true ? t('contacts.yes') : v === false ? t('c2.no') : String(v),
-    })),
+    ...attributeFacts(attributes.value, (c.custom_attributes ?? {}) as Values),
   ].filter((f) => f.value || f.value === 0)
 })
 const companyTags = computed(() => (company.value?.tags?.tags ?? []).map((x) => ({ id: x.id!, name: x.name! })))
@@ -103,8 +103,8 @@ async function detach(id: string) {
     <section>
       <h3 class="mb-2 font-bold">{{ t('contacts.details') }}</h3>
       <dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
-        <div v-for="f in facts" :key="f.label" class="min-w-0">
-          <dt class="text-muted">{{ f.label }}</dt>
+        <div v-for="f in facts" :key="'key' in f ? f.key : f.label" class="min-w-0">
+          <dt class="text-muted wrap-anywhere"><bdi>{{ f.label }}</bdi></dt>
           <dd class="wrap-anywhere"><a v-if="f.href" :href="f.href" target="_blank" rel="noopener noreferrer" class="inline-block min-h-6 underline"><bdi>{{ f.value }}</bdi></a><bdi v-else>{{ f.value }}</bdi></dd>
         </div>
       </dl>
