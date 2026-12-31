@@ -1,7 +1,7 @@
 # W2: Visitor identity, design
 
 - **Issue:** [#19](https://github.com/occupysaas/greetwell/issues/19)
-- **Status:** Waiting for the maintainer's approval.
+- **Status:** Approved by the maintainer on 2026-12-31, with 90 days.
 - **Needs:** C1 (contacts) and W1 (widget), both merged. **Unblocks:** W3 (live chat).
 
 ## Goal
@@ -10,9 +10,9 @@ The server knows which contact a widget speaks for. Someone who isn't signed in 
 
 W2 has no chat. It builds the identity that W3 uses, and the settings for it.
 
-## Decision for the maintainer: how long a visitor is remembered
+## Decided by the maintainer: how long a visitor is remembered
 
-**Proposed: 90 days after their last visit with the widget in use, for people who aren't signed in.** Each use starts the 90 days again. After that the conversation stays in the inbox, but that browser no longer opens it.
+**90 days after their last visit with the widget in use, for people who aren't signed in.** Each use starts the 90 days again. After that the conversation stays in the inbox, but that browser no longer opens it.
 
 - 30 days is short for someone who comes back about an old question.
 - A year keeps a key to a conversation in shared browsers for long, and few people come back to a support question so late.
