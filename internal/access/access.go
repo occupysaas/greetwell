@@ -21,10 +21,11 @@ const (
 	DeleteContacts      Permission = "delete_contacts"
 	WriteSharedReplies  Permission = "write_shared_replies"
 	ExportContacts      Permission = "export_contacts"
+	SeeTeammateNumbers  Permission = "see_teammate_numbers"
 )
 
 // Permissions are all there are.
-var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies, ExportContacts}
+var Permissions = []Permission{WriteConversations, DeleteConversations, SeeContacts, WriteContacts, DeleteContacts, WriteSharedReplies, ExportContacts, SeeTeammateNumbers}
 
 // needs are permissions that make no sense without another.
 var needs = map[Permission]Permission{WriteContacts: SeeContacts, DeleteContacts: SeeContacts, WriteSharedReplies: WriteConversations, ExportContacts: SeeContacts}
@@ -57,7 +58,7 @@ func (r Rights) Check() map[string]string {
 			wrong["permissions"] = fmt.Sprintf("There is no permission %q.", p)
 		} else if needed, ok := needs[p]; ok && !r.has(needed) {
 			wrong["permissions"] = fmt.Sprintf("%s also needs %s.", p, needed)
-		} else if r.Conversations == None && (p == WriteConversations || p == DeleteConversations) {
+		} else if r.Conversations == None && (p == WriteConversations || p == DeleteConversations || p == SeeTeammateNumbers) {
 			wrong["permissions"] = fmt.Sprintf("%s needs conversations that someone sees.", p)
 		} else if r.Conversations != All && p == ExportContacts {
 			// An export would be incomplete, or show what they may not see.
@@ -77,7 +78,11 @@ var refusals = map[Permission]string{
 	DeleteContacts:      "Your role doesn't let you delete contacts.",
 	WriteSharedReplies:  "Your role doesn't let you change shared replies.",
 	ExportContacts:      "Your role doesn't let you export contacts.",
+	SeeTeammateNumbers:  "Your role doesn't let you see numbers about single teammates.",
 }
+
+// May says whether someone has the permission.
+func (r Rights) May(p Permission) bool { return r.has(p) }
 
 // Need returns an error without the permission.
 func (r Rights) Need(p Permission) error {

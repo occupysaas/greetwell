@@ -6,7 +6,7 @@ export type Contact = Schemas['contact'] & { id: string }
 export type Company = Schemas['company'] & { id: string }
 export type Conversation = Schemas['conversation'] & { id: string; conversation_parts: { conversation_parts: Schemas['conversation_part'][] } }
 
-export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts', 'write_shared_replies', 'export_contacts'] } }
+export const ada: Schemas['User'] = { id: '0197f0a0000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true, access: { conversations: 'all', permissions: ['write_conversations', 'delete_conversations', 'see_contacts', 'write_contacts', 'delete_contacts', 'write_shared_replies', 'export_contacts', 'see_teammate_numbers'] } }
 
 const start = Date.UTC(2026, 11, 28, 9) / 1000
 const minutes = (n: number) => start + n * 60

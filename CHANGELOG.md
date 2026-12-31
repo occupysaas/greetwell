@@ -11,6 +11,7 @@ no help center.
   mentions and search.
 - **Contacts and companies,** with notes, merging, and everything that a customer wrote in one place.
 - **Response targets** with office hours, for each team.
+- **Reports:** how much comes in, how long customers wait, and who has how many, with files for a spreadsheet.
 - **Notifications** in the app and by email for your team.
 - **Roles:** who sees which conversations and contacts, and who may change them. Single sign-on with OpenID Connect.
 - **Privacy:** export and delete what you have about a customer, delete old conversations by themselves, and a log of who did it.

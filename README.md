@@ -5,7 +5,7 @@ shared inbox, email, tickets and a help center. It is made to work with programs
 Intercom. It is an independent clean-room project, not affiliated with Intercom, Inc.: see
 [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
-**Status:** not released yet. Contacts, the shared inbox, teams, search and response times work. The widget, answering by
+**Status:** not released yet. Contacts, the shared inbox, teams, search, response times and reports work. The widget, answering by
 email and the help center are still missing. The [roadmap](docs/paths/README.md) says what comes next, and you can
 [vote for what comes after 0.1.0](https://github.com/occupysaas/greetwell/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
 
