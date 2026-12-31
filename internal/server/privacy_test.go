@@ -169,7 +169,25 @@ func TestLog(t *testing.T) {
 	ada.want(204, "DELETE", rolesPath+"/"+role, "")
 	equal(t, "role deleted", ada.newest(), "role_deleted Helper")
 	done["DELETE "+own+"/roles/{id}"] = true
-	// Only a visitor's sign-in writes to the log, as a merge: see TestVisitorSignsIn.
+	// Visitors come and go without an entry. Only signing in with a visitor's secret writes one, as a merge.
+	quiet := s.entries()
+	s.visit(204, "OPTIONS", "", "")
+	visitor := s.visit(201, "POST", "", "").at("secret").(string)
+	s.visit(204, "DELETE", visitor, "")
+	visitor = s.visit(201, "POST", "", "").at("secret").(string)
+	jwt := s.widgetToken(`"user_id":"log"`)
+	s.visit(200, "POST", jwt, "")
+	equal(t, "visitors, entries", s.entries(), quiet)
+	s.visit(200, "POST", jwt, fmt.Sprintf(`{"visitor":%q}`, visitor))
+	equal(t, "visitor signs in, entries", s.entries(), quiet+1)
+	merge := ada.want(200, "GET", logPath, "")
+	equal(t, "visitor signs in", merge.at("entries", 0, "action"), "contact_merged")
+	equal(t, "visitor signs in, source", merge.at("entries", 0, "source"), "server")
+	for _, secret := range []string{visitor, jwt} {
+		if strings.Contains(fmt.Sprint(merge.body), secret) {
+			t.Error("the log has a visitor's secret or token")
+		}
+	}
 	for _, method := range []string{"OPTIONS", "POST", "DELETE"} {
 		done[method+" "+visitorPath] = true
 	}
