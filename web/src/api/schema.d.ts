@@ -2352,6 +2352,10 @@ export interface components {
             industry?: string;
             plan?: string;
             size?: number | null;
+            /** @description Values by the name of the attribute. */
+            customAttributes?: {
+                [key: string]: unknown;
+            };
         };
         LiveChange: {
             /** @enum {string} */

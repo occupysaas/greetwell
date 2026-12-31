@@ -14,6 +14,8 @@ export interface Context<Id extends OperationId> {
 type Handlers = { [Id in OperationId]?: (c: Context<Id>) => Reply<Id> | Response }
 const gone = (to: string) => new Response(null, { status: 303, headers: { Location: to } })
 const now = () => Math.floor(Date.now() / 1000)
+/** Custom attributes with some of them changed. Null removes one. */
+const merged = (before: unknown, sent: unknown) => Object.fromEntries(Object.entries({ ...(before as object), ...(sent as object) }).filter(([, value]) => value !== null))
 /** Finds by id, or answers 404. */
 const find = <T extends { id: string }>(list: T[], id: string | undefined): T => {
   const found = list.find((one) => one.id === id)
@@ -196,7 +198,7 @@ export const handlers: Handlers = {
     const before = { ...contact }
     // Null empties a field here.
     const emptied = Object.fromEntries(Object.entries(body).filter(([, value]) => value === null).map(([name]) => [name, name === 'email' ? '' : null]))
-    Object.assign(contact, given(body), emptied, { updated_at: now() })
+    Object.assign(contact, given(body), emptied, { custom_attributes: merged(before.custom_attributes, body.custom_attributes), updated_at: now() })
     try {
       refuseTwin(state, contact)
     } catch (error) {
@@ -295,8 +297,9 @@ export const handlers: Handlers = {
   },
   RetrieveACompanyById: ({ state, params }) => showCompany(state, find(state.companies, params.company_id)),
   UpdateCompany: ({ state, params, body }) => {
-    const { plan, ...rest } = (body ?? {}) as Record<string, unknown>
-    const company = Object.assign(find(state.companies, params.company_id), rest, { updated_at: now() })
+    const { plan, custom_attributes, ...rest } = (body ?? {}) as Record<string, unknown>
+    const company = find(state.companies, params.company_id)
+    Object.assign(company, rest, { custom_attributes: merged(company.custom_attributes, custom_attributes), updated_at: now() })
     if (plan !== undefined) company.plan = plan ? { type: 'plan', id: String(plan), name: String(plan) } : {}
     return showCompany(state, company)
   },
@@ -330,9 +333,9 @@ export const handlers: Handlers = {
   }),
   addCompany: ({ state, body }) => {
     const id = String(state.nextId++)
-    const { companyId = id, name, plan, ...rest } = body
+    const { companyId = id, name, plan, customAttributes, ...rest } = body
     if (state.companies.some((c) => c.company_id === companyId)) throw taken()
-    state.companies.push({ ...newCompany(id, companyId, name), ...rest, ...(plan && { plan: { type: 'plan', id: plan, name: plan } }) } as Company)
+    state.companies.push({ ...newCompany(id, companyId, name), ...rest, custom_attributes: customAttributes ?? {}, ...(plan && { plan: { type: 'plan', id: plan, name: plan } }) } as Company)
     return { id, companyId, name, users: 0 }
   },
 
@@ -479,10 +482,18 @@ export const handlers: Handlers = {
     }
     return happened(state, conversation, body.message_type, null, author)
   },
+  lisDataAttributes: ({ query }) => ({
+    type: 'list',
+    data: ([
+      { model: 'contact', name: 'bicycle', label: 'Bicycle', data_type: 'string' },
+      { model: 'company', name: 'partner', label: 'Partner', data_type: 'boolean' },
+    ] as const).filter((a) => !query.get('model') || a.model === query.get('model')).map((a, i) => ({ type: 'data_attribute' as const, id: i + 1, full_name: `custom_attributes.${a.name}`, custom: true, archived: false, api_writable: true, ui_writable: true, messenger_writable: false, ...a })) as unknown as Schemas['data_attribute'][],
+  }),
   updateConversation: ({ state, params, body }) => {
     const conversation = find(state.conversations, params.conversation_id)
     if (body?.read !== undefined) conversation.read = body.read
     if (body?.title !== undefined) conversation.title = body.title
+    if (body?.custom_attributes) conversation.custom_attributes = merged(conversation.custom_attributes, body.custom_attributes) as typeof conversation.custom_attributes
     return conversation
   },
   deleteConversation: ({ state, params }) => {

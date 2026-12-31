@@ -22,6 +22,7 @@ import ContactMarks from './ContactMarks.vue'
 import ExportDialog from './ExportDialog.vue'
 import PersonAvatar from './PersonAvatar.vue'
 import TagBar from './TagBar.vue'
+import { attributeFacts, useAttributes, type Values } from './attributes'
 import { useTeammates } from './choices'
 import { companyName, nameOf, noteHTML, noteText, showDate, showTime } from './text'
 
@@ -94,6 +95,8 @@ async function showOlder() {
   older.value = data.pages?.next?.starting_after ?? undefined
 }
 
+const { attributes, load: loadAttributes } = useAttributes('contact')
+void loadAttributes()
 const facts = computed(() => {
   const c = contact.value
   if (!c) return []
@@ -107,10 +110,7 @@ const facts = computed(() => {
     { label: t('contacts.lastSeen'), value: c.last_seen_at && showTime(c.last_seen_at) },
     { label: t('contacts.added'), value: c.created_at && showDate(c.created_at) },
     { label: t('contacts.noEmail'), value: c.unsubscribed_from_emails && t('contacts.yes') },
-    ...Object.entries((c.custom_attributes ?? {}) as Record<string, unknown>).map(([k, v]) => ({
-      label: k,
-      value: v === true ? t('contacts.yes') : v === false ? t('c2.no') : String(v),
-    })),
+    ...attributeFacts(attributes.value, (c.custom_attributes ?? {}) as Values),
   ].filter((f) => f.value)
 })
 
@@ -233,8 +233,8 @@ async function addNote(event: Event) {
     <section>
       <h3 class="mb-2 font-bold">{{ t('contacts.details') }}</h3>
       <dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
-        <div v-for="f in facts" :key="f.label" class="min-w-0">
-          <dt class="text-muted">{{ f.label }}</dt>
+        <div v-for="f in facts" :key="'key' in f ? f.key : f.label" class="min-w-0">
+          <dt class="text-muted wrap-anywhere"><bdi>{{ f.label }}</bdi></dt>
           <dd class="wrap-anywhere"><a v-if="f.href" :href="f.href" class="inline-block min-h-6 underline"><bdi>{{ f.value }}</bdi></a><bdi v-else>{{ f.value }}</bdi></dd>
         </div>
       </dl>
