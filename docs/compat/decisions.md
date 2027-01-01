@@ -98,3 +98,14 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 92 | 2027-01-01 | W4 | Report floods to administrators and keep chat open. | Anyone who could trigger a shutdown could deny help to everyone. |
 | 93 | 2027-01-01 | W4 | Refuse programs attached to widget messages from visitors. | A teammate could run one by mistake. |
 | 94 | 2027-01-01 | W4 | Count reads in each server's memory. | Writing to the database for every read could cost more than the read itself. |
+| 95 | 2027-01-01 | V6 | A ticket is a conversation with the same id. `ticket_id` is its number for people. | Conversion keeps the messages, files, contacts and access rules together. [Design](../superpowers/specs/2027-01-01-v6-tickets-design.md) |
+| 96 | 2027-01-01 | V6 | Show customers the type and the customer name of the state. Keep all fields, including title and description, private. | The team can record details about other people. |
+| 97 | 2027-01-01 | V6 | Email state notices only for Waiting on customer and Resolved, after the chat delay or a minute for email. Drop seen or superseded notices and combine a notice with an answer when possible. This extends 86. | Customers need to know when to act or when work is done. One email is enough. |
+| 98 | 2027-01-01 | V6 | The database refuses public parts, customer messages and outgoing mail on internal tickets. A conversation can't switch between internal and public. | A mistake in one way of sending must never expose internal work. |
+| 99 | 2027-01-01 | V6 | Compatible conversation lists, search and last reply skip internal tickets. Conversation responses show no links. | Older programs may pass everything on to customers. |
+| 100 | 2027-01-01 | V6 | Refuse changes to `is_shared` with 400. Back-office and Tracker tickets stay internal. | The team wrote those notes expecting them to stay private. |
+| 101 | 2027-01-01 | V6 | Check required fields in the app. The compatible API accepts missing ones. | The requirement applies to teammates filling in the form. |
+| 102 | 2027-01-01 | V6 | A customer reply puts a waiting or resolved ticket in its first in-progress state and opens the conversation. | The next move is the team's. |
+| 103 | 2027-01-01 | V6 | For closed tickets count retention from the later of conversation activity and the last ticket change. This changes 57. | A long repair could otherwise disappear as soon as it was resolved. |
+| 104 | 2027-01-01 | V6 | The widget also shows a chat ticket started by the team to its contact. This extends 82. | The customer can follow work before writing. An email address alone still opens nothing. |
+| 105 | 2027-01-01 | V6 | Deleting a contact leaves all Trackers in place. A Back-office ticket about them stays only if linked to another contact's conversation. | Other customers may still need that work. |

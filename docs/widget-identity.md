@@ -140,8 +140,13 @@ checks any stored visitor secret or user token and creates no contact. See [brow
 When a signed-in user first sends a message, Greetwell finds or creates the user. A matching lead becomes a user.
 If this browser has a valid visitor secret, the visitor's conversations, notes, tags and companies move to the user.
 The user's details, subscription choice and last visit don't come from the visitor. A stale or blocked secret moves nothing
-and doesn't prevent sign-in. The widget can show only public messages from conversations the contact took part in
-that began in the widget. Private notes stay private.
+and doesn't prevent sign-in. The widget shows the contact's chats, including [Customer tickets](tickets.md)
+the team started as chats for that contact. A signed token or the visitor secret for that contact opens them
+even before the customer writes. A matching email address alone never does.
+
+Customers see the type and state of their ticket and each change of state. Fields, private notes and
+internal tickets stay hidden. Tickets started by email stay out of the widget. If someone replies to a
+chat by email, [the email text and files stay out too](email.md#website-chats).
 
 On a page that stays open, pass `userJwt` to `boot` or `update` when someone signs in.
 An `update` without `userJwt` keeps the user. `Greetwell('update', { userJwt: null })` signs them out of the widget.

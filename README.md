@@ -59,6 +59,7 @@ docker compose run --rm greetwell deactivate-user -email them@example.com
 - [Install](docs/install.md) a release, with HTTPS and email.
 - [Backups](docs/backup.md): encrypted, and how to restore one.
 - [Upgrade](docs/upgrade.md) to another version.
+- [Tickets](docs/tickets.md) for customer requests and internal work.
 - [Customers' data](docs/privacy.md): export, deletion and the log.
 
 ## Take part

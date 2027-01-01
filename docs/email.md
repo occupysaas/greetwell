@@ -35,9 +35,9 @@ If that contact has no address, Greetwell doesn't pick another recipient.
 Greetwell waits for the mailbox's handoff delay before emailing a chat answer. Seeing it in an open
 chat in a visible tab cancels pending emails through that answer for that contact. Writing alone
 doesn't cancel them. Mail already on its way can still arrive. Adding an address later includes
-unseen answers. Changing it redirects waiting emails.
+unseen answers. Changing it redirects pending answers.
 
-**A typed address only receives answers.** Anyone can type someone else's address. It never opens
+**A typed address can receive answers and ticket notices.** Anyone can type someone else's address. It never opens
 old chats. New mail and API lookups by address skip contacts whose address was only typed.
 A person who chats and then sends a separate email can therefore have two contacts. Teammates
 can find both in the app. Once a teammate changes the address, the visitor can't edit it.
@@ -47,6 +47,23 @@ next answer will go. While the customer's latest message came by email, teammate
 by email immediately. The widget shows **Answered by email** for both sides of that exchange and
 hides their text and files permanently. Writing in the widget again brings future answers back to
 the chat. If the destination changes while you write, check it before sending again.
+
+## Ticket emails
+
+For a [Customer ticket](tickets.md), choosing **Waiting on customer** or **Resolved**
+queues a notice with the type and the name of the state for customers. Keep personal
+details out of both names. The title, fields and private notes stay with the team.
+Starting a ticket alone sends no email. Before the first customer message, answers
+and notices go to the contact you chose.
+
+A chat notice waits for the mailbox's handoff delay. An email notice waits one minute.
+If an answer goes out to the same contact and address through the same mailbox and
+channel while the notice waits, one email carries the answer, its files and the state.
+
+Seeing the change in chat or changing state again before sending cancels the pending
+notice. A new state never cancels the answer. Mail already on its way can still arrive.
+Adding an address later doesn't send old state changes. Blocked contacts and addresses
+that have bounced permanently get neither answers nor notices.
 
 ## 1. Set up outbound SMTP
 

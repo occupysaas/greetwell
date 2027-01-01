@@ -25,7 +25,7 @@ for unread answers once a minute for visitors with a secret and signed-in users 
 Neither check extends the 90 days. Opening and using the widget does. The server records which
 answers each contact has seen and when. Typing signals contain no draft text.
 
-An address a visitor types can receive [answers by email](email.md#website-chats). It proves no ownership
+An address a visitor types can receive [answers and ticket notices by email](email.md#website-chats). It proves no ownership
 and opens no history. Someone who later emails the team separately may have two contacts.
 
 For [signed-in users](widget-identity.md), the widget keeps the token only in memory. When the visitor's conversations
@@ -51,6 +51,13 @@ are in the database for 15 minutes or 24 hours, with expired rows removed at cle
 last up to 15 minutes in each server's memory and disappear on restart. Each widget chat records
 whether its visitor was signed in when it began so signing in later doesn't change flood counts.
 
+## Ticket fields
+
+The title, description and other [ticket fields](tickets.md) are private to teammates
+who can see the conversation. The history keeps the old and new values. Removing the
+text of a change clears both values from that line. Edit the field separately to clear
+its current value and check other lines for copies.
+
 ## "Send me everything you have about me"
 
 Open the contact, then **More actions → Export data**. You get a ZIP file with the contact's details, their conversations
@@ -58,6 +65,9 @@ and files. `conversations.html` is for reading, the `.json` files are for progra
 
 - **Private notes** are only in it if you tick the box, in the folder `private/`. Read them before you pass the file on:
   they may name other people. Otherwise `contact.json` says how many were left out.
+- **Customer tickets** include the type and state. To include fields, their history and internal
+  tickets, tick the box for private notes. Check `private/tickets.json` and the notes before sharing
+  anything. Without the box, the file gives no sign of the omitted fields or internal tickets.
 - **Other customers'** messages are left out, and the file says how many. What your team wrote is in it, and may quote them.
 - The export lists when each visitor session was last used. It leaves out secrets and their hashes.
 - A download that breaks off gives no usable file. Start it again.
@@ -68,9 +78,12 @@ This needs the permission "Export contacts". Only administrators have it at firs
 
 Open the contact, then **More actions → Delete**. It shows what goes before you agree. It is at once and for good.
 
-- Conversations that only this contact was in are deleted.
+- Conversations and Customer tickets that only this contact was in are deleted.
+- Trackers stay without the contact. Back-office tickets about them are deleted unless linked
+  to a conversation with another contact. Check the tickets that stay for names and other
+  personal details in fields, history, notes and files.
 - In conversations with others, the contact's texts and files are removed. What your team wrote stays, even if it quotes them.
-- The log keeps the contact's id, the ids of those merged into it, who deleted it and when. Nothing else stays in the database.
+- The log keeps the contact's id, the ids of those merged into it, who deleted it and when.
 - Emails that were sent and files that were downloaded are out of reach.
 
 Deleting a contact ends their visitor sessions. It doesn't delete their account on your site. Delete that account
@@ -79,8 +92,10 @@ there too if they asked you to. If your site still signs tokens for them, writin
 ## Old conversations
 
 Under **Team → Privacy**, an administrator can have closed conversations deleted 30 days to 10 years after their last
-message. At first they are kept forever. The first deletion comes 24 hours after a change. Open and snoozed conversations
-are never deleted, and contacts stay.
+message. For tickets, count from the last message or the last ticket change, whichever came later.
+Changing a field, state, company, link or assignment counts. Reading the ticket doesn't.
+By default Greetwell keeps closed conversations forever. The first deletion comes 24 hours after you change
+the setting. Open and snoozed conversations are never deleted, and contacts stay.
 
 ## The log
 
