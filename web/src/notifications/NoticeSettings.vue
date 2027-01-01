@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { useLive } from '../live/useLive'
 import AppButton from '../ui/AppButton.vue'
 import CheckBox from '../ui/CheckBox.vue'
 import FormField from '../ui/FormField.vue'
@@ -12,18 +13,22 @@ import { popups, turnOff, turnOn } from './popups'
 // What one hears about, and how. It is saved at once.
 type Settings = Schemas['NotificationSettings']
 const { t } = useI18n()
-const kinds = ['assignment', 'mention', 'message', 'unassigned', 'due'] as const
-const options = computed(() => (['all', 'list', 'off'] as const).map((value) => ({ value, label: t(`noticeChoice.${value}`) })))
 const settings = ref<Settings>()
+const kinds = computed(() => (['assignment', 'mention', 'message', 'unassigned', 'due', 'flood'] as const).filter((kind) => settings.value?.choices[kind]))
+const options = computed(() => (['all', 'list', 'off'] as const).map((value) => ({ value, label: t(`noticeChoice.${value}`) })))
 const state = ref<'loading' | 'failed' | 'done'>('loading')
 const failed = ref(false)
+let latest = 0
 async function load() {
+  const mine = latest
   const { data } = await api.GET('/api/greetwell/1/notification-settings').catch(() => ({ data: undefined }))
+  if (mine !== latest || (!data && settings.value)) return
   if (data) settings.value = data
   state.value = data ? 'done' : 'failed'
 }
 void load()
-let latest = 0
+// A notification can mean the administrator role changed while this page was open.
+useLive((change) => change.kind === 'notification', load)
 async function save(body: Schemas['NotificationSettingsChange']) {
   const mine = ++latest
   // Shown at once, so that the controls go back if this fails.

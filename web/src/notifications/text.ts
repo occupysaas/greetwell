@@ -9,4 +9,5 @@ export function noticeText(n: Notice) {
   const values = { customer: n.customer ?? t('contacts.unnamed'), name: n.by ?? '', count: n.count }
   return n.kind === 'assignment' && !n.by ? t('notice.given', values) : t(`notice.${n.kind}`, values, n.count)
 }
-export const noticeLink = (n: Notice) => ({ path: '/inbox', query: { assignee: 'any', conversation: n.conversation } })
+export const noticeLink = (n: Notice) =>
+  n.kind === 'flood' ? { path: '/team', query: { tab: 'widget' } } : { path: '/inbox', query: { assignee: 'any', conversation: n.conversation } }

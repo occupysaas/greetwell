@@ -10,7 +10,9 @@ import { bootFromBrowser, mountWidget, type WidgetInstance } from '../src/widget
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-;(globalThis as { __GREETWELL_WIDGET_TEST__?: boolean }).__GREETWELL_WIDGET_TEST__ = true
+vi.hoisted(() => {
+  ;(globalThis as { __GREETWELL_WIDGET_TEST__?: boolean }).__GREETWELL_WIDGET_TEST__ = true
+})
 
 beforeEach(() => {
   vi.stubGlobal('fetch', async () => Response.json({ away: false, email: false }))
@@ -228,4 +230,91 @@ it.each(['left', 'right'] as const)('uses configured %s placement and contrastin
   expect(css).toContain('width: 100%')
   expect(active.shadow.querySelector('textarea')).toBeTruthy()
   expect(css).toContain('color: ' + contrastInk(backgroundColor))
+})
+
+describe('waiting for widget settings', () => {
+  const w = window as Window & {
+    __greetwellScriptOrigin?: string
+    greetwellSettings?: { baseUrl: string }
+    Greetwell?: (cmd: string, arg?: unknown) => void
+  }
+  const root = () => document.getElementById('greetwell-widget-root')
+  const busy = () => new Response(null, { status: 429, headers: { 'Retry-After': '5' } })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    w.__greetwellScriptOrigin = 'https://support.example.com'
+    delete w.Greetwell
+  })
+  afterEach(() => {
+    w.Greetwell?.('shutdown')
+    delete w.Greetwell
+    delete w.__greetwellScriptOrigin
+    delete w.greetwellSettings
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.useRealTimers()
+  })
+
+  it.each(['queued', 'request', 'timer', 'override'])('forgets the saved visitor on shutdown during %s', async phase => {
+    const origin = phase === 'request' ? w.__greetwellScriptOrigin! : 'https://chat.example.com'
+    if (phase !== 'request' && phase !== 'override') w.greetwellSettings = { baseUrl: origin + '/' }
+    localStorage.setItem('greetwell.visitor:' + origin, 'gwv_previous')
+    sessionStorage.setItem('greetwell.chat:' + origin, JSON.stringify({ open: true, id: '4' }))
+    const pending = Promise.withResolvers<Response>()
+    let configs = 0
+    const request = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === 'DELETE') return new Response(null, { status: 204 })
+      if (!url.endsWith('/config')) return Response.json({ away: false })
+      if (++configs === 1 && phase !== 'queued') return phase === 'timer' ? busy() : pending.promise
+      return Response.json(DEFAULT_PUBLIC_CONFIG)
+    })
+    vi.stubGlobal('fetch', request)
+    if (phase === 'queued') w.Greetwell = Object.assign(vi.fn(), { q: [['shutdown']] })
+    const boot = bootFromBrowser()
+    if (phase === 'timer') await boot
+    if (phase === 'override') w.Greetwell!('boot', { baseUrl: origin })
+    if (phase !== 'queued') w.Greetwell!('shutdown')
+    expect(localStorage.getItem('greetwell.visitor:' + origin)).toBeNull()
+    expect(sessionStorage.getItem('greetwell.chat:' + origin)).toBeNull()
+    const deletes = request.mock.calls.filter(([, init]) => init.method === 'DELETE')
+    expect(deletes).toHaveLength(1)
+    expect(deletes[0]![0]).toBe(origin + '/widget/visitor')
+    expect(new Headers(deletes[0]![1].headers).get('Authorization')).toBe('Bearer gwv_previous')
+    pending.resolve(Response.json(DEFAULT_PUBLIC_CONFIG))
+    await boot
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(root()).toBeNull()
+    expect(configs).toBe(phase === 'queued' ? 0 : 1)
+    if (phase === 'timer') w.Greetwell!('boot')
+    w.Greetwell!('show')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(root()?.shadowRoot?.querySelector<HTMLElement>('[role=dialog]')?.hidden).toBe(false)
+  })
+
+  it('queues show and retries only after Retry-After', async () => {
+    const request = vi.fn().mockResolvedValueOnce(busy()).mockResolvedValueOnce(Response.json(DEFAULT_PUBLIC_CONFIG))
+      .mockResolvedValue(Response.json({ away: false }))
+    vi.stubGlobal('fetch', request)
+    const boot = bootFromBrowser()
+    w.Greetwell!('show')
+    await boot
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(root()).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(root()?.shadowRoot?.querySelector<HTMLElement>('[role=dialog]')?.hidden).toBe(false)
+  })
+
+  it.each(['timer', 'request', 'late 429'])('shutdown cancels a pending %s', async phase => {
+    const pending = Promise.withResolvers<Response>()
+    const request = vi.fn().mockResolvedValueOnce(busy()).mockReturnValue(pending.promise)
+    vi.stubGlobal('fetch', request)
+    await bootFromBrowser()
+    if (phase !== 'timer') await vi.advanceTimersByTimeAsync(5000)
+    w.Greetwell!('shutdown')
+    pending.resolve(phase === 'late 429' ? busy() : Response.json(DEFAULT_PUBLIC_CONFIG))
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(request).toHaveBeenCalledTimes(phase === 'timer' ? 1 : 2)
+    expect(root()).toBeNull()
+  })
 })

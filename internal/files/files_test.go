@@ -109,3 +109,35 @@ func TestPictures(t *testing.T) {
 		t.Error("went to this computer")
 	}
 }
+
+func TestProgram(t *testing.T) {
+	t.Parallel()
+	for _, ext := range strings.Fields("exe com scr pif msi msp bat cmd ps1 vbs vbe js jse wsf wsh hta lnk cpl reg jar app dmg pkg deb rpm apk sh") {
+		if !Program("a."+ext, nil) {
+			t.Errorf("accepted .%s", ext)
+		}
+	}
+	header := "MZ" + strings.Repeat("\x00", 58) + "@\x00\x00\x00"
+	for _, c := range []struct {
+		name, data string
+		want       bool
+	}{
+		{"Invoice.PDF.EXE", "", true}, {"a.exe.", "", true}, {"a.exe ", "", true},
+		{"a.e\u202exe", "", true},
+		{"report.pdf", header + "PE\x00\x00", true}, {"report.pdf", header + "NE", true},
+		{"report.pdf", header + "LE", true}, {"report.pdf", header + "LX", true},
+		{"report.pdf", "\x7fELF", true}, {"report.pdf", "#!/bin/sh", true},
+		{"report.pdf", "\xfe\xed\xfa\xce", true}, {"report.pdf", "\xce\xfa\xed\xfe", true},
+		{"report.pdf", "\xfe\xed\xfa\xcf", true}, {"report.pdf", "\xcf\xfa\xed\xfe", true},
+		{"report.pdf", "\xca\xfe\xba\xbe", true},
+		{"a.pdf", "%PDF-1.4", false}, {"a.png", string(picture(t)), false},
+		{"a.zip", "PK\x03\x04", false}, {"a.docx", "PK\x03\x04", false},
+		{"", "", false}, {"a.txt", "MZ letters", false}, {"a.txt", header + "P", false},
+		{"a.txt", header[:60] + "\xff\xff\xff\xff", false}, {"a.txt", header + "XX", false},
+		{"notes.sh.txt", "", false}, {"exe", "", false},
+	} {
+		if Program(c.name, []byte(c.data)) != c.want {
+			t.Errorf("Program(%q, %q) want %t", c.name, c.data, c.want)
+		}
+	}
+}

@@ -8,6 +8,11 @@ Visitors can chat with your team from the website widget, see when someone is ty
 They can return to past chats or forget a shared device. Administrators can [set up signed tokens](docs/widget-identity.md)
 under **Team → Widget** and [send unseen answers by email](docs/email.md#website-chats).
 
+Teammates can block new visitors from a network for 24 hours. Administrators can lift blocks
+under **Team → Widget** and get alerts when unusually many chats start. The widget now
+[limits daily use and reads](docs/widget-identity.md#widget-limits) and refuses program files.
+Check [your proxy settings](docs/install.md) so network limits and blocking work.
+
 If you run a reverse proxy, [turn off buffering for the live stream](docs/widget-identity.md#live-updates).
 A visitor who later starts a separate email thread may appear as two contacts.
 

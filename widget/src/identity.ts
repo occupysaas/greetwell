@@ -189,6 +189,9 @@ function createSession(
         const response = await send(visitor, { method: 'POST' }, null)
         active()
         if (response.status === 429) throw response
+        if (response.status === 403 && (await response.json().catch(() => null))?.error?.message === 'blocked') {
+          throw { code: 'blocked' }
+        }
         const secret = response.status === 201 && (await response.json().catch(() => null))?.secret
         if (typeof secret !== 'string' || !/^gwv_[\w-]+$/.test(secret)) {
           throw new Error('Could not create visitor')

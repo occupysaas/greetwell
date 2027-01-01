@@ -551,9 +551,9 @@ it('announces only new arrivals, never history, rebuilds or repeated notices', a
   expect(find('.gw-card').firstChild).toBe(notice)
 })
 
-function drop() {
+function drop(files = [new File(['a'], 'draft.txt')]) {
   find('textarea').dispatchEvent(Object.assign(new Event('drop', { bubbles: true }), {
-    dataTransfer: { files: [new File(['a'], 'draft.txt')] },
+    dataTransfer: { files },
   }))
 }
 const offer = { ...answer('2'), options: [{ id: 'a', text: 'Take it' }] }
@@ -815,4 +815,134 @@ it('uses British formats for English and switches to French formats for French',
   expect(find('.gw-day').textContent).toBe('7 May 2030')
   widget.setLanguage('fr')
   expect(find('.gw-day').textContent).toBe('7 mai 2030')
+})
+
+it.each(['Order', 'New message'])('restores a rejected program draft before later edits in %s', async label => {
+  await start()
+  button(label).click()
+  await tick()
+  send = async () => Response.json({ error: { message: 'program', fields: { files: '0,2' } } }, { status: 400 })
+  const long = 'word '.repeat(1800)
+  write(long)
+  drop(['run.exe', 'ok.pdf', 'script.sh'].map(name => new File(['x'], name)))
+  button('Send').click()
+  const field = write('later')
+  drop()
+  await tick()
+  expect(field.value).toBe(long + '\nlater')
+  expect(find('[role=log]').textContent).not.toContain(long)
+  expect(body()).toContain('Programs can’t be sent. Put it in a ZIP file if the team asked for it.')
+  expect(body()).toContain('run.exe')
+  expect(body()).toContain('script.sh')
+  expect(button('Try again')).toBeUndefined()
+  button('Send').click()
+  await tick()
+  expect(sent()[1]?.body.files).toMatchObject([{ name: 'ok.pdf' }, { name: 'draft.txt' }])
+})
+
+it.each([3600, 3601])('keeps text and files for a wait of %i seconds', async seconds => {
+  await enter()
+  send = async () => new Response(null, { status: 429, headers: { 'Retry-After': String(seconds) } })
+  write('keep')
+  drop()
+  button('Send').click()
+  await tick()
+  expect(body()).toContain(seconds === 3600 ? 'Try again at ' : 'You’ve reached today’s limit. Try again tomorrow.')
+  expect(body()).toContain('keep')
+  expect(body()).toContain('draft.txt')
+  button('Try again').click()
+  await tick()
+  expect(sent()[1]).toEqual(sent()[0])
+})
+
+it.each(['visitor', 'chats'])('blocks %s until sign-in without offering forget or retry', async path => {
+  const fetch = globalThis.fetch
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url.endsWith('/widget/' + path) && init.method === 'POST' && new Headers(init.headers).get('Authorization') !== 'Bearer a.b.c'
+      ? Response.json({ error: { message: 'blocked' } }, { status: 403 }) : fetch(url, init))
+  await start('new')
+  write('hi')
+  button('Send').click()
+  await tick()
+  widget.close()
+  widget.open()
+  await tick()
+  expect(body()).toBe('Chat is unavailable.')
+  expect(button('Forget this device')).toBeUndefined()
+  expect(button('Try again')).toBeUndefined()
+  widget.destroy()
+  await start('user')
+  button('Order').click()
+  await tick()
+  write('hi')
+  button('Send').click()
+  await tick()
+  expect(find('[role=log]').textContent).toContain('Hi')
+})
+
+it('keeps late first and existing chat rejections separate across navigation and language changes', async () => {
+  await enter()
+  send = async () => Response.json({ error: { message: 'program', fields: { files: '0' } } }, { status: 400 })
+  for (const text of ['existing', 'first']) {
+    write(text)
+    drop([new File(['#!'], text + '.pdf')])
+    button('Send').click()
+    button('Back').click()
+    if (text === 'existing') button('New message').click()
+  }
+  await tick()
+  expect(body()).not.toContain('.pdf')
+  for (const [label, text] of [['Order', 'existing'], ['New message', 'first']] as const) {
+    button(label).click()
+    await tick()
+    expect(find<HTMLTextAreaElement>('textarea').value).toBe(text)
+    expect(body()).toContain(text + '.pdf')
+    widget.setLanguage('fr')
+    expect(body()).toContain(MESSAGES.fr.program)
+    widget.setLanguage('en')
+    button('Back').click()
+  }
+})
+
+it('shows a late first message block even after going back', async () => {
+  await start('new')
+  send = async () => Response.json({ error: { message: 'blocked' } }, { status: 403 })
+  write('hi')
+  button('Send').click()
+  button('Back').click()
+  await tick()
+  expect(body()).toBe('Chat is unavailable.')
+})
+
+it.each(['redrawn', 'edited', 'hidden'])('keeps the first address after program refusal with the field %s', async mode => {
+  away.away = true
+  await start('new')
+  const pending = Promise.withResolvers<Response>()
+  const success = send
+  send = () => pending.promise
+  const email = () => find<HTMLInputElement>('input[type=email]')
+  email().value = 'first@example.com'
+  write('Hi')
+  drop([new File(['#!'], 'script.sh')])
+  button('Send').click()
+  await tick()
+  async function availability(value: boolean) {
+    away.away = value
+    document.dispatchEvent(new Event('visibilitychange'))
+    await tick()
+  }
+  const expected = mode === 'redrawn' ? 'first@example.com' : 'new@example.com'
+  if (mode === 'hidden') email().value = expected
+  await availability(false)
+  expect(email()).toBeNull()
+  if (mode !== 'hidden') await availability(true)
+  if (mode === 'edited') email().value = expected
+  pending.resolve(Response.json({ error: { message: 'program', fields: { files: '0' } } }, { status: 400 }))
+  await tick()
+  if (mode === 'hidden') await availability(true)
+  expect(email().value).toBe(expected)
+  send = success
+  button('Send').click()
+  await tick()
+  expect(posts.find(p => p.path === 'visitor/email')?.body).toEqual({ email: expected })
 })

@@ -32,8 +32,9 @@ import (
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/server"
 	"github.com/occupysaas/greetwell/internal/store"
+	"github.com/occupysaas/greetwell/internal/widget"
 	"github.com/occupysaas/greetwell/web"
-	"github.com/occupysaas/greetwell/widget"
+	assets "github.com/occupysaas/greetwell/widget"
 	"golang.org/x/term"
 )
 
@@ -249,6 +250,8 @@ func run(ctx context.Context, ready func(address string)) error {
 	go func() { hub.Run(ctx); close(listening) }()
 	waking := make(chan struct{})
 	go func() { conversations.Wake(ctx, db); close(waking) }()
+	checking := make(chan struct{})
+	go func() { widget.Floods{DB: db}.Run(ctx); close(checking) }()
 	telling := make(chan struct{})
 	go func() { notifications.Emails{DB: db, Mail: post, Site: site}.Run(ctx); close(telling) }()
 	mailing := make(chan struct{})
@@ -259,6 +262,7 @@ func run(ctx context.Context, ready func(address string)) error {
 		stop()
 		<-listening
 		<-waking
+		<-checking
 		<-telling
 		<-mailing
 		<-cleaning
@@ -267,7 +271,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	if post != nil {
 		notifFrom = post.FromAddress()
 	}
-	handler, err := server.New(server.Config{App: web.Dist(), Widget: widget.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, NotificationFrom: notifFrom, OIDC: oidc, Proxies: networks})
+	handler, err := server.New(server.Config{App: web.Dist(), Widget: assets.Dist(), DB: db, Live: hub, URL: site, Email: post != nil, NotificationFrom: notifFrom, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}

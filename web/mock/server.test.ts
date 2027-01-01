@@ -47,6 +47,8 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   ArchiveContact: { path: { contact_id: contactId(1) } },
   UnarchiveContact: { path: { contact_id: contactId(1) } },
   BlockContact: { path: { contact_id: contactId(1) } },
+  blockAppContact: { path: { id: contactId(5) }, body: {} },
+  liftWidgetNetwork: { path: { id: '1000' }, before: ['POST', own + '/contacts/' + contactId(5) + '/block', { network: 'mark-' + contactId(5) }] },
   unblockContact: { path: { id: contactId(1) } },
   previewContactDeletion: { path: { id: contactId(1) } },
   exportContact: { path: { id: contactId(1) } },
@@ -244,4 +246,19 @@ it('refuses a stale inbox destination without adding a reply', async () => {
   expect((await call('GET', path)).body.last).toEqual(before.last)
   expect((await call('POST', path + '/replies', { text: 'Sent', goes: null })).status).toBe(201)
   expect((await call('GET', path)).body.last.text).toBe('Sent')
+})
+
+it('blocks a visitor and lifts the network separately', async () => {
+  const path = own + '/contacts/' + contactId(5)
+  const networks = own + '/widget/networks'
+  const { network } = (await call('GET', path)).body
+  expect(network).toBeTypeOf('string')
+  expect((await call('POST', path + '/block', { network: 'old' })).status).toBe(409)
+  expect((await call('GET', path)).body.blocked).toBe(false)
+  expect((await call('POST', path + '/block', { network })).status).toBe(204)
+  const [group] = (await call('GET', networks)).body.networks
+  expect(group.blocks[0].contact.id).toBe(contactId(5))
+  expect((await call('DELETE', networks + '/' + group.id)).status).toBe(204)
+  expect((await call('GET', networks)).body.networks).toEqual([])
+  expect((await call('GET', path)).body.blocked).toBe(true)
 })

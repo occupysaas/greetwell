@@ -45,6 +45,9 @@ var participant = ` FROM conversations c JOIN conversation_contacts cc
 	ON cc.conversation_id=c.id AND cc.contact_id=$1 WHERE ` + widgetauth.Conversations("c", 1)
 
 func (s *Service) unread(w http.ResponseWriter, r *http.Request, v widgetauth.Visitor) error {
+	if err := s.Auth.LimitRead(w, r, "read", v.Key(), 600, 6000); err != nil {
+		return err
+	}
 	var chats, unread bool
 	err := s.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1`+participant+`),
 		EXISTS(SELECT 1`+participant+` AND EXISTS(
@@ -90,6 +93,9 @@ func getChat(ctx context.Context, db querier, contact string, id int64) (summary
 }
 
 func (s *Service) chats(w http.ResponseWriter, r *http.Request, v widgetauth.Visitor) error {
+	if err := s.Auth.LimitRead(w, r, "read", v.Key(), 600, 6000); err != nil {
+		return err
+	}
 	var before int64
 	q := httpapi.ReadQuery(r)
 	raw := q.Text("before")
@@ -128,6 +134,9 @@ func (s *Service) chats(w http.ResponseWriter, r *http.Request, v widgetauth.Vis
 }
 
 func (s *Service) chat(w http.ResponseWriter, r *http.Request, v widgetauth.Visitor) error {
+	if err := s.Auth.LimitRead(w, r, "read", v.Key(), 600, 6000); err != nil {
+		return err
+	}
 	ctx := r.Context()
 	id, ok := httpapi.ParseID(r.PathValue("id"))
 	if !ok {
@@ -271,6 +280,9 @@ func visitorMessages(ctx context.Context, db querier, contact string, id int64, 
 }
 
 func (s *Service) visitorFile(w http.ResponseWriter, r *http.Request, v widgetauth.Visitor) error {
+	if err := s.Auth.LimitRead(w, r, "file", v.Key(), 200, 2000); err != nil {
+		return err
+	}
 	var name, kind string
 	var data []byte
 	err := s.DB.QueryRow(r.Context(), `SELECT f.name,f.content_type,f.data FROM visitor_files f

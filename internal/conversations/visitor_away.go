@@ -19,6 +19,9 @@ func (s *Service) away(w http.ResponseWriter, r *http.Request) error {
 	if err := widget.Allow(r.Context(), s.DB, w, r); err != nil {
 		return err
 	}
+	if err := s.Auth.LimitRead(w, r, "away", "", 0, 6000); err != nil {
+		return err
+	}
 	answer, err := s.availability(r.Context(), nil, nil)
 	if err != nil {
 		return err
@@ -69,7 +72,7 @@ func (s *Service) setAddress(w http.ResponseWriter, r *http.Request, v widgetaut
 	if v.User {
 		return httpapi.Fail(403, "Only visitors can set an address.")
 	}
-	if err := s.Auth.LimitFor(w, r, "visitor-email", v.Contact, 10); err != nil {
+	if err := s.Auth.LimitFor(w, r, "visitor-email", v.Key(), 10); err != nil {
 		return err
 	}
 	body, err := httpapi.ReadKnown[api.SetWidgetEmailJSONBody](w, r)

@@ -32,6 +32,25 @@ For [signed-in users](widget-identity.md), the widget keeps the token only in me
 move to a user, the visitor secret stops working. Call `Greetwell('shutdown')` at sign-out to clear the widget and
 ask the server to forget any visitor secret.
 
+### Networks and counts
+
+A network means one IPv4 address or the first 64 bits of an IPv6 address. When someone writes
+without signing in, Greetwell keeps the time and a keyed hash of the network with the contact.
+Each message replaces this record or clears it if a proxy hides the network. After 24 hours it
+stops counting and the next cleanup removes it. Deleting the contact or merging the visitor into
+a user clears it too. A separate network block can last for 24 hours from the block, even after
+deletion or a merge.
+
+The server makes a random key. The hash alone hides the network, but someone with the whole
+database has the key and can work out the network by trying possible addresses. Neither the
+address nor the hash appears in the widget's warnings, the app, API responses, webhooks or exports.
+
+The widget uses the same hash to [count requests](widget-identity.md#widget-limits) by network.
+It also counts by contact or signed-in user ID. Counters for new visitors, messages and file sizes
+are in the database for 15 minutes or 24 hours, with expired rows removed at cleanup. Read counts
+last up to 15 minutes in each server's memory and disappear on restart. Each widget chat records
+whether its visitor was signed in when it began so signing in later doesn't change flood counts.
+
 ## "Send me everything you have about me"
 
 Open the contact, then **More actions → Export data**. You get a ZIP file with the contact's details, their conversations

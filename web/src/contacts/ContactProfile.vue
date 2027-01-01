@@ -17,6 +17,7 @@ import IconButton from '../ui/IconButton.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import TextArea from '../ui/TextArea.vue'
 import AttachDialog from './AttachDialog.vue'
+import BlockDialog from './BlockDialog.vue'
 import ContactForm from './ContactForm.vue'
 import ContactMarks from './ContactMarks.vue'
 import ExportDialog from './ExportDialog.vue'
@@ -77,6 +78,7 @@ async function load() {
   emit('name', nameOf(contact.value!))
 }
 watch(() => props.id, () => {
+  blocking.value = undefined
   state.value = 'loading'
   text.value = ''
   void load()
@@ -123,6 +125,7 @@ const detachTag = async (tagId: string) => {
   return !!res.data
 }
 
+const blocking = ref<'block' | 'network'>()
 const editing = ref(false)
 const attaching = ref(false)
 const deleting = ref(false)
@@ -141,17 +144,18 @@ const mayWrite = computed(() => session.may('write_contacts'))
 const actions = computed(() => [
   ...(mayWrite.value ? [details.value?.archived ? { value: 'unarchive', label: t('contacts.restore') } : { value: 'archive', label: t('contacts.archive') },
   details.value?.blocked ? { value: 'unblock', label: t('contacts.unblock') } : { value: 'block', label: t('contacts.block') }] : []),
+  ...(mayWrite.value && details.value?.blocked && details.value.network ? [{ value: 'network', label: t('contacts.blockNetwork') }] : []),
   ...(session.may('export_contacts') ? [{ value: 'export', label: t('contacts.export') }] : []),
   ...(session.may('delete_contacts') ? [{ value: 'delete', label: t('action.delete') }] : []),
 ])
 async function act(action: string) {
+  if (action === 'block' || action === 'network') return void (blocking.value = action)
   if (action === 'export') return void (exporting.value = true)
   if (action === 'delete') return askDelete()
   const params = { path: { contact_id: props.id } }
   const reply = await (action === 'archive' ? api.POST('/contacts/{contact_id}/archive', { params })
     : action === 'unarchive' ? api.POST('/contacts/{contact_id}/unarchive', { params })
-      : action === 'block' ? api.POST('/contacts/{contact_id}/block', { params })
-        : api.DELETE('/api/greetwell/1/contacts/{id}/block', { params: { path: { id: props.id } } })).catch(() => undefined)
+      : api.DELETE('/api/greetwell/1/contacts/{id}/block', { params: { path: { id: props.id } } })).catch(() => undefined)
   failed.value = !reply?.response.ok
   if (!failed.value) await again()
 }
@@ -275,6 +279,7 @@ async function addNote(event: Event) {
       <AppButton v-if="older" class="mt-4" @click="showOlder">{{ t('contacts.olderNotes') }}</AppButton>
     </section>
 
+    <BlockDialog v-if="blocking && mayWrite" :id="id" :network-only="blocking === 'network'" @close="blocking = undefined" @done="again" />
     <ContactForm v-model:open="editing" :contact="contact" @saved="again" />
     <AttachDialog v-model:open="attaching" :contact="id" @saved="again" />
     <ConfirmDialog v-model:open="deleting" :title="t('contacts.deleteTitle')" :text="t('contacts.deleteText', { name: nameOf(contact) })" :action="t('action.delete')" :act="remove" @done="emit('gone')">

@@ -319,28 +319,19 @@ export async function bootFromBrowser() {
   const scriptOrigin = w.__greetwellScriptOrigin || ''
   const scriptCompat = w.__greetwellScriptCompat || ''
 
-  let serverCfg: Partial<PublicWidgetConfig> = DEFAULT_PUBLIC_CONFIG
-  if (scriptOrigin) {
-    try {
-      const res = await fetch(`${scriptOrigin}/widget/config`, {
-        method: 'GET',
-        credentials: 'omit',
-        headers: { Accept: 'application/json' },
-      })
-      if (!res.ok) return
-      serverCfg = (await res.json()) as Partial<PublicWidgetConfig>
-    } catch {
-      // Fail closed on network/CORS errors so allowed_origins and enabled:false cannot be bypassed.
-      return
-    }
-  }
-  if (serverCfg.enabled === false) return
-
-  let currentServer = serverCfg
+  let currentServer: Partial<PublicWidgetConfig> = DEFAULT_PUBLIC_CONFIG
   const absent = Symbol()
   let given: { userJwt: unknown; pageJwt: unknown } | undefined
   let signedOut = false
   let instance: WidgetInstance | null = null
+
+  const settings = (greetwellSettings: Record<string, unknown>) => resolveSettings({
+    server: currentServer,
+    greetwellSettings,
+    intercomSettings: w.intercomSettings,
+    scriptBaseUrl: scriptOrigin,
+    scriptCompat,
+  })
 
   const start = (override?: Record<string, unknown>) => {
     if (instance) {
@@ -354,13 +345,7 @@ export async function bootFromBrowser() {
     else if (given && given.pageJwt !== pageJwt) given = undefined
     const mergedGw = { ...page, ...override }
     if (given) mergedGw.userJwt = given.userJwt
-    const resolved = resolveSettings({
-      server: currentServer,
-      greetwellSettings: mergedGw,
-      intercomSettings: w.intercomSettings,
-      scriptBaseUrl: scriptOrigin,
-      scriptCompat,
-    })
+    const resolved = settings(mergedGw)
     if (!resolved.enabled) return
     // Showing the widget after shutdown must not sign the previous user back in.
     if (signedOut) resolved.userJwt = undefined
@@ -396,11 +381,59 @@ export async function bootFromBrowser() {
   }
 
   const queued = Array.isArray(w.Greetwell?.q) ? [...w.Greetwell.q] : []
-  w.Greetwell = dispatch
-  start()
-  for (const [cmd, arg] of queued) {
-    dispatch(cmd, arg)
+  const pending: [string, unknown][] = []
+  const initial = new AbortController()
+  let loading: AbortController | undefined = initial
+  let retry: ReturnType<typeof setTimeout>
+
+  async function load(signal: AbortSignal) {
+    if (scriptOrigin) {
+      try {
+        const res = await fetch(`${scriptOrigin}/widget/config`, {
+          method: 'GET', credentials: 'omit', headers: { Accept: 'application/json' }, signal,
+        })
+        if (signal.aborted) return
+        if (res.status === 429) {
+          const seconds = Number(res.headers.get('Retry-After'))
+          if (seconds > 0) retry = setTimeout(() => load(signal), seconds * 1000)
+          return
+        }
+        if (!res.ok) return
+        const config = await res.json()
+        if (signal.aborted || config.enabled === false) return
+        currentServer = config
+      } catch {
+        // Fail closed if the site's permissions couldn't be checked.
+        return
+      }
+    }
+    w.Greetwell = dispatch
+    start()
+    for (const [cmd, arg] of pending.splice(0)) dispatch(cmd, arg)
   }
+
+  // Shutdown takes effect even while settings are in flight.
+  w.Greetwell = (cmd, arg) => {
+    if (cmd === 'shutdown') {
+      clearTimeout(retry)
+      loading?.abort()
+      loading = undefined
+      // Forget the same visitor even when no widget has mounted yet.
+      const last = pending.reverse().find(([name]) => name === 'boot' || name === 'update')
+      const resolved = settings({ ...asRecord(w.greetwellSettings), ...asRecord(last?.[1]) })
+      void createIdentity(resolved).forget()
+      pending.length = 0
+      dispatch(cmd)
+    } else {
+      pending.push([cmd, arg])
+      if (!loading && cmd !== 'hide') {
+        loading = new AbortController()
+        void load(loading.signal)
+      }
+    }
+  }
+  for (const [cmd, arg] of queued) w.Greetwell(cmd, arg)
+  if (!initial.signal.aborted) await load(initial.signal)
 }
 
 // Auto-boot when running in a real browser document (not during unit tests).

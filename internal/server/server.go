@@ -74,14 +74,20 @@ func New(c Config) (http.Handler, error) {
 	crossOrigin.SetDenyHandler(httpapi.Handle(func(http.ResponseWriter, *http.Request) error {
 		return httpapi.Fail(http.StatusForbidden, "Requests from another site are not allowed.")
 	}))
-	mux, err := routes(c)
+	accounts := &auth.Service{DB: c.DB, Proxies: c.Proxies, Origin: func(r *http.Request) string {
+		if c.URL != "" {
+			return c.URL
+		}
+		return "http://" + r.Host
+	}}
+	mux, err := routes(c, accounts)
 	if err != nil {
 		return nil, err
 	}
 	return secureHeaders(inTime(httpapi.Compatible(crossOrigin.Handler(mux)), grace), strings.HasPrefix(c.URL, "https://")), nil
 }
 
-func routes(c Config) (*http.ServeMux, error) {
+func routes(c Config, accounts *auth.Service) (*http.ServeMux, error) {
 	mux := http.NewServeMux()
 	// Also asks the database, so that a proxy sends nobody to a server without one.
 	mux.HandleFunc("GET /healthz", httpapi.Handle(func(w http.ResponseWriter, r *http.Request) error {
@@ -91,12 +97,6 @@ func routes(c Config) (*http.ServeMux, error) {
 		httpapi.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		return nil
 	}))
-	accounts := &auth.Service{DB: c.DB, Proxies: c.Proxies, Origin: func(r *http.Request) string {
-		if c.URL != "" {
-			return c.URL
-		}
-		return "http://" + r.Host
-	}}
 	accounts.Routes(mux)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err

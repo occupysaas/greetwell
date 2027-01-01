@@ -118,7 +118,7 @@ func TestWidgetAddress(t *testing.T) {
 		other.chat(204, addressPath, fmt.Sprintf(`{"email":"sky%d@example.com"}`, i))
 	}
 	other.chat(429, addressPath, typedBody)
-	c.exec("UPDATE sign_in_attempts SET since=now()-interval '15 minutes'")
+	c.exec("UPDATE sign_in_attempts SET since=now()-interval '15 minutes', ends=now()")
 	other.chat(204, addressPath, typedBody)
 }
 

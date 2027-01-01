@@ -76,7 +76,7 @@ func TestSignInLimits(t *testing.T) {
 	s.from("203.0.113.1").want(200, "POST", sessionPath, details("ada@example.com", password))
 
 	// It ends by itself.
-	if _, err := s.db.Exec(t.Context(), "UPDATE sign_in_attempts SET since = since - interval '15 minutes'"); err != nil {
+	if _, err := s.db.Exec(t.Context(), "UPDATE sign_in_attempts SET since = since - interval '15 minutes', ends = ends - interval '15 minutes'"); err != nil {
 		t.Fatal(err)
 	}
 	stranger.want(200, "POST", sessionPath, details("mei@example.com", password))
@@ -162,7 +162,7 @@ func TestRefusedAttemptsLeaveNothing(t *testing.T) {
 	}
 	equal(t, "rows after refusals", rows(), before)
 	// Counts that are over go away, also when nobody signs in.
-	s.exec("UPDATE sign_in_attempts SET since = since - interval '1 hour'")
+	s.exec("UPDATE sign_in_attempts SET since = since - interval '1 hour', ends = ends - interval '1 hour'")
 	s.from("203.0.113.2").want(401, "POST", sessionPath, details("d@example.com", "wrong"))
 	equal(t, "rows after an hour", rows(), 3)
 }

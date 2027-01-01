@@ -39,6 +39,8 @@ export interface WidgetMessages {
   localOnly: string
   lost: string
   blocked: string
+  program: string
+  daily: string
   limited: string
   error: string
   you: string
@@ -89,6 +91,8 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     localOnly: 'Forgotten here. We couldn’t reach the server.',
     lost: 'This chat is no longer available on this device. A previous message may have arrived.',
     blocked: 'Chat is unavailable.',
+    program: 'Programs can’t be sent. Put it in a ZIP file if the team asked for it.',
+    daily: 'You’ve reached today’s limit. Try again tomorrow.',
     limited: 'Try again at {time}.',
     error: 'Something went wrong. Please try again.',
     you: 'You',
@@ -135,6 +139,8 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     localOnly: 'Hier vergessen. Der Server war nicht erreichbar.',
     lost: 'Dieser Chat ist auf diesem Gerät nicht mehr verfügbar. Eine frühere Nachricht könnte angekommen sein.',
     blocked: 'Der Chat ist nicht verfügbar.',
+    program: 'Programme können nicht gesendet werden. Wenn das Team darum gebeten hat, verpacken Sie das Programm in eine ZIP-Datei.',
+    daily: 'Sie haben das Tageslimit erreicht. Versuchen Sie es morgen erneut.',
     limited: 'Ab {time} erneut versuchen.',
     error: 'Etwas ist schiefgegangen. Bitte erneut versuchen.',
     you: 'Sie',
@@ -181,6 +187,8 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     localOnly: 'Appareil oublié ici. Serveur inaccessible.',
     lost: 'Cette discussion n’est plus disponible sur cet appareil. Un message précédent a pu arriver.',
     blocked: 'La discussion est indisponible.',
+    program: 'Impossible d’envoyer des programmes. Si l’équipe vous l’a demandé, placez le programme dans un fichier ZIP.',
+    daily: 'Vous avez atteint la limite du jour. Réessayez demain.',
     limited: 'Réessayez à {time}.',
     error: 'Une erreur est survenue. Veuillez réessayer.',
     you: 'Vous',
@@ -227,6 +235,8 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     localOnly: 'Esquecido aqui. Não foi possível acessar o servidor.',
     lost: 'Esta conversa não está mais disponível neste dispositivo. Uma mensagem anterior pode ter chegado.',
     blocked: 'Conversa indisponível.',
+    program: 'Não é possível enviar programas. Se a equipe pediu o programa, coloque-o em um arquivo ZIP.',
+    daily: 'Você atingiu o limite de hoje. Tente novamente amanhã.',
     limited: 'Tente novamente às {time}.',
     error: 'Algo deu errado. Tente novamente.',
     you: 'Você',
@@ -273,6 +283,8 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     localOnly: 'המכשיר נשכח כאן. לא ניתן להתחבר לשרת.',
     lost: 'השיחה אינה זמינה עוד במכשיר הזה. ייתכן שהודעה קודמת הגיעה.',
     blocked: 'השיחה אינה זמינה.',
+    program: 'אי אפשר לשלוח תוכניות. אם הצוות ביקש את התוכנית, יש להכניס אותה לקובץ ZIP.',
+    daily: 'הגעת למגבלה היומית. אפשר לנסות שוב מחר.',
     limited: 'אפשר לנסות שוב בשעה {time}.',
     error: 'משהו השתבש. נא לנסות שוב.',
     you: 'אני',

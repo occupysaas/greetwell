@@ -679,6 +679,10 @@ type widgetArticle struct {
 // Drafts are NEVER returned, and an offline help center returns an empty list.
 func (s *Service) widgetSearch(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
+	if err := s.Auth.LimitRead(w, r, "help", "", 0, 6000); err != nil {
+		return err
+	}
 	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
 	q := httpapi.ReadQuery(r)
 	phrase := q.Text("q")

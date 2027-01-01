@@ -2,10 +2,13 @@ package conversations
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -41,7 +44,8 @@ func visitorPart(body api.WidgetReply) (part, error) {
 			return p, badMessage
 		}
 		total := 0
-		for _, upload := range *body.Files {
+		var rejected []string
+		for i, upload := range *body.Files {
 			data, err := base64.StdEncoding.DecodeString(upload.Data)
 			total += len(data)
 			if err != nil || total > files.LargestTogether {
@@ -51,7 +55,13 @@ func visitorPart(body api.WidgetReply) (part, error) {
 			if err != nil {
 				return p, badMessage
 			}
+			if files.Program(upload.Name, data) {
+				rejected = append(rejected, strconv.Itoa(i))
+			}
 			p.files = append(p.files, f)
+		}
+		if len(rejected) != 0 {
+			return p, &httpapi.Error{Status: 400, Message: "program", Fields: map[string]string{"files": strings.Join(rejected, ",")}}
 		}
 	}
 	if body.Choice != nil {
@@ -125,15 +135,35 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 		return err
 	}
 	p, err := visitorPart(body)
-	if err != nil || (id == 0 && p.choice != nil) {
+	if err != nil {
+		return err
+	}
+	if id == 0 && p.choice != nil {
 		return badMessage
 	}
 	ctx := r.Context()
+	network, err := s.Auth.NetworkHash(ctx, r)
+	if err != nil {
+		return err
+	}
+	var bytes int64
+	for _, f := range p.files {
+		bytes += int64(len(f.Data))
+	}
 	var out api.WidgetSent
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		from, err := lockVisitor(ctx, tx, v, id)
 		if err != nil {
 			return err
+		}
+		if !v.User {
+			stopped, err := widgetauth.Stopped(ctx, tx, network, v.Contact)
+			if err != nil {
+				return err
+			}
+			if stopped {
+				return httpapi.Fail(403, "blocked")
+			}
 		}
 		p.author = from.author()
 		var chat, message int64
@@ -146,16 +176,21 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 			) p ON p.id=m.part_id WHERE m.contact_id=$1 AND m.sent_id=$2`, v.Contact, body.SentId).Scan(&chat, &message, &source)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			if err := s.Auth.LimitMessage(w, r, tx, v.Contact, len(p.files) > 0); err != nil {
+			if err := s.Auth.LimitMessage(ctx, w, tx, network, v.Key(), v.User, len(p.files), bytes); err != nil {
 				return err
+			}
+			if !v.User {
+				if err := rememberNetwork(ctx, tx, v.Contact, network); err != nil {
+					return err
+				}
 			}
 			chat = id
 			if id == 0 {
 				chat, message, err = start(ctx, tx, from, p, "open", "")
 				if err == nil {
 					// The part and membership triggers ran before the widget flag was set.
-					_, err = tx.Exec(ctx, `UPDATE conversations SET from_widget=true WHERE id=$1
-						RETURNING pg_notify('greetwell', 'visitor:' || $2::text)`, chat, v.Contact)
+					_, err = tx.Exec(ctx, `UPDATE conversations SET from_widget=true, widget_anonymous=$3 WHERE id=$1
+						RETURNING pg_notify('greetwell', 'visitor:' || $2::text)`, chat, v.Contact, !v.User)
 				}
 			} else {
 				message, err = appendVisitor(ctx, tx, id, p)
@@ -254,7 +289,7 @@ func (s *Service) seen(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 	if !ok {
 		return noChat
 	}
-	if err := s.Auth.LimitFor(w, r, "visitor-seen", v.Contact, 300); err != nil {
+	if err := s.Auth.LimitFor(w, r, "visitor-seen", v.Key(), 300); err != nil {
 		return err
 	}
 	ctx := r.Context()
@@ -308,7 +343,7 @@ func (s *Service) Typing(w http.ResponseWriter, r *http.Request, v widgetauth.Vi
 	if !allowed {
 		return noChat
 	}
-	if err := s.Auth.LimitFor(w, r, "visitor-typing", v.Contact, 300); err != nil {
+	if err := s.Auth.LimitFor(w, r, "visitor-typing", v.Key(), 300); err != nil {
 		return err
 	}
 	state := ":0"
@@ -320,4 +355,16 @@ func (s *Service) Typing(w http.ResponseWriter, r *http.Request, v widgetauth.Vi
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// Keep an open dialog valid only for an uninterrupted stay on the same network.
+func rememberNetwork(ctx context.Context, tx pgx.Tx, contact string, network []byte) error {
+	if len(network) == 0 {
+		_, err := tx.Exec(ctx, "DELETE FROM visitor_networks WHERE contact_id=$1", contact)
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO visitor_networks AS v(contact_id,network,mark) VALUES($1,$2,$3)
+		ON CONFLICT(contact_id) DO UPDATE SET network=excluded.network, at=now(),
+		mark=CASE WHEN v.network=excluded.network AND v.at>now()-interval '24 hours' THEN v.mark ELSE excluded.mark END`, contact, network, rand.Text())
+	return err
 }

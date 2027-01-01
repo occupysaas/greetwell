@@ -17,10 +17,17 @@ const (
 	Mention    = "mention"    // a colleague named me in a note
 	Message    = "message"    // a customer wrote in a conversation that I have
 	Unassigned = "unassigned" // a customer wrote in a conversation that nobody has
+	Flood      = "flood"      // unusually many new chats from the widget
 	Due        = "due"        // a response target is due soon
 )
 
-var kinds = []string{Assignment, Mention, Message, Unassigned, Due}
+func kindsFor(u auth.User) []string {
+	kinds := []string{Assignment, Mention, Message, Unassigned, Due}
+	if u.Administrator {
+		kinds = append(kinds, Flood)
+	}
+	return kinds
+}
 
 // What someone wants for a kind.
 const (
@@ -128,5 +135,17 @@ func Looked(ctx context.Context, tx pgx.Tx, person, conversation int64) error {
 // more. This also stops their emails.
 func Settled(ctx context.Context, tx pgx.Tx, conversation int64) error {
 	_, err := tx.Exec(ctx, "UPDATE notifications SET read_at = now(), email_at = NULL WHERE conversation_id = $1 AND kind = 'due' AND read_at IS NULL", conversation)
+	return err
+}
+
+// TellFlood keeps a separate notice for each flood, even if the last is unread.
+func TellFlood(ctx context.Context, tx pgx.Tx, count int) error {
+	_, err := tx.Exec(ctx, `INSERT INTO notifications (person, kind, count, alert, email_at)
+		SELECT u.number, 'flood', $1, w.alert, CASE WHEN w.alert AND u.emails THEN now() + `+wait+` END
+		FROM users u
+			CROSS JOIN LATERAL (SELECT `+choiceSQL("u.number", "'flood'")+` AS choice) s
+			CROSS JOIN LATERAL (SELECT s.choice = 'all' AND NOT u.away AS alert) w
+		WHERE u.active AND u.administrator AND s.choice <> 'off'
+		ORDER BY u.number`, count)
 	return err
 }

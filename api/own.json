@@ -603,6 +603,91 @@
       }
     },
     "/api/greetwell/1/contacts/{id}/block": {
+      "post": {
+        "operationId": "blockAppContact",
+        "summary": "Block a contact and optionally stop new visitors from the same network for 24 hours",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "network": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "network_changed. Nothing was blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "unblockContact",
         "summary": "Let a blocked contact write again",
@@ -4062,6 +4147,105 @@
         ]
       }
     },
+    "/api/greetwell/1/widget/networks": {
+      "get": {
+        "operationId": "listWidgetNetworks",
+        "summary": "List active network blocks for administrators",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Networks grouped by the newest block id, with the latest expiry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetNetworks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/widget/networks/{id}": {
+      "delete": {
+        "operationId": "liftWidgetNetwork",
+        "summary": "Lift all active blocks on the network of this block",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is nothing with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/greetwell/1/widget/settings": {
       "get": {
         "operationId": "getWidgetSettings",
@@ -4237,7 +4421,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4332,7 +4516,7 @@
             }
           },
           "403": {
-            "description": "Site not allowed or contact blocked.",
+            "description": "Site not allowed, or contact or network blocked.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4352,7 +4536,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4406,7 +4590,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4435,6 +4619,16 @@
           },
           "403": {
             "description": "The request origin is not in the configured allowed origins list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5284,6 +5478,16 @@
           },
           "400": {
             "description": "The search query is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6534,6 +6738,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -6650,7 +6864,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6755,7 +6969,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6886,7 +7100,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6927,7 +7141,7 @@
             }
           },
           "400": {
-            "description": "Invalid request.",
+            "description": "Invalid request. For programs, error.message is program and error.fields.files lists zero-based file positions separated by commas.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6947,7 +7161,7 @@
             }
           },
           "403": {
-            "description": "Site not allowed or contact blocked.",
+            "description": "Site not allowed, or contact or network blocked.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6977,7 +7191,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7121,7 +7335,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7214,7 +7428,7 @@
             }
           },
           "400": {
-            "description": "Invalid request.",
+            "description": "Invalid request. For programs, error.message is program and error.fields.files lists zero-based file positions separated by commas.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7234,7 +7448,7 @@
             }
           },
           "403": {
-            "description": "Site not allowed or contact blocked.",
+            "description": "Site not allowed, or contact or network blocked.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7264,7 +7478,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7408,7 +7622,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7546,7 +7760,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7681,7 +7895,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7774,7 +7988,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8089,7 +8303,8 @@
         "required": [
           "archived",
           "blocked",
-          "duplicates"
+          "duplicates",
+          "network"
         ],
         "properties": {
           "archived": {
@@ -8104,6 +8319,13 @@
             "items": {
               "$ref": "#/components/schemas/ContactSummary"
             }
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque mark for the most recent visitor network, valid for 24 hours after the last message."
           }
         }
       },
@@ -9139,9 +9361,10 @@
           "mention",
           "message",
           "unassigned",
-          "due"
+          "due",
+          "flood"
         ],
-        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon."
+        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon. `flood`: unusually many new chats from the widget."
       },
       "Notification": {
         "type": "object",
@@ -9164,8 +9387,11 @@
             "$ref": "#/components/schemas/NotificationKind"
           },
           "conversation": {
-            "type": "string",
-            "description": "Its id."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its id, or null for a flood."
           },
           "customer": {
             "type": [
@@ -9183,7 +9409,7 @@
           },
           "count": {
             "type": "integer",
-            "description": "How often it happened since one looked."
+            "description": "How often it happened since one looked. For a flood, the number of new anonymous chats in the last hour."
           },
           "at": {
             "type": "integer",
@@ -9238,6 +9464,10 @@
               "unassigned": {
                 "$ref": "#/components/schemas/NotificationChoice"
               },
+              "flood": {
+                "description": "Only for administrators.",
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
               "due": {
                 "$ref": "#/components/schemas/NotificationChoice"
               }
@@ -9277,6 +9507,10 @@
                 "$ref": "#/components/schemas/NotificationChoice"
               },
               "unassigned": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "flood": {
+                "description": "Only for administrators.",
                 "$ref": "#/components/schemas/NotificationChoice"
               },
               "due": {
@@ -9542,7 +9776,9 @@
           "mailbox_deleted",
           "widget_changed",
           "widget_secret_created",
-          "widget_secret_deleted"
+          "widget_secret_deleted",
+          "network_blocked",
+          "network_unblocked"
         ]
       },
       "LogEntry": {
@@ -10577,6 +10813,80 @@
           },
           "intercom_compat": {
             "type": "boolean"
+          }
+        }
+      },
+      "WidgetNetworks": {
+        "type": "object",
+        "required": [
+          "hidden",
+          "networks"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "until",
+                "blocks"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Unix time in seconds."
+                },
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "contact",
+                      "by",
+                      "until"
+                    ],
+                    "properties": {
+                      "contact": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "required": [
+                          "id"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "by": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "until": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Unix time in seconds."
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },

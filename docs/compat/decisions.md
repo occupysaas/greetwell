@@ -92,3 +92,9 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 86 | 2026-12-31 | W3 | A typed address receives chat answers only. New email and address lookups skip it. | An unverified address proves no identity, even if this leaves one person with two contacts. |
 | 87 | 2026-12-31 | W3 | Seeing an answer cancels pending chat emails through it for that contact. | Writing another message doesn't mean the customer saw the answer. |
 | 88 | 2026-12-31 | W3 | Neither unread checks nor the stream renew the 90 days. | Visiting the site alone shouldn't prolong access. |
+| 89 | 2027-01-01 | W4 | Refuse a blocked visitor's message without saving it and show that chat is unavailable. | Nobody should wait for an answer to a message that never arrived. [Design](../superpowers/specs/2027-01-01-w4-widget-abuse-design.md) |
+| 90 | 2027-01-01 | W4 | Block a network only by choice, for 24 hours. Exempt signed-in users and visitors with earlier widget chats. | People sharing a network should still be able to follow up. |
+| 91 | 2027-01-01 | W4 | Keep each anonymous visitor's last network as a keyed hash for 24 hours. | The team can act on recent spam without seeing an address. |
+| 92 | 2027-01-01 | W4 | Report floods to administrators and keep chat open. | Anyone who could trigger a shutdown could deny help to everyone. |
+| 93 | 2027-01-01 | W4 | Refuse programs attached to widget messages from visitors. | A teammate could run one by mistake. |
+| 94 | 2027-01-01 | W4 | Count reads in each server's memory. | Writing to the database for every read could cost more than the read itself. |
