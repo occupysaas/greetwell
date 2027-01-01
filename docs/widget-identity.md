@@ -1,7 +1,7 @@
 # Tell the widget who signed in
 
 Your server signs a short-lived token for the person signed in to your site. Greetwell checks it on each request.
-That lets someone use the same contact on a phone and a computer. The widget can check identity now. Chat comes later.
+That lets someone use the same contact on a phone and a computer. They can return to their chats on either device.
 
 ## Set it up
 
@@ -131,7 +131,9 @@ window.greetwellSettings = {
 ```
 
 You can pass a token string instead. With a function, the widget asks once for a fresh token when one expires.
-On first opening, it checks identity only if it has `userJwt` or a stored visitor secret. Opening creates no contact.
+On each page, the widget can ask for a token before anyone opens it. It checks for existing chats
+once for a signed-in user and continues checking for unread answers if it finds one. Opening the widget
+checks any stored visitor secret or user token and creates no contact. See [browser storage](privacy.md#the-website-widget).
 
 When a signed-in user first sends a message, Greetwell finds or creates the user. A matching lead becomes a user.
 If this browser has a valid visitor secret, the visitor's conversations, notes, tags and companies move to the user.
@@ -148,6 +150,19 @@ also replaces an earlier override on the next update.
 and, if compatibility is on, `window.intercomSettings.intercom_user_jwt`. A later `boot` or `update` can read them again.
 Shutdown forgets the visitor secret and asks the server to revoke it.
 An issued token still works until it expires or you delete its signing secret.
+
+## Live updates
+
+Allow long-lived GET requests to `/widget/live` through your proxy. Forward the origin and authorization
+headers and allow CORS preflights. Disable caching and response buffering for this route. Flush the
+`text/event-stream` response as it arrives and set the idle timeout above the 25-second heartbeat.
+
+The stream runs while the widget is open in a visible tab. It reports typing and public changes.
+The widget fetches the messages again after reconnecting. If nothing arrives in the first 10 seconds,
+it checks for changes every 15 seconds instead.
+
+If your site requires Trusted Types and lists permitted policies, allow `greetwell` for the widget script.
+If your image policy blocks blob URLs, visitors can download pictures by name.
 
 ## “We can’t tell who you are”
 

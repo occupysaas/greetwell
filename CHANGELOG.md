@@ -4,9 +4,12 @@ What is new in each version, for the people who run Greetwell. [Upgrade](docs/up
 
 ## Unreleased
 
-The website widget can check who signed in to your site. Administrators can
-[set up signed tokens](docs/widget-identity.md) under **Team → Widget**. The groundwork for remembering
-visitors is in place. Once chat is available, the widget will remember visitors from their first message.
+Visitors can chat with your team from the website widget, see when someone is typing and exchange files.
+They can return to past chats or forget a shared device. Administrators can [set up signed tokens](docs/widget-identity.md)
+under **Team → Widget** and [send unseen answers by email](docs/email.md#website-chats).
+
+If you run a reverse proxy, [turn off buffering for the live stream](docs/widget-identity.md#live-updates).
+A visitor who later starts a separate email thread may appear as two contacts.
 
 ## 0.1.0-rc.1
 

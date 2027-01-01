@@ -25,6 +25,29 @@ server or inbound webhook relay that can POST the raw RFC 5322 message works the
    Content-Type: message/rfc822
    ```
 
+## Website chats
+
+With SMTP and an enabled default mailbox, visitors can leave an address while writing if the team
+is away, or after their first message otherwise. Signed-in users get answers at the address their
+site supplies. In a chat with several contacts, only the last customer to write gets the answer.
+If that contact has no address, Greetwell doesn't pick another recipient.
+
+Greetwell waits for the mailbox's handoff delay before emailing a chat answer. Seeing it in an open
+chat in a visible tab cancels pending emails through that answer for that contact. Writing alone
+doesn't cancel them. Mail already on its way can still arrive. Adding an address later includes
+unseen answers. Changing it redirects waiting emails.
+
+**A typed address only receives answers.** Anyone can type someone else's address. It never opens
+old chats. New mail and API lookups by address skip contacts whose address was only typed.
+A person who chats and then sends a separate email can therefore have two contacts. Teammates
+can find both in the app. Once a teammate changes the address, the visitor can't edit it.
+
+A reply to a chat email stays in that conversation. The inbox shows the full thread and where the
+next answer will go. While the customer's latest message came by email, teammates' answers go
+by email immediately. The widget shows **Answered by email** for both sides of that exchange and
+hides their text and files permanently. Writing in the widget again brings future answers back to
+the chat. If the destination changes while you write, check it before sending again.
+
 ## 1. Set up outbound SMTP
 
 Add your SMTP settings to `.env` beside `compose.yaml` (see `greetwell help` for OAuth and
