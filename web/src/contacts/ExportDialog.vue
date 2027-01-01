@@ -6,7 +6,7 @@ import AppDialog from '../ui/AppDialog.vue'
 import CheckBox from '../ui/CheckBox.vue'
 
 // Downloads everything about a contact. The browser does it, because the file can be large.
-const props = defineProps<{ id: string; name: string }>()
+const props = defineProps<{ id: string; name: string; privateTickets?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t, locale } = useI18n()
 const notes = ref(false)
@@ -17,8 +17,9 @@ const close = () => setTimeout(() => (open.value = false))
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="t('contacts.export')">
+  <AppDialog @keydown.esc.capture.prevent v-model:open="open" :title="t('contacts.export')">
     <p class="wrap-anywhere">{{ t('contacts.exportText', { name }) }}</p>
+    <p v-if="privateTickets" class="mt-4">{{ t('tickets.export') }}</p>
     <CheckBox v-model="notes" class="mt-4" :label="t('contacts.exportNotes')" :hint="t('contacts.exportNotesHint')" />
     <template #footer>
       <AppButton @click="open = false">{{ t('action.cancel') }}</AppButton>

@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { useTicketText } from '../tickets/tickets'
 import PersonAvatar from '../contacts/PersonAvatar.vue'
 import { nameOf, showDate, showTime } from '../contacts/text'
 import { useLive } from '../live/useLive'
@@ -17,6 +18,7 @@ import { askFor, writeSearch, type Search } from './search'
 // The conversations of a view, or with `search` those that have its words.
 type Item = Schemas['InboxItem'] & Partial<Schemas['FoundConversation']>
 const props = defineProps<{ filter: Filter; search?: Search }>()
+const { summary, check } = useTicketText()
 const { t, locale } = useI18n()
 /** The status, if the server can't search for this. */
 const refused = ref(0)
@@ -25,6 +27,7 @@ const list = useCursorList<Item>(async (cursor) => {
   const { data, response } = props.search
     ? await api.GET('/api/greetwell/1/conversation-search', { params: { query: { ...askFor(props.search), ...more } } })
     : await api.GET('/api/greetwell/1/inbox', { params: { query: { ...props.filter, ...more } } })
+  if (data) void check(data.conversations.map(c => c.ticket))
   refused.value = props.search && [400, 422].includes(response.status) ? response.status : 0
   return data && { results: data.conversations, _links: { next: data.next ?? undefined } }
 })
@@ -75,7 +78,7 @@ defineExpose({ enter, move, beside, refresh: list.refresh })
       <div class="min-w-0 grow">
         <div class="flex flex-wrap items-baseline gap-x-3">
           <!-- The link covers the whole row. -->
-          <RouterLink data-conversation :to="link(c)" class="inline-block min-h-6 min-w-0 grow wrap-anywhere after:absolute after:inset-0" :class="{ 'font-bold': !c.read }"><bdi>{{ people(c) }}</bdi></RouterLink>
+          <RouterLink data-conversation :to="link(c)" class="inline-block min-h-6 min-w-0 grow wrap-anywhere after:absolute after:inset-0" :class="{ 'font-bold': !c.read }"><bdi>{{ people(c) }}</bdi><bdi v-if="c.ticket" class="block font-bold">{{ summary(c.ticket) }}</bdi></RouterLink>
           <span v-if="!c.read" class="rounded bg-selected px-2 text-sm font-bold text-selected-ink">{{ t('inbox.new') }}</span>
           <span v-if="c.mentioned" class="rounded bg-selected px-2 text-sm font-bold text-selected-ink">{{ t('mentions.you') }}</span>
           <time :datetime="new Date(c.activeAt * 1000).toISOString()" class="text-sm text-muted">{{ when(c.activeAt) }}</time>

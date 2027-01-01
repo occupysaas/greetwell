@@ -20,6 +20,8 @@ import AttachDialog from './AttachDialog.vue'
 import BlockDialog from './BlockDialog.vue'
 import ContactForm from './ContactForm.vue'
 import ContactMarks from './ContactMarks.vue'
+import TicketForm from '../tickets/TicketForm.vue'
+import { useTickets } from '../tickets/tickets'
 import ExportDialog from './ExportDialog.vue'
 import PersonAvatar from './PersonAvatar.vue'
 import TagBar from './TagBar.vue'
@@ -35,6 +37,13 @@ const dirty = defineModel<boolean>('dirty', { default: false })
 const emit = defineEmits<{ changed: []; gone: [into?: string]; name: [name: string] }>()
 const { t } = useI18n()
 const session = useSessionStore()
+const settings = useTickets(session.user?.access.conversations !== 'none')
+const creatingTicket = ref(false)
+const created = ref('')
+watch(() => props.id, () => {
+  creatingTicket.value = false
+  created.value = ''
+})
 const teammates = useTeammates()
 
 const contact = ref<Schemas['contact']>()
@@ -130,7 +139,7 @@ const editing = ref(false)
 const attaching = ref(false)
 const deleting = ref(false)
 const exporting = ref(false)
-const goes = ref({ conversations: 0, shared: 0 })
+const goes = ref<{ conversations: number; shared: number; keptTickets?: number }>({ conversations: 0, shared: 0 })
 /** One sees what goes before one can agree. */
 async function askDelete() {
   const { data } = await api.GET('/api/greetwell/1/contacts/{id}/deletion', { params: { path: { id: props.id } } }).catch(() => ({ data: undefined }))
@@ -218,6 +227,9 @@ async function addNote(event: Event) {
         <AppButton v-if="mayWrite" @click="editing = true">{{ t('action.edit') }}</AppButton>
         <ChoiceMenu v-if="actions.length" icon="more" :label="t('contacts.more')" :options="actions" @choose="act" />
       </div>
+      <AppButton v-if="session.may('write_conversations') && settings.types.some(row => !row.archived)" @click="creatingTicket = true">{{ t('tickets.new') }}</AppButton>
+      <TicketForm v-if="creatingTicket" v-model:open="creatingTicket" :contact="id" :settings="settings" @saved="created = $event; load()" />
+      <RouterLink v-if="created" :to="{ path: '/inbox', query: { conversation: created } }" class="underline">{{ t('tickets.open') }}</RouterLink>
       <PresentPeople :people="others" />
       <div role="alert" class="w-full"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     </div>
@@ -282,13 +294,14 @@ async function addNote(event: Event) {
     <BlockDialog v-if="blocking && mayWrite" :id="id" :network-only="blocking === 'network'" @close="blocking = undefined" @done="again" />
     <ContactForm v-model:open="editing" :contact="contact" @saved="again" />
     <AttachDialog v-model:open="attaching" :contact="id" @saved="again" />
-    <ConfirmDialog v-model:open="deleting" :title="t('contacts.deleteTitle')" :text="t('contacts.deleteText', { name: nameOf(contact) })" :action="t('action.delete')" :act="remove" @done="emit('gone')">
+    <ConfirmDialog @keydown.esc.capture.prevent v-model:open="deleting" :title="t('contacts.deleteTitle')" :text="t('contacts.deleteText', { name: nameOf(contact) })" :action="t('action.delete')" :act="remove" @done="emit('gone')">
       <ul class="mt-4 list-disc ps-6">
         <li>{{ t('contacts.deleteAll', { count: goes.conversations }) }}</li>
+        <li v-if="goes.keptTickets">{{ t('tickets.kept', { count: goes.keptTickets }) }}</li>
         <li v-if="goes.shared">{{ t('contacts.deleteShared', { count: goes.shared }) }}</li>
       </ul>
     </ConfirmDialog>
-    <ExportDialog :id="id" v-model:open="exporting" :name="nameOf(contact)" />
+    <ExportDialog :private-tickets="details.privateTickets" :id="id" v-model:open="exporting" :name="nameOf(contact)" />
     <ConfirmDialog v-model:open="merging" :title="t('contacts.mergeTitle')" :text="t('contacts.mergeText', names)" :action="t('contacts.merge')" :act="merge" @done="merged" />
   </div>
 </template>

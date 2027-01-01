@@ -164,19 +164,20 @@ const destination = `CASE WHEN c.from_widget THEN CASE WHEN goes_by_email(c.id) 
 
 // row is a conversation in the inbox.
 type row struct {
-	Ticket       ticketObject  `json:"ticket"`
-	Goes         *string       `json:"goes"`
-	ID           string        `json:"id"`
-	Title        string        `json:"title"`
-	State        string        `json:"state"`
-	Read         bool          `json:"read"`
-	ActiveAt     int64         `json:"activeAt"`
-	WaitingSince *int64        `json:"waitingSince"`
-	SnoozedUntil *int64        `json:"snoozedUntil"`
-	Assignee     *named        `json:"assignee"`
-	Team         *named        `json:"team"`
-	Contacts     []inboxPerson `json:"contacts"`
-	Last         *lastMessage  `json:"last"`
+	Ticket       ticketObject   `json:"ticket"`
+	Links        []ticketObject `json:"links,omitempty"`
+	Goes         *string        `json:"goes"`
+	ID           string         `json:"id"`
+	Title        string         `json:"title"`
+	State        string         `json:"state"`
+	Read         bool           `json:"read"`
+	ActiveAt     int64          `json:"activeAt"`
+	WaitingSince *int64         `json:"waitingSince"`
+	SnoozedUntil *int64         `json:"snoozedUntil"`
+	Assignee     *named         `json:"assignee"`
+	Team         *named         `json:"team"`
+	Contacts     []inboxPerson  `json:"contacts"`
+	Last         *lastMessage   `json:"last"`
 	// Mentioned says that a note mentions who asks, and they haven't looked yet.
 	Mentioned bool `json:"mentioned"`
 	// Notified says that who asks has unread notifications about it.
@@ -322,6 +323,10 @@ func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) 
 			  AND NOT EXISTS (SELECT FROM mailboxes WHERE id=c.mailbox_id AND enabled)
 			  AND NOT EXISTS (SELECT FROM email_messages WHERE part_id=p.id)
 			  AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id=p.id)) parts`, id).Scan(&found[0].EmailParts); err != nil {
+		return err
+	}
+	found[0].Links, err = visibleLinks(r.Context(), s.DB, u, id, true)
+	if err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, found[0])

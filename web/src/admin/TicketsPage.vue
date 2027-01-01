@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
-import TicketStateForm, { useStateNames } from './TicketStateForm.vue'
+import { useStateNames } from '../tickets/tickets'
+import TicketStateForm from './TicketStateForm.vue'
 import TicketTypeForm from './TicketTypeForm.vue'
 
 const { t } = useI18n()
@@ -32,16 +33,16 @@ const state = shallowRef<Schemas['DeskTicketState']>()
 const active = (row: { archived: boolean }) => !row.archived
 const types = computed(() => settings.value?.types.filter(active) ?? [])
 const states = computed(() => settings.value?.states.filter(active) ?? [])
-// The dialog is unmounted on close, so the browser can't restore focus.
-let opener: HTMLElement | null
-watch([editingType, editingState, loading], ([typeOpen, stateOpen, busy]) => {
-  if (typeOpen || stateOpen) opener = document.activeElement as HTMLElement
-  else if (!busy && opener) {
-    if (opener.isConnected) opener.focus()
-    else document.querySelector<HTMLElement>('[data-ticket-new]')?.focus()
-    opener = null
-  }
-}, { flush: 'post' })
+// Reloading disables the restored button and can replace it entirely.
+async function reload() {
+  await nextTick()
+  const button = document.activeElement
+  await load()
+  await nextTick()
+  if (document.activeElement !== document.body) return
+  if (button instanceof HTMLButtonElement && button.isConnected && !button.disabled) button.focus()
+  else document.querySelector<HTMLElement>('[data-ticket-new]:enabled')?.focus()
+}
 
 const typeHeading = useTemplateRef<HTMLElement>('typeHeading')
 const stateHeading = useTemplateRef<HTMLElement>('stateHeading')
@@ -105,7 +106,7 @@ void load()
       <AppButton :disabled="!statePage" @click="statePage--">{{ t('pager.previous') }}</AppButton>
       <AppButton :disabled="(statePage + 1) * 100 >= allStates.length" @click="statePage++">{{ t('pager.next') }}</AppButton>
     </div>
-    <TicketTypeForm v-if="editingType" v-model:open="editingType" :type="type" :states="states" :full="types.length >= 100" @saved="load" />
-    <TicketStateForm v-if="editingState" v-model:open="editingState" :state="state" :full="states.length >= 20" @saved="load" />
+    <TicketTypeForm v-if="editingType" v-model:open="editingType" :type="type" :states="states" :full="types.length >= 100" @saved="reload" />
+    <TicketStateForm v-if="editingState" v-model:open="editingState" :state="state" :full="states.length >= 20" @saved="reload" />
   </div>
 </template>

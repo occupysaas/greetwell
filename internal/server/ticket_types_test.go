@@ -424,3 +424,12 @@ func TestTicketItemLimits(t *testing.T) {
 	}
 	a.want(400, "PUT", "/ticket_types/1/attributes/3", `{"list_items":"New"}`)
 }
+
+func TestTicketMailbox(t *testing.T) {
+	c := newEmailChat(t)
+	member := c.signIn("mei@example.com")
+	available := func() any { return member.want(200, "GET", typePath, "").at("hasMailbox") }
+	equal(t, "default", available(), true)
+	c.exec("UPDATE mailboxes SET enabled=false")
+	equal(t, "disabled", available(), false)
+}

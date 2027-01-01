@@ -199,12 +199,16 @@ function link(state: State, a: string, b: string, add: boolean) {
   return undefined
 }
 
-function deskTicket(state: State, t: Ticket): Schemas['DeskTicket'] {
-  const { type, number, state: current } = ticketSummary(state, t.id)!
-  const links = linked(state, t.id).map((id) => {
+function conversationLinks(state: State, key: string) {
+  return linked(state, key).map((id) => {
     const ticket = ticketSummary(state, id)
     return { id, title: ticket?.title ?? find(state.conversations, id).title ?? '', ...(ticket && { ticket }) }
   })
+}
+
+function deskTicket(state: State, t: Ticket): Schemas['DeskTicket'] {
+  const { type, number, state: current } = ticketSummary(state, t.id)!
+  const links = conversationLinks(state, t.id)
   return { number, type, state: current, links, fields: t.ticket_attributes as Schemas['DeskTicket']['fields'], company: state.ticketCompanies.get(t.id) ?? null, changes: state.ticketChanges.get(t.id) ?? [] }
 }
 
@@ -361,7 +365,7 @@ export const handlers: Handlers = {
   createTicket: ({ state, body }) => createTicket(state, body!),
   getTicket: ({ state, params }) => find(state.tickets, params.ticket_id),
   updateTicket: ({ state, params, body }) => updateTicket(state, params.ticket_id!, body!),
-  ticketSettings: ({ state }) => ({ types: state.ticketTypes, states: state.ticketStates }),
+  ticketSettings: ({ state }) => ({ types: state.ticketTypes, states: state.ticketStates, hasMailbox: state.mailboxes.some(m => m.enabled && m.is_default) }),
   addTicketType: ({ state, body }) => saveType(state, body),
   changeTicketType: ({ state, params, body }) => saveType(state, body, params.id),
   addTicketState: ({ state, body }) => {
@@ -698,7 +702,7 @@ export const handlers: Handlers = {
     })
     return { conversations: found, next: null }
   },
-  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions, state.notices, ticketSummary(state, params.id!)),
+  getInboxItem: ({ state, params }) => ({ ...inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions, state.notices, ticketSummary(state, params.id!)), links: conversationLinks(state, params.id!) }),
   listInboxViews: ({ state }) => {
     const open = (assignee: string, team: string) => inView(state, { state: 'open', assignee, team, sort: 'newest' }).length
     const unseen = (wanted: string) => state.conversations.filter((c) => c.state === wanted && state.mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen)).length

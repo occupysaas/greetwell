@@ -9849,6 +9849,9 @@
               }
             ]
           },
+          "links": {
+            "$ref": "#/components/schemas/ConversationLinks"
+          },
           "ticket": {
             "anyOf": [
               {
@@ -12825,6 +12828,10 @@
       "TicketSettings": {
         "type": "object",
         "properties": {
+          "hasMailbox": {
+            "type": "boolean",
+            "description": "Whether an enabled default mailbox is available for new tickets."
+          },
           "types": {
             "type": "array",
             "items": {
@@ -12875,6 +12882,27 @@
           "category"
         ]
       },
+      "ConversationLinks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ticket": {
+              "$ref": "#/components/schemas/InboxTicket"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ]
+        }
+      },
       "DeskTicket": {
         "type": "object",
         "properties": {
@@ -12905,25 +12933,7 @@
             }
           },
           "links": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "ticket": {
-                  "$ref": "#/components/schemas/InboxTicket"
-                }
-              },
-              "required": [
-                "id",
-                "title"
-              ]
-            }
+            "$ref": "#/components/schemas/ConversationLinks"
           },
           "changes": {
             "type": "array",

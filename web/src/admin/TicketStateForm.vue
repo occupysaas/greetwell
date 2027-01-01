@@ -1,28 +1,15 @@
-<script lang="ts">
-type State = Schemas['DeskTicketState']
-const customerKeys = {
-  submitted: 'export.ticketSubmitted', in_progress: 'export.ticketInProgress',
-  waiting_on_customer: 'export.ticketWaiting', resolved: 'export.ticketResolved',
-}
-export function useStateNames() {
-  const { t } = useI18n()
-  return {
-    team: (state: State) => state.name ?? t(`tickets.${state.category}`),
-    customer: (state: State) => state.customerName ?? t(customerKeys[state.category]),
-  }
-}
-</script>
-
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { customerKeys, useStateNames } from '../tickets/tickets'
 import CheckBox from '../ui/CheckBox.vue'
 import FormDialog from '../ui/FormDialog.vue'
 import FormField from '../ui/FormField.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
 
+type State = Schemas['DeskTicketState']
 const props = defineProps<{ state?: State; full: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()

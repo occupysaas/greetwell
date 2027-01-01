@@ -2902,6 +2902,7 @@ export interface components {
             /** @description Tags attached to the conversation. */
             tags: components["schemas"]["InboxName"][];
             goes: components["schemas"]["ReplyDestination"] | null;
+            links?: components["schemas"]["ConversationLinks"];
             ticket: components["schemas"]["InboxTicket"] | null;
         };
         InboxEmailPart: {
@@ -3665,6 +3666,8 @@ export interface components {
             fields?: components["schemas"]["SaveTicketField"][];
         };
         TicketSettings: {
+            /** @description Whether an enabled default mailbox is available for new tickets. */
+            hasMailbox?: boolean;
             types: components["schemas"]["DeskTicketType"][];
             states: components["schemas"]["DeskTicketState"][];
         };
@@ -3676,6 +3679,11 @@ export interface components {
             /** @enum {string} */
             category: "Customer" | "Back-office" | "Tracker";
         };
+        ConversationLinks: {
+            id: string;
+            title: string;
+            ticket?: components["schemas"]["InboxTicket"];
+        }[];
         DeskTicket: {
             number: string;
             type: string;
@@ -3684,11 +3692,7 @@ export interface components {
             fields: {
                 [key: string]: string | number | boolean | null;
             };
-            links: {
-                id: string;
-                title: string;
-                ticket?: components["schemas"]["InboxTicket"];
-            }[];
+            links: components["schemas"]["ConversationLinks"];
             changes: {
                 part: string;
                 state?: {

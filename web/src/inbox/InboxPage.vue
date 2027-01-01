@@ -19,12 +19,13 @@ import TextInput from '../ui/TextInput.vue'
 import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
+import { useTickets } from '../tickets/tickets'
 import ConversationView from './ConversationView.vue'
 import InboxList from './InboxList.vue'
 import KeysDialog from './KeysDialog.vue'
 import SearchFilters from './SearchFilters.vue'
 import ViewForm from './ViewForm.vue'
-import { readFilter, sameFilter, sorts, standard, states, writeFilter, type Filter } from './filter'
+import { readFilter, sameFilter, sorts, standard, states, ticketFilter, writeFilter, type Filter } from './filter'
 import { useKeys } from './keys'
 import { everything, isNarrowed, readSearch, writeSearch, type Search } from './search'
 
@@ -32,6 +33,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
+useTickets()
 const me = ref('')
 const failed = ref(false)
 async function identify() {
@@ -73,8 +75,9 @@ function look(to: Search) {
   // One step back leaves the search, not each letter of it.
   return search.value ? router.replace({ path: '/inbox', query }) : router.push({ path: '/inbox', query })
 }
+const startingSearch = () => search.value ?? { ...everything, ...ticketFilter(filter.value) }
 watch(settled, (q) => {
-  if (q !== (search.value?.q ?? '')) void look({ ...(search.value ?? everything), q })
+  if (q !== (search.value?.q ?? '')) void look({ ...startingSearch(), q })
 })
 watch(search, (now) => {
   if (!now) before = filter.value
@@ -87,7 +90,7 @@ const results = useTemplateRef('results')
 async function enter() {
   const q = text.value.trim()
   if (!q) return
-  if (q !== search.value?.q) await look({ ...(search.value ?? everything), q })
+  if (q !== search.value?.q) await look({ ...startingSearch(), q })
   await results.value?.enter()
 }
 const goToSearch = () => document.querySelector<HTMLInputElement>('main input[type=search]')?.focus()
@@ -103,7 +106,7 @@ const all = computed<View[]>(() => {
     one('unassigned', t('inbox.unassigned'), v?.unassigned, { assignee: 'none' }),
     one('all', t('inbox.all'), v?.all, {}),
     ...(v?.tags ?? []).map((tg) => one(`tag-${tg.id}`, `#${tg.name}`, tg.open, { tag: tg.id })),
-    ...(v?.saved ?? []).map((saved) => ({ key: `saved-${saved.id}`, label: saved.name, open: saved.open, filter: { state: saved.state, assignee: saved.assignee, team: saved.team, sort: saved.sort }, saved })),
+    ...(v?.saved ?? []).map((saved) => ({ key: `saved-${saved.id}`, label: saved.name, open: saved.open, filter: { ...ticketFilter(saved), state: saved.state, assignee: saved.assignee, team: saved.team, sort: saved.sort }, saved })),
   ]
 })
 /** The saved view that is shown, or else the standard one with this person and team. */
@@ -189,7 +192,7 @@ useKeys(0, { '/': goToSearch, j: () => shownList()?.move(1), k: () => shownList(
         <FormField :label="t('search.label')" :hint="t('search.hint')"><TextInput v-model="text" type="search" maxlength="200" autocomplete="off" dir="auto" enterkeyhint="search" @keydown.enter.prevent="!$event.isComposing && enter()" /></FormField>
         <template v-if="search">
           <AppButton class="mb-4" :aria-expanded="narrowing" @click="narrowing = !narrowing">{{ t('search.narrow') }}</AppButton>
-          <SearchFilters v-if="narrowing" :search="search" :teammates="teammates" :teams="allTeams" @change="look" />
+          <SearchFilters v-if="narrowing" :search="search" :tickets="search" @tickets="look({ ...search!, ...$event })" :teammates="teammates" :teams="allTeams" @change="look" />
         </template>
       </div>
       <InboxList v-if="search" ref="results" :filter="filter" :search="search" />
@@ -198,6 +201,7 @@ useKeys(0, { '/': goToSearch, j: () => shownList()?.move(1), k: () => shownList(
           <div class="lg:hidden"><FormField :label="t('inbox.view')"><SelectInput v-model="chosen" :options="[...(current ? [] : [{ value: '', label: t('inbox.otherView') }]), ...all.map((v) => ({ value: v.key, label: label(v) }))]" /></FormField></div>
           <FormField :label="t('inbox.order')"><SelectInput v-model="sort" :options="sorts.map((value) => ({ value, label: t(`inbox.sort.${value}`) }))" /></FormField>
         </div>
+        <SearchFilters collapsible :tickets="filter" @tickets="show({ ...filter, ...$event })" />
         <TabList :label="t('inbox.state')" />
         <TabPanel v-for="state in states" :key="state" :tab="state" class="pt-4"><InboxList v-if="filter.state === state" ref="list" :filter="filter" /></TabPanel>
       </template>

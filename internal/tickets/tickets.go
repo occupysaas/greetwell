@@ -269,7 +269,11 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) erro
 			for _, t := range types {
 				data = append(data, t.app())
 			}
-			result = object{"types": data, "states": states}
+			var available bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM mailboxes WHERE enabled AND is_default)").Scan(&available); err != nil {
+				return err
+			}
+			result = object{"types": data, "states": states, "hasMailbox": available}
 		}
 		return nil
 	})

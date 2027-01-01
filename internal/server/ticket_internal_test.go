@@ -63,6 +63,11 @@ func TestInternalStaysInternal(t *testing.T) {
 	a.mention(201, id, "@Mei Tanaka look", "2")
 	c.check("count(distinct kind)=2 FROM notifications WHERE conversation_id=$1 AND person=2 AND kind IN ('assignment','mention')", id)
 	equal(t, "widget", snapshot(), before)
+	same(t, "desk links", a.want(200, "GET", inboxPath+"/"+c.id, "").ids("links"), id)
+	for _, list := range []reply{a.want(200, "GET", "/conversations", ""), a.want(200, "POST", "/conversations/search", `{"query":{"field":"open","operator":"=","value":true}}`)} {
+		equal(t, "no linked objects", list.at("conversations", 0, "linked_objects", "total_count"), 0.0)
+		equal(t, "no link data", len(list.at("conversations", 0, "linked_objects", "data").([]any)), 0)
+	}
 	v.chat(404, chatsPath+"/"+id, "")
 	var file string
 	if err = c.db.QueryRow(ctx, "SELECT id FROM conversation_files").Scan(&file); err != nil {
@@ -501,4 +506,19 @@ func TestTicketRequiredFields(t *testing.T) {
 	a.want(200, "POST", path, `{"type":"1","fields":{"_default_title_":"Repair","Size":"Small"}}`)
 	check("PUT", path, `{"fields":{"_default_title_":null,"Size":""}}`)
 	equal(t, "unchanged", a.want(200, "GET", path, "").at("fields", "Size"), "Small")
+}
+
+func TestConversationInboxLinks(t *testing.T) {
+	c, hidden := privateWork(t)
+	a := c.ada
+	a.assign(hidden, "admin", "1")
+	c.role(a, "own", "write_conversations")
+	member := c.signIn("mei@example.com")
+	path := inboxPath + "/" + c.id
+	equal(t, "ordinary", a.want(200, "GET", path, "").at("ticket"), nil)
+	same(t, "visible", as[api.InboxItem](a.want(200, "GET", path, "")).ids("links"), hidden)
+	before := member.want(200, "GET", path, "")
+	equal(t, "hidden", before.at("links"), nil)
+	a.want(204, "DELETE", path+"/links/"+hidden, "")
+	equal(t, "no trace", member.want(200, "GET", path, "").at("links"), before.at("links"))
 }

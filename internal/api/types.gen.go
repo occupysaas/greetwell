@@ -3775,6 +3775,13 @@ type ContactSummary struct {
 // ContactSummaryRole defines model for ContactSummary.Role.
 type ContactSummaryRole string
 
+// ConversationLinks defines model for ConversationLinks.
+type ConversationLinks = []struct {
+	Id     string       `json:"id"`
+	Ticket *InboxTicket `json:"ticket,omitempty"`
+	Title  string       `json:"title"`
+}
+
 // Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 type Conversations string
 
@@ -3804,16 +3811,12 @@ type DeskTicket struct {
 			To   string  `json:"to"`
 		} `json:"state,omitempty"`
 	} `json:"changes"`
-	Company *string         `json:"company"`
-	Fields  map[string]*any `json:"fields"`
-	Links   []struct {
-		Id     string       `json:"id"`
-		Ticket *InboxTicket `json:"ticket,omitempty"`
-		Title  string       `json:"title"`
-	} `json:"links"`
-	Number string `json:"number"`
-	State  string `json:"state"`
-	Type   string `json:"type"`
+	Company *string           `json:"company"`
+	Fields  map[string]*any   `json:"fields"`
+	Links   ConversationLinks `json:"links"`
+	Number  string            `json:"number"`
+	State   string            `json:"state"`
+	Type    string            `json:"type"`
 }
 
 // DeskTicketState defines model for DeskTicketState.
@@ -3895,10 +3898,11 @@ type FoundConversation struct {
 	EmailParts []InboxEmailPart `json:"emailParts"`
 
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
-	Found *FoundMessage     `json:"found"`
-	Goes  *ReplyDestination `json:"goes"`
-	Id    string            `json:"id"`
-	Last  *InboxMessage     `json:"last"`
+	Found *FoundMessage      `json:"found"`
+	Goes  *ReplyDestination  `json:"goes"`
+	Id    string             `json:"id"`
+	Last  *InboxMessage      `json:"last"`
+	Links *ConversationLinks `json:"links,omitempty"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -4068,10 +4072,11 @@ type InboxItem struct {
 	} `json:"contacts"`
 
 	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
-	EmailParts []InboxEmailPart  `json:"emailParts"`
-	Goes       *ReplyDestination `json:"goes"`
-	Id         string            `json:"id"`
-	Last       *InboxMessage     `json:"last"`
+	EmailParts []InboxEmailPart   `json:"emailParts"`
+	Goes       *ReplyDestination  `json:"goes"`
+	Id         string             `json:"id"`
+	Last       *InboxMessage      `json:"last"`
+	Links      *ConversationLinks `json:"links,omitempty"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -4934,8 +4939,10 @@ type TicketItem struct {
 
 // TicketSettings defines model for TicketSettings.
 type TicketSettings struct {
-	States []DeskTicketState `json:"states"`
-	Types  []DeskTicketType  `json:"types"`
+	// HasMailbox Whether an enabled default mailbox is available for new tickets.
+	HasMailbox *bool             `json:"hasMailbox,omitempty"`
+	States     []DeskTicketState `json:"states"`
+	Types      []DeskTicketType  `json:"types"`
 }
 
 // Token defines model for Token.

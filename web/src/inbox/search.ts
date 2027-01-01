@@ -1,8 +1,8 @@
 import type { LocationQuery } from 'vue-router'
-import { readFilter, states, type Filter } from './filter'
+import { readFilter, states, ticketFilter, type TicketFilter, type Filter } from './filter'
 
 /** What someone searches for. It is in the address, as filters are. The days are like 2026-03-01. */
-export type Search = { q: string; state: Filter['state'] | 'any'; assignee: string; team: string; from: string; to: string }
+export type Search = TicketFilter & { q: string; state: Filter['state'] | 'any'; assignee: string; team: string; from: string; to: string }
 export const everything: Search = { q: '', state: 'any', assignee: 'any', team: 'any', from: '', to: '' }
 
 /** The first moment of a day here, or of one after it. */
@@ -18,14 +18,15 @@ const dayOr = (value: unknown) => (typeof value === 'string' && begins(value) !=
 /** The search in an address, if there is one. */
 export function readSearch(query: LocationQuery): Search | undefined {
   if (typeof query.q !== 'string' || !query.q.trim()) return undefined
-  const { assignee, team } = readFilter(query)
-  return { q: query.q.trim(), state: states.find((s) => s === query.state) ?? 'any', assignee: assignee === query.assignee ? assignee : 'any', team, from: dayOr(query.from), to: dayOr(query.to) }
+  const filter = readFilter(query)
+  const { assignee, team } = filter
+  return { ...ticketFilter(filter), q: query.q.trim(), state: states.find((s) => s === query.state) ?? 'any', assignee: assignee === query.assignee ? assignee : 'any', team, from: dayOr(query.from), to: dayOr(query.to) }
 }
 const keys = Object.keys(everything) as (keyof Search)[]
-export const writeSearch = (s: Search): Record<string, string> => Object.fromEntries(keys.filter((k) => s[k] !== everything[k]).map((k) => [k, s[k]]))
+export const writeSearch = (s: Search): Record<string, string> => ({ ...ticketFilter(s), ...Object.fromEntries(keys.filter((k) => s[k] !== everything[k]).map((k) => [k, s[k]])) })
 /** What the server gets. The last day is part of it. */
 export function askFor({ from, to, ...rest }: Search) {
   const [first, end] = [begins(from), begins(to, 1)]
   return { ...rest, ...(first !== undefined && { from: first }), ...(end !== undefined && { to: end }) }
 }
-export const isNarrowed = (s: Search) => keys.some((k) => k !== 'q' && s[k] !== everything[k])
+export const isNarrowed = (s: Search) => !!Object.keys(ticketFilter(s)).length || keys.some((k) => k !== 'q' && s[k] !== everything[k])

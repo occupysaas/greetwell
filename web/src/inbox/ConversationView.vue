@@ -9,6 +9,8 @@ import PresentPeople from '../live/PresentPeople.vue'
 import { useLive } from '../live/useLive'
 import { usePresence, useVisitorTyping } from '../live/usePresence'
 import { useSessionStore } from '../stores/session'
+import TicketPanel from '../tickets/TicketPanel.vue'
+import { internal, useTicketText, type Ticket } from '../tickets/tickets'
 import AppButton from '../ui/AppButton.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -36,6 +38,12 @@ const { t } = useI18n()
 const session = useSessionStore()
 const mayWrite = computed(() => session.may('write_conversations'))
 
+const { type, state: stateName, label, value, check, retry } = useTicketText()
+retry()
+const ticket = ref<Ticket>()
+const ticketFailed = ref(false)
+const kind = computed(() => type(ticket.value?.type ?? ''))
+const choices = computed(() => (kind.value?.states ?? []).map(id => ({ value: id, label: stateName(id) })))
 const conversation = ref<Schemas['conversation']>()
 const item = ref<Schemas['InboxItem']>()
 const state = ref<'loading' | 'failed' | 'missing' | 'done'>('loading')
@@ -56,6 +64,17 @@ async function load() {
     else if (state.value !== 'done') state.value = 'failed'
     return
   }
+  if (row.data.ticket) {
+    const detail = await api.GET('/api/greetwell/1/inbox/{id}/ticket', { params: { path: { id: props.id } } }).catch(() => undefined)
+    if (mine !== latest) return
+    if (detail?.response.status === 404) {
+      state.value = 'missing'
+      return
+    }
+    ticketFailed.value = !detail?.data
+    if (detail?.data) ticket.value = detail.data
+  }
+  void check([row.data.ticket, ticket.value, ...(ticket.value?.links ?? row.data.links ?? []).map(link => link.ticket)])
   const first = state.value !== 'done'
   item.value = row.data
   conversation.value = full.data
@@ -84,15 +103,35 @@ type Part = Schemas['conversation_part']
 const parts = computed<Part[]>(() => {
   const c = conversation.value
   if (!c) return []
-  return [{ ...c.source, part_type: 'source', created_at: c.created_at } as Part, ...(c.conversation_parts?.conversation_parts ?? [])]
+  const source = c.source
+  const rest = c.conversation_parts?.conversation_parts ?? []
+  if (!source?.body && !source?.attachments?.length && !source?.redacted && !source?.subject) return rest
+  return [{ ...source, part_type: 'source', created_at: c.created_at } as Part, ...rest]
 })
-const cut = computed(() => (conversation.value?.conversation_parts?.total_count ?? 0) > parts.value.length - 1)
+const cut = computed(() => (conversation.value?.conversation_parts?.total_count ?? 0) > (conversation.value?.conversation_parts?.conversation_parts?.length ?? 0))
 const written = (p: Part) => !!p.body || !!p.attachments?.length || !!p.redacted || ['source', 'comment', 'note', 'quick_reply'].includes(p.part_type!)
 // The text of an assignment is for teammates, as a note is.
 const isPrivate = (p: Part) => p.part_type === 'note' || p.part_type?.startsWith('assign')
 const who = (p: Part) => p.author?.name || p.author?.email || t(p.author?.type === 'admin' ? 'contacts.formerOwner' : 'contacts.unnamed')
+const changes = computed(() => new Map(ticket.value?.changes.map(change => [change.part, change])))
 function happened(p: Part) {
-  const name = who(p)
+  const change = p.id ? changes.value.get(p.id) : undefined
+  const name = change && p.author?.type === 'bot' ? 'Greetwell' : who(p)
+  if (change?.state) {
+    const field = t('inbox.state')
+    const to = stateName(change.state.to)
+    return change.state.from === null ? t('tickets.set', { name, field, value: to })
+      : t('tickets.changed', { name, field, from: stateName(change.state.from), to })
+  }
+  if (change?.field) {
+    const { field } = change
+    const definition = kind.value?.fields.find(f => f.name === field.name)
+    const what = { name, field: label(field.name) }
+    if (field.to == null || field.to === '') return t('tickets.cleared', what)
+    const to = value(definition, field.to)
+    if (field.from == null || field.from === '') return t('tickets.set', { ...what, value: to })
+    return t('tickets.changed', { ...what, from: value(definition, field.from), to })
+  }
   switch (p.part_type) {
     case 'close': return t('inbox.did.close', { name })
     case 'open': return p.author?.type === 'bot' || !p.body ? t('inbox.did.open', { name }) : ''
@@ -226,6 +265,8 @@ useKeys(1, {
     <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     <TabList :label="t('inbox.conversation')" />
     <TabPanel tab="talk" class="grid gap-4">
+      <TicketPanel :item="item" :ticket="ticket" :states="choices" @refresh="load" />
+      <AppButton v-if="ticketFailed" @click="load">{{ t('error.retry') }}</AppButton>
       <p v-if="cut" class="text-muted">{{ t('inbox.cut') }}</p>
       <ol ref="log" tabindex="-1" class="grid gap-4 outline-none" :aria-label="t('inbox.messages')">
         <li v-for="p in parts" :key="`${p.part_type}-${p.id}`" class="grid" :data-part="p.part_type" :data-id="p.id" :data-shown="p.id === part || undefined">
@@ -265,7 +306,7 @@ useKeys(1, {
       </ol>
       <div role="alert"><p v-if="overtaken" class="rounded border border-accent bg-accent-soft p-3 font-bold wrap-anywhere">{{ t('inbox.overtaken', { name: who(overtaken) }) }}</p></div>
       <div aria-live="polite">{{ typing ? (typist ? t('inbox.typing', { name: typist }) : t('inbox.visitorTyping')) : '' }}</div>
-      <ReplyForm v-if="mayWrite" :id="id" ref="form" v-model:dirty="replying" v-model:to-customer="toCustomer" :goes="item.goes" @refresh="load" @sent="sent" />
+      <ReplyForm v-if="mayWrite" :id="id" ref="form" v-model:dirty="replying" v-model:to-customer="toCustomer" :internal="internal(item.ticket)" :states="choices" :goes="item.goes" @refresh="load" @sent="sent" />
     </TabPanel>
     <TabPanel v-if="session.may('see_contacts')" tab="contact" class="pt-2">
       <template v-if="tab === 'contact' || contactDirty">

@@ -11,6 +11,11 @@ const oneOf = <T extends string>(all: readonly T[], value: unknown, other: T) =>
 const idOr = (words: string[], value: unknown, other: string) => (typeof value === 'string' && (words.includes(value) || /^[1-9]\d{0,17}$/.test(value)) ? value : other)
 
 export const readFilter = (query: LocationQuery): Filter => ({
+  ...ticketFilter({
+    ticket: (['any', 'customer', 'internal'] as const).find(v => v === query.ticket),
+    ticketType: idOr([], query.ticketType, ''),
+    ticketState: idOr([], query.ticketState, ''),
+  }),
   state: oneOf(states, query.state, standard.state),
   assignee: idOr(['any', 'me', 'none'], query.assignee, standard.assignee),
   team: idOr(['any', 'mine', 'none'], query.team, standard.team),
@@ -20,4 +25,10 @@ export const readFilter = (query: LocationQuery): Filter => ({
 })
 /** The query of an address, without what is standard. */
 export const writeFilter = (f: Filter) => Object.fromEntries((Object.keys({ ...standard, ...f }) as (keyof Filter)[]).filter((k) => f[k] !== standard[k]).map((k) => [k, String(f[k])]))
-export const sameFilter = (a: Filter, b: Filter) => !a.mentioned === !b.mentioned && (a.tag ?? '') === (b.tag ?? '') && (Object.keys(standard) as (keyof Filter)[]).every((k) => a[k] === b[k])
+export const sameFilter = (a: Filter, b: Filter) => a.ticket === b.ticket && a.ticketType === b.ticketType && a.ticketState === b.ticketState
+  && !a.mentioned === !b.mentioned && (a.tag ?? '') === (b.tag ?? '') && (Object.keys(standard) as (keyof Filter)[]).every((k) => a[k] === b[k])
+
+export type TicketFilter = Pick<Filter, 'ticket' | 'ticketType' | 'ticketState'>
+export function ticketFilter({ ticket, ticketType, ticketState }: TicketFilter): TicketFilter {
+  return { ...(ticket && { ticket }), ...(ticketType && { ticketType }), ...(ticketState && { ticketState }) }
+}

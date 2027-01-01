@@ -11,7 +11,7 @@ import FormRow from '../ui/FormRow.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextArea from '../ui/TextArea.vue'
 import TextInput from '../ui/TextInput.vue'
-import { useStateNames } from './TicketStateForm.vue'
+import { useFieldLabel, useStateNames } from '../tickets/tickets'
 
 type Field = Schemas['TicketField']
 type State = Schemas['DeskTicketState']
@@ -51,7 +51,8 @@ const available = computed(() => props.states.filter(s => !draft.states.includes
 // On creation the server supplies both fields before the ones we send.
 const defaults = row ? 0 : 2
 const full = computed(() => draft.fields.filter(active).length + defaults >= 100 || draft.fields.filter(kept).length + defaults >= 1000)
-const nameOf = (f: Field) => f.builtIn ? t(f.name === '_default_title_' ? 'help.articleTitle' : 'c2.description') : f.name || t('tickets.field')
+const fieldLabel = useFieldLabel()
+const nameOf = (f: Field) => fieldLabel(f.name) || t('tickets.field')
 async function focusNew(key: number) {
   await nextTick()
   document.getElementById(`${id}-${key}`)?.querySelector('input')?.focus()

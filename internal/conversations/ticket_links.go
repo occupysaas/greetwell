@@ -85,7 +85,7 @@ func changeLink(ctx context.Context, tx pgx.Tx, ticket, chat int64, add bool) er
 const ticketTitle = "(k.fields->>(SELECT id::text FROM ticket_fields WHERE type=k.type AND name='_default_title_' AND built_in))"
 const summarySQL = `(SELECT jsonb_build_object('number',k.number::text,'title',coalesce(` + ticketTitle + `,''),'type',k.type::text,'state',k.state::text,'category',y.category) FROM tickets k JOIN ticket_types y ON y.id=k.type WHERE k.conversation_id=c.id)`
 
-func visibleLinks(ctx context.Context, tx pgx.Tx, u auth.User, id int64, app bool) ([]ticketObject, error) {
+func visibleLinks(ctx context.Context, tx querier, u auth.User, id int64, app bool) ([]ticketObject, error) {
 	item := `jsonb_build_object('id',c.id::text,'type',CASE WHEN k.type IS NULL THEN 'conversation' ELSE 'ticket' END,'category',y.category)`
 	if app {
 		item = `jsonb_strip_nulls(jsonb_build_object('id',c.id::text,'title',coalesce(` + ticketTitle + `,c.title,c.subject),'ticket',` + summarySQL + `))`
