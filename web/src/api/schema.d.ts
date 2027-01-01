@@ -5123,7 +5123,7 @@ export interface components {
                 [key: string]: unknown;
             };
             ticket_state_id?: string;
-            company_id?: string;
+            company_id?: string | null;
             open?: boolean;
             is_shared?: boolean;
             snoozed_until?: number;

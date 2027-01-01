@@ -19,6 +19,10 @@ async function call(method: string, path: string, body?: unknown) {
 const own = '/api/greetwell/1'
 /** Requests that the contract alone can't make up. */
 const examples: Partial<Record<OperationId, { path?: Record<string, string>; body?: unknown; before?: [string, string, unknown] }>> = {
+  convertConversationToTicket: { path: { conversation_id: '101' }, body: { ticket_type_id: '1000' } },
+  createTicket: { body: { ticket_type_id: '1000', contacts: [{ id: contactId(1) }] } },
+  getTicket: { path: { ticket_id: '101' }, before: ['POST', '/conversations/101/convert', { ticket_type_id: '1000' }] },
+  updateTicket: { path: { ticket_id: '101' }, before: ['POST', '/conversations/101/convert', { ticket_type_id: '1000' }], body: { ticket_state_id: '4', company_id: null } },
   changeTicketType: { path: { id: '1000' }, before: ['POST', `${own}/ticket-types`, { name: 'Repair' }], body: { name: 'Returns' } },
   changeTicketState: { path: { id: '1' }, body: { name: 'New' } },
   getTicketType: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }] },
@@ -139,6 +143,7 @@ describe('every operation answers as the contract says', () => {
   it.each(operationList.filter((o) => !redirects.has(o.id)))('$id', async (operation) => {
     const { id, method, path, parameters, status } = operation
     const example = examples[id]
+    if (['convertConversationToTicket', 'createTicket', 'getTicket', 'updateTicket'].includes(id)) await call('POST', '/ticket_types', { name: 'Repair' })
     if (example?.before) await call(...example.before)
     const value = (p: (typeof parameters)[number]) => String(sample(p.schema as Schema))
     const address = path.replace(/\{(\w+)\}/g, (_, name) => example?.path?.[name] ?? value(parameters.find((p) => p.name === name)!))
@@ -280,4 +285,16 @@ it('keeps archived ticket items with the same text as an active item', async () 
   const items = [{ text: 'Large', archived: true }, { text: 'Large' }]
   const saved = await call('POST', `${own}/ticket-types`, { name: 'Repair', fields: [{ name: 'Size', kind: 'list', items }] })
   expect(saved.body.fields[2].items.map((item: { archived: boolean }) => item.archived)).toEqual([true, false])
+})
+
+it('keeps ticket state and fields after conversion', async () => {
+  await call('POST', '/ticket_types', { name: 'Repair' })
+  await call('POST', '/conversations/101/convert', { ticket_type_id: '1000', attributes: { _default_title_: 'Private' } })
+  expect((await call('POST', '/tickets', { ticket_type_id: '1000', contacts: [] })).status).toBe(400)
+  expect((await call('PUT', '/tickets/101', { ticket_state_id: '4', open: true })).status).toBe(400)
+  await call('PUT', '/tickets/101', { ticket_state_id: '4' })
+  expect((await call('GET', '/tickets/101')).body).toMatchObject({
+    id: '101', ticket_attributes: { _default_title_: 'Private' }, ticket_state: { category: 'resolved' }, open: false,
+  })
+  expect((await call('PUT', '/tickets/101', { open: true })).body.ticket_state.category).toBe('in_progress')
 })

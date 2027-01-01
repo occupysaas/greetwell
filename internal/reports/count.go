@@ -23,7 +23,7 @@ const stateBefore = "(SELECT q.state FROM conversation_parts q WHERE q.conversat
 const (
 	closes    = "p.kind = 'close' AND " + stateBefore + " <> 'closed'"
 	reopens   = "p.state <> 'closed' AND p.kind <> 'source' AND " + stateBefore + " = 'closed'"
-	replies   = "p.public AND p.author_type = 'admin'"
+	replies   = "p.public AND p.kind <> 'ticket_state' AND p.author_type = 'admin'"
 	customers = "c.delivered_as = 'customer_initiated'"
 	waits     = "c.state <> 'closed' AND c.waiting_since IS NOT NULL"
 )

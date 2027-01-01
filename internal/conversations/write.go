@@ -452,6 +452,9 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 		}
 	}
 	return s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		if t.internal {
+			return httpapi.Fail(400, "Customers cannot reply to internal tickets.")
+		}
 		from, err := body.find(ctx, tx, t.id)
 		if err != nil {
 			return err
@@ -481,6 +484,9 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 			t.waitingSince = cmp.Or(p.at, &at)
 		}
 		if _, err = t.add(ctx, tx, p); err != nil {
+			return err
+		}
+		if err := t.heardFrom(ctx, tx); err != nil {
 			return err
 		}
 		if p.kind == "open" {
@@ -599,58 +605,22 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 	}
 	p.author = teammate(number)
 	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
-		switch body.MessageType {
-		case "open":
-			if t.state == "open" {
-				return nil
-			}
-			t.become("open", nil)
-			p.kind = "open"
-			if err := t.takeOn(ctx, tx, number); err != nil {
-				return err
-			}
-		case "close":
-			if t.state == "closed" && p.body == nil {
-				return nil
-			}
-			t.become("closed", nil)
-			t.waitingSince = nil
-			p.kind, p.public = "close", p.body != nil
-			if p.body != nil {
-				if err := t.takeOn(ctx, tx, number); err != nil {
-					return err
-				}
-			}
-		case "snoozed":
-			if t.state == "snoozed" && t.snoozedUntil.Equal(*until) {
-				return nil
-			}
-			t.become("snoozed", until)
-			p.kind = "snoozed"
-		case "assignment":
+		if assigning {
 			if body.Type == "team" {
 				return t.toTeam(ctx, tx, assignee, p)
 			}
-			p.kind = "assignment"
-			if assignee == 0 {
-				if t.assignee == nil && p.body == nil {
-					return nil
-				}
-				t.assignee, t.queued, p.unassigned = nil, false, true
-				break
-			}
-			if able, err := canTake(ctx, tx, assignee); err != nil {
+			return t.toPerson(ctx, tx, assignee, p)
+		}
+		var opening *bool
+		if until == nil {
+			opening = new(body.MessageType == "open")
+		}
+		if err := t.transition(ctx, tx, &p, nil, opening, until); err != nil || p.kind == "" {
+			return err
+		}
+		if p.kind == "open" || p.body != nil {
+			if err := t.takeOn(ctx, tx, number); err != nil {
 				return err
-			} else if !able {
-				return httpapi.Invalid(map[string]string{"assignee_id": "There is no such teammate, or they don't see conversations."})
-			}
-			if t.assignee != nil && *t.assignee == assignee && t.state == "open" && p.body == nil {
-				return nil
-			}
-			t.assignee, p.assignedTo = &assignee, &assignee
-			if t.state != "open" {
-				t.become("open", nil)
-				p.kind = "assign_and_reopen"
 			}
 		}
 		partID, err := t.add(ctx, tx, p)
@@ -662,6 +632,31 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 		}
 		return nil
 	})
+}
+
+func (t *talk) toPerson(ctx context.Context, tx pgx.Tx, assignee int64, p part) error {
+	p.kind = "assignment"
+	if assignee == 0 {
+		if t.assignee == nil && p.body == nil {
+			return nil
+		}
+		t.assignee, t.queued, p.unassigned = nil, false, true
+		_, err := t.add(ctx, tx, p)
+		return err
+	}
+	if able, err := canTake(ctx, tx, assignee); err != nil {
+		return err
+	} else if !able {
+		return httpapi.Invalid(map[string]string{"assignee_id": "There is no such teammate, or they don't see conversations."})
+	}
+	if t.assignee != nil && *t.assignee == assignee && !t.assignmentReopens() && p.body == nil {
+		return nil
+	}
+	t.assignee, p.assignedTo = &assignee, &assignee
+	p.kind = t.assignmentKind()
+
+	_, err := t.add(ctx, tx, p)
+	return err
 }
 
 // assignee reads an id, or 0 for nobody.
@@ -689,7 +684,7 @@ func (t *talk) toTeam(ctx context.Context, tx pgx.Tx, team int64, p part) error 
 	} else if !known {
 		return httpapi.Invalid(map[string]string{"assignee_id": "There is no such team."})
 	}
-	if t.team != nil && *t.team == team && t.state == "open" && p.body == nil && (t.assignee != nil || t.queued) {
+	if t.team != nil && *t.team == team && p.body == nil && !t.assignmentReopens() && (t.state != "open" || t.assignee != nil || t.queued) {
 		return nil
 	}
 	if t.assignee != nil {
@@ -700,11 +695,8 @@ func (t *talk) toTeam(ctx context.Context, tx pgx.Tx, team int64, p part) error 
 		}
 	}
 	t.team, p.assignedTeam = &team, &team
-	if t.state != "open" {
-		t.become("open", nil)
-		p.kind = "assign_and_reopen"
-	}
-	if _, err := t.add(ctx, tx, p); err != nil || t.assignee != nil {
+	p.kind = t.assignmentKind()
+	if _, err := t.add(ctx, tx, p); err != nil || t.assignee != nil || t.state != "open" {
 		return err
 	}
 	return t.share(ctx, tx)
@@ -724,6 +716,9 @@ func (t *talk) takeOn(ctx context.Context, tx pgx.Tx, number int64) error {
 	}
 	known, err := canTake(ctx, tx, number)
 	if err == nil && known {
+		if t.ticket != nil {
+			t.ticket.changed = true
+		}
 		t.assignee = &number
 	}
 	return err
@@ -885,6 +880,9 @@ func (s *Service) addContact(w http.ResponseWriter, r *http.Request, u auth.User
 		by = teammate(number)
 	}
 	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		if t.internal {
+			return httpapi.Fail(400, "Contacts cannot be added to internal tickets.")
+		}
 		if body.Customer.Customer != nil {
 			from, err := body.Customer.Customer.find(ctx, tx, t.id)
 			if err != nil {

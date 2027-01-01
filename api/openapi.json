@@ -10799,8 +10799,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/conversations/{conversation_id}/customers": {
@@ -12588,8 +12587,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/search": {
@@ -12716,8 +12714,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       },
       "put": {
         "operationId": "updateTicket",
@@ -12793,8 +12790,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/{ticket_id}/reply": {
@@ -22664,7 +22660,10 @@
             "type": "string"
           },
           "company_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "open": {
             "type": "boolean"

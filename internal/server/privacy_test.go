@@ -63,6 +63,7 @@ func (s *site) entries() (n int) {
 // unlogged are the operations that change something and write no entry. Think twice before
 // adding one: whatever deletes something for good or changes access belongs in the log.
 var unlogged = []string{
+	"POST /conversations/{conversation_id}/convert", "POST /tickets", "PUT /tickets/{ticket_id}",
 	"POST /api/greetwell/1/session", "DELETE /api/greetwell/1/session", "PUT /admins/{admin_id}/away",
 	"PUT /api/greetwell/1/presence/{id}", "DELETE /api/greetwell/1/presence/{id}",
 	"POST /contacts", "POST /contacts/search", "PUT /contacts/{contact_id}", "POST /contacts/{contact_id}/archive", "POST /contacts/{contact_id}/unarchive",

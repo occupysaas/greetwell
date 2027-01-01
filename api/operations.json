@@ -4,10 +4,6 @@
   "sha256": "d75cc4fcb4a8a860fe82acd6476d52855ed0a96362cac26ad2225e1cca55b5ae",
   "planned": {
     "V6": [
-      "convertConversationToTicket",
-      "createTicket",
-      "getTicket",
-      "updateTicket",
       "deleteTicket",
       "searchTickets",
       "replyTicket",
@@ -107,7 +103,11 @@
       "updateTicketType",
       "createTicketTypeAttribute",
       "updateTicketTypeAttribute",
-      "listTicketStates"
+      "listTicketStates",
+      "convertConversationToTicket",
+      "createTicket",
+      "getTicket",
+      "updateTicket"
     ]
   }
 }

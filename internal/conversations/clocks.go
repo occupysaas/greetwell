@@ -16,7 +16,7 @@ func (t *talk) follow(ctx context.Context, tx pgx.Tx) error {
 	h := sla.Happened{Conversation: t.id, Team: t.team, Moved: number(t.from) != number(t.team), Heard: t.heardAt, Answered: t.answered,
 		Waiting: t.waitingSince != nil, Snoozed: t.state == "snoozed", Closed: t.state == "closed"}
 	if h.Heard != nil {
-		if err := tx.QueryRow(ctx, "SELECT NOT EXISTS (SELECT FROM conversation_parts WHERE conversation_id = $1 AND public AND author_type = 'admin')", t.id).Scan(&h.First); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT NOT EXISTS (SELECT FROM conversation_parts WHERE conversation_id = $1 AND public AND kind <> 'ticket_state' AND author_type = 'admin')", t.id).Scan(&h.First); err != nil {
 			return err
 		}
 	}

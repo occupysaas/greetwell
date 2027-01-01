@@ -7363,7 +7363,7 @@ type UpdateDataAttributeRequest1 = any
 type UpdateTicketRequest struct {
 	AdminId          *int            `json:"admin_id,omitempty"`
 	AssigneeId       *string         `json:"assignee_id,omitempty"`
-	CompanyId        *string         `json:"company_id,omitempty"`
+	CompanyId        *string         `json:"company_id"`
 	IsShared         *bool           `json:"is_shared,omitempty"`
 	Open             *bool           `json:"open,omitempty"`
 	SnoozedUntil     *int            `json:"snoozed_until,omitempty"`
@@ -7847,7 +7847,7 @@ type CreateTicketJSONBody_Contacts_Item struct {
 type UpdateTicketJSONBody struct {
 	AdminId           *int            `json:"admin_id,omitempty"`
 	AssigneeId        *string         `json:"assignee_id,omitempty"`
-	CompanyId         *string         `json:"company_id,omitempty"`
+	CompanyId         *string         `json:"company_id"`
 	IsShared          *bool           `json:"is_shared,omitempty"`
 	Open              *bool           `json:"open,omitempty"`
 	SkipNotifications *bool           `json:"skip_notifications,omitempty"`

@@ -1,7 +1,7 @@
 // What the mock server knows by itself. Types come from the contract. Every other
 // operation gets an answer made from its schema, in sample.ts.
 import type { OperationId, Reply, RequestBody } from './contract.ts'
-import { ada, admins, fromAdmin, fromContact, inboxItem, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
+import { ada, admins, conversation as blankConversation, fromAdmin, fromContact, inboxItem, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
 import type { Schemas } from '../src/api/client.ts'
 import { ApiError, notFound } from './errors.ts'
 
@@ -142,7 +142,67 @@ function showType(state: State, type: Schemas['DeskTicketType']): Schemas['ticke
   }
 }
 
+function makeTicket(state: State, chat: Conversation, typeId: string, fields: unknown, channel = 'messenger') {
+  const type = find(state.ticketTypes, typeId)
+  if (type.archived || type.category !== 'Customer' || state.tickets.some((t) => t.id === chat.id)) throw new ApiError(400, 'Choose another ticket type or conversation.')
+  const first = state.ticketStates.find((s) => type.states.includes(s.id) && s.category === 'submitted')!
+  const ticket: State['tickets'][number] = {
+    type: 'ticket', id: chat.id, ticket_id: String(state.tickets.length + 1), category: type.category,
+    ticket_type: showType(state, type), ticket_state: showTicketState(first), ticket_attributes: merged({}, fields) as Schemas['ticket_custom_attributes'],
+    contacts: chat.contacts, open: chat.open, channel, is_shared: true, created_at: now(), updated_at: now(),
+  }
+  state.tickets.push(ticket)
+  return ticket
+}
+
 export const handlers: Handlers = {
+  convertConversationToTicket: ({ state, params, body }) => makeTicket(state, find(state.conversations, params.conversation_id), body!.ticket_type_id, body!.attributes),
+  createTicket: ({ state, body }) => {
+    if (body?.contacts?.length !== 1) throw new ApiError(400, 'Choose one contact.')
+    const key = body.contacts[0]!
+    let contact = state.contacts.find((c) => 'id' in key ? c.id === key.id : 'external_id' in key ? c.external_id === key.external_id : c.email === key.email)
+    if (!contact && 'email' in key) {
+      contact = newContact(state.nextId++, 'lead', null, key.email)
+      state.contacts.push(contact)
+    }
+    if (!contact) throw notFound()
+    const chat = blankConversation(state.nextId++, contact, '', '', null, 0, [])
+    chat.source = { ...chat.source, body: '', author: fromAdmin('1'), delivered_as: 'admin_initiated' }
+    chat.read = true
+    chat.waiting_since = null
+    const ticket = makeTicket(state, chat, body.ticket_type_id, body.ticket_attributes, body.channel)
+    Object.assign(ticket, body.assignment, { created_at: body.created_at ?? now() })
+    chat.created_at = ticket.created_at
+    chat.admin_assignee_id = Number(ticket.admin_assignee_id) || null
+    chat.team_assignee_id = Number(ticket.team_assignee_id) || null
+    state.conversations.push(chat)
+    return ticket
+  },
+  getTicket: ({ state, params }) => find(state.tickets, params.ticket_id),
+  updateTicket: ({ state, params, body }) => {
+    const ticket = find(state.tickets, params.ticket_id)
+    const chat = find(state.conversations, ticket.id)
+    const states = ticket.ticket_type?.ticket_states?.data ?? []
+    const next = states.find((s) => s?.id === body?.ticket_state_id)
+    const resolved = next?.category === 'resolved'
+    if (body?.is_shared === false || (body?.ticket_state_id && !next) || (resolved && body?.open) ||
+      (body?.snoozed_until && (resolved || body.open === false))) throw new ApiError(400, 'Choose compatible ticket and conversation states.')
+    if (ticket.ticket_state?.category === 'resolved' && (next || body?.open || body?.snoozed_until)) {
+      ticket.ticket_state = next ?? states.find((s) => s?.category === 'in_progress')
+      ticket.open = true
+    }
+    if (next) ticket.ticket_state = next
+    if (resolved || body?.open !== undefined || body?.snoozed_until) {
+      ticket.open = !resolved && !body?.snoozed_until && !!body?.open
+      ticket.snoozed_until = body?.snoozed_until
+      chat.snoozed_until = ticket.snoozed_until ?? null
+    }
+    ticket.ticket_attributes = merged(ticket.ticket_attributes, body?.ticket_attributes) as Schemas['ticket_custom_attributes']
+    ticket.updated_at = now()
+    chat.open = ticket.open
+    chat.state = ticket.snoozed_until ? 'snoozed' : ticket.open ? 'open' : 'closed'
+    return ticket
+  },
   ticketSettings: ({ state }) => ({ types: state.ticketTypes, states: state.ticketStates }),
   addTicketType: ({ state, body }) => saveType(state, body),
   changeTicketType: ({ state, params, body }) => saveType(state, body, params.id),

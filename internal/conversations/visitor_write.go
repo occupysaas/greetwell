@@ -262,6 +262,9 @@ func appendVisitor(ctx context.Context, tx pgx.Tx, id int64, p part) (int64, err
 	if err != nil {
 		return 0, err
 	}
+	if err := t.heardFrom(ctx, tx); err != nil {
+		return 0, err
+	}
 	if p.kind == "open" {
 		if err := t.reopened(ctx, tx); err != nil {
 			return 0, err

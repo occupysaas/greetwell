@@ -50,7 +50,7 @@ export const fromAdmin = (id: string | undefined): Author => {
 export function newPart(id: number, part_type: string, body: string | null, author: Author, at: number): Schemas['conversation_part'] {
   return { type: 'conversation_part', id: String(id), part_type, body, created_at: at, updated_at: at, notified_at: at, assigned_to: null, author, attachments: [], external_id: null, redacted: false }
 }
-function conversation(id: number, from: Contact, title: string, body: string, assignee: number | null, at: number, parts: Schemas['conversation_part'][], state: 'open' | 'closed' = 'open'): Conversation {
+export function conversation(id: number, from: Contact, title: string, body: string, assignee: number | null, at: number, parts: Schemas['conversation_part'][], state: 'open' | 'closed' = 'open'): Conversation {
   return {
     type: 'conversation', id: String(id), title, created_at: minutes(at), updated_at: parts.at(-1)?.created_at ?? minutes(at),
     waiting_since: parts.length ? null : minutes(at), snoozed_until: null, open: state === 'open', state, read: parts.length > 0, priority: 'not_priority',
@@ -109,6 +109,7 @@ export const seed = () => {
       { id: '2', name: 'Mei Tanaka', email: 'mei@example.com', administrator: false, role: '1', active: true },
       { id: '3', name: 'Jonas Weber', email: 'jonas@example.com', administrator: false, role: '2', active: true },
     ] as Omit<Schemas['Person'], 'roleName'>[],
+    tickets: [] as (Schemas['ticket'] & { id: string })[],
     ticketTypes: [] as Schemas['DeskTicketType'][],
     ticketStates: (['submitted', 'in_progress', 'waiting_on_customer', 'resolved'] as const).map(
       (category, i): Schemas['DeskTicketState'] => ({ id: String(i + 1), category, name: null, customerName: null, archived: false }),

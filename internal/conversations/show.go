@@ -346,25 +346,33 @@ func (v viewer) conversation(ctx context.Context, id int64) (*conversation, erro
 	if len(found) == 0 {
 		return nil, errConversation
 	}
-	rows, err := v.db.Query(ctx, "SELECT "+partColumns+" WHERE p.conversation_id = $1 AND p.kind <> 'source' ORDER BY p.created_at DESC, p.id DESC LIMIT $3", id, v.plain, mostParts)
+	parts, total, err := v.parts(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	return &conversation{found[0], map[string]any{"type": "conversation_part.list", "conversation_parts": append([]shownPart{}, parts...), "total_count": total}}, nil
+}
+
+func (v viewer) parts(ctx context.Context, id int64) ([]shownPart, int, error) {
+	rows, err := v.db.Query(ctx, "SELECT "+partColumns+" WHERE p.conversation_id = $1 AND p.kind <> 'source' ORDER BY p.created_at DESC, p.id DESC LIMIT $3", id, v.plain, mostParts)
+	if err != nil {
+		return nil, 0, err
 	}
 	parts, err := pgx.CollectRows(rows, scanPart)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	slices.Reverse(parts)
 	if err := v.attach(ctx, parts); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	total := len(parts)
 	if total == mostParts {
 		if err := v.db.QueryRow(ctx, "SELECT count(*) FROM conversation_parts WHERE conversation_id = $1 AND kind <> 'source'", id).Scan(&total); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
-	return &conversation{found[0], map[string]any{"type": "conversation_part.list", "conversation_parts": append([]shownPart{}, parts...), "total_count": total}}, nil
+	return parts, total, nil
 }
 
 // readDisplay reads display_as.

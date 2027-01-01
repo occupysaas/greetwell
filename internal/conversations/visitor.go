@@ -39,7 +39,7 @@ func (s *Service) VisitorRoutes(mux *http.ServeMux, visitors *widgetauth.Service
 var noChat = httpapi.Fail(http.StatusNotFound, "There is no such chat.")
 
 // Part ids give the order even when the sender supplied a date.
-const unseen = `p.author_type IN ('admin','bot') AND NOT p.by_email AND NOT p.redacted AND p.id>coalesce(cc.seen_part,0)`
+const unseen = `p.kind <> 'ticket_state' AND p.author_type IN ('admin','bot') AND NOT p.by_email AND NOT p.redacted AND p.id>coalesce(cc.seen_part,0)`
 
 var participant = ` FROM conversations c JOIN conversation_contacts cc
 	ON cc.conversation_id=c.id AND cc.contact_id=$1 WHERE ` + widgetauth.Conversations("c", 1)
@@ -59,14 +59,15 @@ func (s *Service) unread(w http.ResponseWriter, r *http.Request, v widgetauth.Vi
 	return nil
 }
 
-// Neither the order nor the preview may change with a private note.
+// Until state lines are displayed, an empty ticket uses its initial state
+// only for ordering. Later states must never replace a message preview.
 var chatSummary = `SELECT c.id, c.team, c.assignee, c.state='closed' AS closed,
 	(SELECT min(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id AND ` + unseen + `) AS unread,
-	(SELECT min(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id) AS oldest,
-	(SELECT max(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id) AS newest` + participant
+	(SELECT coalesce(min(p.id) FILTER (WHERE p.kind <> 'ticket_state'), min(p.id)) FROM visitor_parts p WHERE p.conversation_id=c.id) AS oldest,
+	(SELECT coalesce(max(p.id) FILTER (WHERE p.kind <> 'ticket_state'), min(p.id)) FROM visitor_parts p WHERE p.conversation_id=c.id) AS newest` + participant
 
 const chatFields = `SELECT a.id::text,a.team,a.assignee,a.closed,a.unread,a.oldest,a.newest,p.created_at,
-	CASE WHEN p.redacted THEN '' ELSE left(coalesce(p.body_text,''),120) END
+	CASE WHEN p.redacted OR p.kind='ticket_state' THEN '' ELSE left(coalesce(p.body_text,''),120) END
 	FROM available a JOIN visitor_parts p ON p.id=a.newest`
 
 type summary struct {
@@ -176,7 +177,7 @@ func (s *Service) chat(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 	if mode != "" {
 		var exists bool
 		err = s.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1`+participant+` AND c.id=$2 AND EXISTS(
-			SELECT FROM visitor_parts WHERE conversation_id=c.id AND id=$3))`, v.Contact, id, cursor).Scan(&exists)
+			SELECT FROM visitor_parts WHERE kind <> 'ticket_state' AND conversation_id=c.id AND id=$3))`, v.Contact, id, cursor).Scan(&exists)
 		if err != nil {
 			return err
 		}
@@ -198,7 +199,7 @@ func (s *Service) chat(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 			cursor = *a.unread
 			reverse = false
 			condition = `p.id >= (SELECT min(id) FROM (SELECT id FROM visitor_parts
-				WHERE conversation_id=$2 AND id<=$3 ORDER BY id DESC LIMIT 11) prior)`
+				WHERE kind <> 'ticket_state' AND conversation_id=$2 AND id<=$3 ORDER BY id DESC LIMIT 11) prior)`
 		}
 	}
 	page.Messages, err = visitorMessages(ctx, s.DB, v.Contact, id, condition, cursor, limit, reverse)
@@ -227,7 +228,7 @@ func visitorMessages(ctx context.Context, db querier, contact string, id int64, 
 			FROM visitor_files f WHERE f.part_id=p.id),'[]')
 		FROM visitor_parts p JOIN conversations c ON c.id=p.conversation_id
 		LEFT JOIN widget_messages m ON m.part_id=p.id AND m.contact_id=$1
-		WHERE `+widgetauth.Conversations("c", 1)+` AND c.id=$2 AND `+condition+` ORDER BY p.id`+order+` LIMIT $4`, contact, id, cursor, limit)
+		WHERE `+widgetauth.Conversations("c", 1)+` AND c.id=$2 AND p.kind <> 'ticket_state' AND `+condition+` ORDER BY p.id`+order+` LIMIT $4`, contact, id, cursor, limit)
 	if err != nil {
 		return nil, err
 	}
