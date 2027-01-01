@@ -1,7 +1,7 @@
 # W4: Limits and spam checks, design
 
 - **Issue:** [#21](https://github.com/occupysaas/greetwell/issues/21)
-- **Status:** Draft, reviewed by Codex. The maintainer approved the approach on 2027-01-01.
+- **Status:** Approved by the maintainer on 2027-01-01. Reviewed by Codex.
 - **Needs:** W3, merged. **Unblocks:** I2.
 
 ## Goal
