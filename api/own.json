@@ -6340,6 +6340,199 @@
         }
       }
     },
+    "/widget/away": {
+      "options": {
+        "operationId": "widgetAwayPreflight",
+        "summary": "Check the site before a widget request",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "widgetAway",
+        "summary": "Check team availability and email delivery",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Check team availability and email delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetAway"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off or there is no such item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widget/visitor/email": {
+      "options": {
+        "operationId": "setWidgetEmailPreflight",
+        "summary": "Check the site before a widget request",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "setWidgetEmail",
+        "summary": "Set a visitor’s delivery address",
+        "security": [
+          {
+            "widgetBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "visitor_unknown, token_invalid or token_expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed, contact blocked or signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off or there is no such item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Address already set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/widget/unread": {
       "options": {
         "operationId": "widgetUnreadPreflight",
@@ -6502,7 +6695,8 @@
                   "type": "object",
                   "required": [
                     "chats",
-                    "more"
+                    "more",
+                    "address"
                   ],
                   "properties": {
                     "chats": {
@@ -6513,6 +6707,9 @@
                     },
                     "more": {
                       "type": "boolean"
+                    },
+                    "address": {
+                      "$ref": "#/components/schemas/WidgetAddress"
                     }
                   }
                 }
@@ -10525,7 +10722,8 @@
           "chat",
           "messages",
           "older",
-          "newer"
+          "newer",
+          "away"
         ],
         "properties": {
           "chat": {
@@ -10545,6 +10743,9 @@
           },
           "firstUnread": {
             "type": "string"
+          },
+          "away": {
+            "$ref": "#/components/schemas/WidgetAway"
           }
         }
       },
@@ -10614,6 +10815,38 @@
           },
           "choice": {
             "type": "string"
+          }
+        }
+      },
+      "WidgetAway": {
+        "type": "object",
+        "required": [
+          "away",
+          "email"
+        ],
+        "properties": {
+          "away": {
+            "type": "boolean"
+          },
+          "back": {
+            "type": "string"
+          },
+          "email": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WidgetAddress": {
+        "type": "object",
+        "required": [
+          "ask"
+        ],
+        "properties": {
+          "typed": {
+            "type": "string"
+          },
+          "ask": {
+            "type": "boolean"
           }
         }
       }

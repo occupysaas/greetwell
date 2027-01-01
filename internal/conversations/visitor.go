@@ -17,6 +17,10 @@ import (
 )
 
 func (s *Service) VisitorRoutes(mux *http.ServeMux, visitors *widgetauth.Service) {
+	mux.HandleFunc("OPTIONS /widget/away", visitors.Preflight())
+	mux.HandleFunc("OPTIONS /widget/visitor/email", visitors.Preflight())
+	mux.HandleFunc("GET /widget/away", httpapi.Handle(s.away))
+	mux.HandleFunc("POST /widget/visitor/email", visitors.Require(s.setAddress))
 	mux.HandleFunc("OPTIONS /widget/unread", visitors.Preflight())
 	mux.HandleFunc("OPTIONS /widget/chats", visitors.Preflight())
 	mux.HandleFunc("OPTIONS /widget/chats/{id}", visitors.Preflight())
@@ -53,16 +57,17 @@ func (s *Service) unread(w http.ResponseWriter, r *http.Request, v widgetauth.Vi
 }
 
 // Neither the order nor the preview may change with a private note.
-var chatSummary = `SELECT c.id, c.state='closed' AS closed,
+var chatSummary = `SELECT c.id, c.team, c.assignee, c.state='closed' AS closed,
 	(SELECT min(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id AND ` + unseen + `) AS unread,
 	(SELECT min(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id) AS oldest,
 	(SELECT max(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id) AS newest` + participant
 
-const chatFields = `SELECT a.id::text,a.closed,a.unread,a.oldest,a.newest,p.created_at,
+const chatFields = `SELECT a.id::text,a.team,a.assignee,a.closed,a.unread,a.oldest,a.newest,p.created_at,
 	CASE WHEN p.redacted THEN '' ELSE left(coalesce(p.body_text,''),120) END
 	FROM available a JOIN visitor_parts p ON p.id=a.newest`
 
 type summary struct {
+	team, assignee *int64
 	chat           api.WidgetChat
 	unread         *int64
 	oldest, newest int64
@@ -71,7 +76,7 @@ type summary struct {
 func readSummary(row pgx.Row) (summary, error) {
 	var a summary
 	var at time.Time
-	err := row.Scan(&a.chat.Id, &a.chat.Closed, &a.unread, &a.oldest, &a.newest, &at, &a.chat.Preview)
+	err := row.Scan(&a.chat.Id, &a.team, &a.assignee, &a.chat.Closed, &a.unread, &a.oldest, &a.newest, &at, &a.chat.Preview)
 	a.chat.At = at.Unix()
 	a.chat.Unread = a.unread != nil
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -114,7 +119,11 @@ func (s *Service) chats(w http.ResponseWriter, r *http.Request, v widgetauth.Vis
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"chats": chats[:min(20, len(chats))], "more": len(chats) > 20})
+	address, err := s.address(r.Context(), v)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"address": address, "chats": chats[:min(20, len(chats))], "more": len(chats) > 20})
 	return nil
 }
 
@@ -129,6 +138,10 @@ func (s *Service) chat(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 		return err
 	}
 	page := api.WidgetPage{Chat: a.chat}
+	page.Away, err = s.availability(ctx, a.team, a.assignee)
+	if err != nil {
+		return err
+	}
 	if a.unread != nil {
 		page.FirstUnread = new(strconv.FormatInt(*a.unread, 10))
 	}

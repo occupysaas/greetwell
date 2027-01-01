@@ -100,6 +100,7 @@ func TestWidgetChatAccess(t *testing.T) {
 	ada.talk(200, id, "reply", `{"message_type":"comment","type":"admin","admin_id":"1","body":"Hi"}`)
 	others := []chatter{s.chatter(s.visitor(lead())), s.chatter(token)}
 	for _, op := range []struct{ path, body, missing string }{
+		{addressPath, typedBody, ""},
 		{unreadPath, "", ""}, {chatsPath, "", ""}, {chatsPath, firstBody, ""},
 		{path, "", chatsPath + "/9999"}, {path + "/messages", firstBody, chatsPath + "/9999/messages"},
 		{path + "/seen", fmt.Sprintf(`{"message":%q}`, r.at("message", "id")), chatsPath + "/9999/seen"}, {file, "", filePath + strings.Repeat("0", 24)},
@@ -115,6 +116,13 @@ func TestWidgetChatAccess(t *testing.T) {
 		s.chatter(s.visitor(blocked)).chat(403, op.path, op.body)
 		for _, other := range others {
 			switch op.path {
+			case addressPath:
+				if other.key == token {
+					other.chat(403, op.path, op.body)
+				} else {
+					other.chat(204, op.path, op.body)
+					equal(t, "own address only", v.chat(200, chatsPath, "").at("address", "typed"), nil)
+				}
 			case unreadPath:
 				got := other.chat(200, op.path, "")
 				equal(t, "chats", got.at("chats"), false)
@@ -557,6 +565,8 @@ func TestWidgetOrigins(t *testing.T) {
 		method, path, body string
 		status             int
 	}{
+		{"GET", awayPath, "", 200},
+		{"POST", addressPath, typedBody, 204},
 		{"GET", unreadPath, "", 200},
 		{"GET", chatsPath, "", 200},
 		{"POST", chatsPath, fileBody, 201},

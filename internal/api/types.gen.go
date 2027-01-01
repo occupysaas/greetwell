@@ -4444,6 +4444,19 @@ type User struct {
 	Name string `json:"name"`
 }
 
+// WidgetAddress defines model for WidgetAddress.
+type WidgetAddress struct {
+	Ask   bool    `json:"ask"`
+	Typed *string `json:"typed,omitempty"`
+}
+
+// WidgetAway defines model for WidgetAway.
+type WidgetAway struct {
+	Away  bool    `json:"away"`
+	Back  *string `json:"back,omitempty"`
+	Email bool    `json:"email"`
+}
+
 // WidgetChat defines model for WidgetChat.
 type WidgetChat struct {
 	// At Seconds since 1970.
@@ -4505,6 +4518,7 @@ type WidgetOption struct {
 
 // WidgetPage defines model for WidgetPage.
 type WidgetPage struct {
+	Away        WidgetAway      `json:"away"`
 	Chat        WidgetChat      `json:"chat"`
 	FirstUnread *string         `json:"firstUnread,omitempty"`
 	Messages    []WidgetMessage `json:"messages"`
@@ -7533,6 +7547,11 @@ type BeginVisitorJSONBody struct {
 	Visitor *string `json:"visitor,omitempty"`
 }
 
+// SetWidgetEmailJSONBody defines body for SetWidgetEmail for application/json ContentType.
+type SetWidgetEmailJSONBody struct {
+	Email string `json:"email"`
+}
+
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
 type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
@@ -7795,6 +7814,9 @@ type SeenWidgetChatJSONRequestBody SeenWidgetChatJSONBody
 
 // BeginVisitorJSONRequestBody defines body for BeginVisitor for application/json ContentType.
 type BeginVisitorJSONRequestBody BeginVisitorJSONBody
+
+// SetWidgetEmailJSONRequestBody defines body for SetWidgetEmail for application/json ContentType.
+type SetWidgetEmailJSONRequestBody SetWidgetEmailJSONBody
 
 // AsAttachContactToConversationRequestCustomer0 returns the union data inside the AttachContactToConversationRequest_Customer as a AttachContactToConversationRequestCustomer0
 func (t AttachContactToConversationRequest_Customer) AsAttachContactToConversationRequestCustomer0() (AttachContactToConversationRequestCustomer0, error) {

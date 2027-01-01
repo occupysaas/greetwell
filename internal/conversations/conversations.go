@@ -26,6 +26,8 @@ import (
 // Service answers the operations about conversations.
 type Service struct {
 	DB       *pgxpool.Pool
+	Email    bool
+	Now      func() time.Time
 	Auth     *auth.Service
 	Pictures *files.Fetcher
 	// OnPublicReply is called inside the write transaction after a teammate

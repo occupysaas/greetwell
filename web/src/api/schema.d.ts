@@ -1211,6 +1211,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/widget/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check team availability and email delivery */
+        get: operations["widgetAway"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        /** Check the site before a widget request */
+        options: operations["widgetAwayPreflight"];
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/widget/visitor/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a visitor’s delivery address */
+        post: operations["setWidgetEmail"];
+        delete?: never;
+        /** Check the site before a widget request */
+        options: operations["setWidgetEmailPreflight"];
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/widget/unread": {
         parameters: {
             query?: never;
@@ -3269,6 +3305,7 @@ export interface components {
             older: boolean;
             newer: boolean;
             firstUnread?: string;
+            away: components["schemas"]["WidgetAway"];
         };
         WidgetUpload: {
             name: string;
@@ -3286,6 +3323,15 @@ export interface components {
             text?: string;
             files?: components["schemas"]["WidgetUpload"][];
             choice?: string;
+        };
+        WidgetAway: {
+            away: boolean;
+            back?: string;
+            email: boolean;
+        };
+        WidgetAddress: {
+            typed?: string;
+            ask: boolean;
         };
         addressable_list: {
             type?: string;
@@ -9864,6 +9910,194 @@ export interface operations {
             };
         };
     };
+    widgetAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check team availability and email delivery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAway"];
+                };
+            };
+            /** @description Site not allowed or contact blocked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The widget is off or there is no such item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    widgetAwayPreflight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Site not allowed or contact blocked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The widget is off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setWidgetEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description visitor_unknown, token_invalid or token_expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Site not allowed, contact blocked or signed in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The widget is off or there is no such item. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Address already set. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setWidgetEmailPreflight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Site not allowed or contact blocked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The widget is off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     widgetUnread: {
         parameters: {
             query?: never;
@@ -9979,6 +10213,7 @@ export interface operations {
                     "application/json": {
                         chats: components["schemas"]["WidgetChat"][];
                         more: boolean;
+                        address: components["schemas"]["WidgetAddress"];
                     };
                 };
             };
