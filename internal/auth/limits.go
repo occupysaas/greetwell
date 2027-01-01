@@ -78,7 +78,7 @@ func (s *Service) try(w http.ResponseWriter, r *http.Request, email string) (*tr
 		}
 		t.counters = append(t.counters, count(maxAccount, "account", folded))
 	}
-	return t, take(s.DB, w, r, t.counters, account, network)
+	return t, take(s.DB, w, r, t.counters, warnAttempts(account, network))
 }
 
 type beginner interface {
@@ -88,7 +88,7 @@ type beginner interface {
 // take adds one to each counter, and stops at the first one that is full. Then
 // the ones after it stay as they are: one network can't use up the attempts of
 // all others for an account.
-func take(db beginner, w http.ResponseWriter, r *http.Request, counters []counter, account, network string) error {
+func take(db beginner, w http.ResponseWriter, r *http.Request, counters []counter, warn func()) error {
 	ctx := r.Context()
 	wait := 0
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
@@ -99,21 +99,19 @@ func take(db beginner, w http.ResponseWriter, r *http.Request, counters []counte
 		for i, c := range counters {
 			keys[i], limits[i] = c.key, c.max
 		}
-		err := tx.QueryRow(ctx, `SELECT coalesce(max(greatest(1, ceil(extract(epoch FROM since + $3::interval - now())))), 0)::int
+		err := tx.QueryRow(ctx, `SELECT coalesce(max(greatest(1, ceil(extract(epoch FROM ends - now())))), 0)::int
 			FROM sign_in_attempts a JOIN unnest($1::bytea[], $2::int[]) c (key, most) USING (key)
-			WHERE failures > most AND since > now() - $3::interval`, keys, limits, attemptWindow).Scan(&wait)
+			WHERE failures > most AND ends > now()`, keys, limits).Scan(&wait)
 		if err != nil || wait > 0 {
-			return err
-		}
-		if err := forgetAttempts(ctx, tx); err != nil {
 			return err
 		}
 		for _, c := range counters {
 			var failures, left int
-			err := tx.QueryRow(ctx, `INSERT INTO sign_in_attempts AS a (key, failures, since) VALUES ($1, 1, now())
-				ON CONFLICT (key) DO UPDATE SET failures = CASE WHEN a.since > now() - $2::interval THEN least(a.failures, 1000000) + 1 ELSE 1 END,
-					since = CASE WHEN a.since > now() - $2::interval THEN a.since ELSE now() END
-				RETURNING failures, greatest(1, ceil(extract(epoch FROM since + $2::interval - now())))::int`, c.key, attemptWindow).Scan(&failures, &left)
+			err := tx.QueryRow(ctx, `INSERT INTO sign_in_attempts AS a (key, failures, since, ends) VALUES ($1, 1, now(), now() + $2::interval)
+				ON CONFLICT (key) DO UPDATE SET failures = CASE WHEN a.ends > now() THEN least(a.failures, 1000000) + 1 ELSE 1 END,
+					since = CASE WHEN a.ends > now() THEN a.since ELSE now() END,
+					ends = CASE WHEN a.ends > now() THEN a.ends ELSE excluded.ends END
+				RETURNING failures, greatest(1, ceil(extract(epoch FROM ends - now())))::int`, c.key, attemptWindow).Scan(&failures, &left)
 			if err != nil {
 				return err
 			}
@@ -121,18 +119,26 @@ func take(db beginner, w http.ResponseWriter, r *http.Request, counters []counte
 				continue
 			}
 			wait = left
-			if failures == c.max+1 && (account != "" || network != "") { // once, not for each attempt
-				slog.Warn("too many attempts", "account", account, "network", network)
+			if failures == c.max+1 && warn != nil {
+				warn()
 			}
-			return nil
+			break
 		}
-		return nil
+		// Take no more locks after cleanup, which skips rows held by others.
+		return forgetAttempts(ctx, tx)
 	})
 	if err != nil || wait == 0 {
 		return err
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(wait))
 	return errTooMany
+}
+
+func warnAttempts(account, network string) func() {
+	if account == "" && network == "" {
+		return nil
+	}
+	return func() { slog.Warn("too many attempts", "account", account, "network", network) }
 }
 
 // right takes the attempt back.
@@ -154,7 +160,7 @@ func (t *trial) right(ctx context.Context) error {
 // forgetAttempts deletes counts that are over.
 func forgetAttempts(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE key IN (SELECT key FROM sign_in_attempts
-		WHERE since < now() - $1::interval ORDER BY since LIMIT 1000 FOR UPDATE SKIP LOCKED)`, attemptWindow)
+		WHERE ends <= now() ORDER BY ends LIMIT 1000 FOR UPDATE SKIP LOCKED)`)
 	return err
 }
 
@@ -173,7 +179,14 @@ func (s *Service) Limit(w http.ResponseWriter, r *http.Request, kind string, mos
 	if network == "" {
 		return nil
 	}
-	return take(s.DB, w, r, []counter{count(most, kind, network)}, "", network)
+	if kind == "widget-guess" {
+		hash, err := s.NetworkHash(r.Context(), r)
+		if err != nil {
+			return err
+		}
+		return take(s.DB, w, r, []counter{count(most, kind, string(hash))}, func() { slog.Warn("too many attempts in the widget") })
+	}
+	return take(s.DB, w, r, []counter{count(most, kind, network)}, warnAttempts("", network))
 }
 
 func (s *Service) knownBrowser(r *http.Request, account string) (string, error) {
@@ -277,21 +290,5 @@ func (s *Service) Network(r *http.Request) string { return s.network(r) }
 
 // LimitFor counts attempts for one visitor, even behind a shared proxy.
 func (s *Service) LimitFor(w http.ResponseWriter, r *http.Request, kind, who string, most int) error {
-	return take(s.DB, w, r, []counter{count(most, kind, who)}, "", "")
-}
-
-// LimitMessage shares the write transaction so a retry spends no second
-// slot and a writer holding locks never needs another pool connection.
-func (s *Service) LimitMessage(w http.ResponseWriter, r *http.Request, tx pgx.Tx, who string, withFiles bool) error {
-	counters := []counter{count(60, "visitor-send", who)}
-	if withFiles {
-		counters = append(counters, count(5, "visitor-files", who))
-	}
-	if network := s.Network(r); network != "" {
-		counters = append(counters, count(300, "widget-send", network))
-		if withFiles {
-			counters = append(counters, count(20, "widget-files", network))
-		}
-	}
-	return take(tx, w, r, counters, "", "")
+	return take(s.DB, w, r, []counter{count(most, kind, who)}, nil)
 }

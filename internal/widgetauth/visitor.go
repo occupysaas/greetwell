@@ -20,6 +20,13 @@ type Visitor struct {
 	User, Blocked             bool
 }
 
+func (v Visitor) Key() string {
+	if v.User {
+		return "user:" + v.ExternalID
+	}
+	return "contact:" + v.Contact
+}
+
 // ErrUnknown also applies when a merge ended the session during a write.
 var ErrUnknown = httpapi.Fail(http.StatusUnauthorized, "visitor_unknown")
 

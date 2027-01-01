@@ -56,8 +56,13 @@ func (s *stream) visitorChange(c Change) {
 }
 
 func (s *Service) visitorStream(w http.ResponseWriter, r *http.Request, v widgetauth.Visitor) error {
-	mine := s.Hub.openVisitor(visitorKey{v.Contact, v.ExternalID, s.Auth.Network(r)})
+	network, err := s.Auth.NetworkHash(r.Context(), r)
+	if err != nil {
+		return err
+	}
+	mine := s.Hub.openVisitor(visitorKey{v.Contact, v.ExternalID, string(network)})
 	if mine == nil {
+		w.Header().Set("Retry-After", "60")
 		return httpapi.Fail(429, "Too many open streams.")
 	}
 	defer s.Hub.close(mine)

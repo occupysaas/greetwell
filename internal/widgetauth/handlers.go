@@ -96,7 +96,8 @@ func optional(s string) *string {
 }
 
 func (s *Service) createVisitor(w http.ResponseWriter, r *http.Request) error {
-	if err := s.Auth.Limit(w, r, "widget-new", 30); err != nil {
+	network, err := s.Auth.NetworkHash(r.Context(), r)
+	if err != nil {
 		return err
 	}
 	var key [32]byte
@@ -104,9 +105,12 @@ func (s *Service) createVisitor(w http.ResponseWriter, r *http.Request) error {
 	secret := "gwv_" + base64.RawURLEncoding.EncodeToString(key[:])
 	sum := sha256.Sum256([]byte(secret))
 	ctx := r.Context()
-	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		id, err := contacts.NewVisitor(ctx, tx)
 		if err != nil {
+			return err
+		}
+		if err := s.Auth.LimitVisitor(ctx, w, tx, network); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM visitor_sessions WHERE hash IN (SELECT hash FROM visitor_sessions

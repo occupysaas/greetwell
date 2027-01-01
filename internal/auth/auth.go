@@ -49,7 +49,10 @@ func (u User) Actor() audit.Actor { return audit.Actor{Person: u.Number, Token: 
 
 // Service signs people in and checks requests.
 type Service struct {
-	DB *pgxpool.Pool
+	reads     readLimits
+	widgetKey networkKey
+	ReadClock func() time.Time
+	DB        *pgxpool.Pool
 	// Origin is the site's address as the client sees it, without a final slash.
 	Origin func(*http.Request) string
 	// Proxies are the networks of proxies that say where a request comes from.

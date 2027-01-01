@@ -4237,7 +4237,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4352,7 +4352,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4406,7 +4406,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4435,6 +4435,16 @@
           },
           "403": {
             "description": "The request origin is not in the configured allowed origins list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5284,6 +5294,16 @@
           },
           "400": {
             "description": "The search query is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6534,6 +6554,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -6650,7 +6680,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6755,7 +6785,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6886,7 +6916,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6977,7 +7007,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7121,7 +7151,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7264,7 +7294,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7408,7 +7438,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7546,7 +7576,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7681,7 +7711,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7774,7 +7804,7 @@
             }
           },
           "429": {
-            "description": "Too many attempts.",
+            "description": "Too many attempts. Retry-After says how many seconds to wait.",
             "content": {
               "application/json": {
                 "schema": {

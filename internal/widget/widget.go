@@ -212,6 +212,10 @@ func (s *Service) publicConfig(w http.ResponseWriter, r *http.Request) error {
 	if err := allowOrigin(w, r, cfg.AllowedOrigins); err != nil {
 		return err
 	}
+	w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
+	if err := s.Auth.LimitRead(w, r, "settings", "", 0, 6000); err != nil {
+		return err
+	}
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	httpapi.JSON(w, http.StatusOK, PublicConfig{
 		Enabled:           cfg.Enabled,

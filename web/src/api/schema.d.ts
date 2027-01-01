@@ -8271,7 +8271,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -8363,7 +8363,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -8417,7 +8417,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -8484,6 +8484,15 @@ export interface operations {
             };
             /** @description The request origin is not in the configured allowed origins list. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9080,6 +9089,15 @@ export interface operations {
             };
             /** @description The search query is not valid. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10102,6 +10120,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     widgetAwayPreflight: {
@@ -10207,7 +10234,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10302,7 +10329,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10409,7 +10436,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10487,7 +10514,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10594,7 +10621,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10712,7 +10739,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10830,7 +10857,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10930,7 +10957,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -11039,7 +11066,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -11133,7 +11160,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Too many attempts. */
+            /** @description Too many attempts. Retry-After says how many seconds to wait. */
             429: {
                 headers: {
                     [name: string]: unknown;

@@ -129,6 +129,14 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 		return badMessage
 	}
 	ctx := r.Context()
+	network, err := s.Auth.NetworkHash(ctx, r)
+	if err != nil {
+		return err
+	}
+	var bytes int64
+	for _, f := range p.files {
+		bytes += int64(len(f.Data))
+	}
 	var out api.WidgetSent
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		from, err := lockVisitor(ctx, tx, v, id)
@@ -146,7 +154,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 			) p ON p.id=m.part_id WHERE m.contact_id=$1 AND m.sent_id=$2`, v.Contact, body.SentId).Scan(&chat, &message, &source)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			if err := s.Auth.LimitMessage(w, r, tx, v.Contact, len(p.files) > 0); err != nil {
+			if err := s.Auth.LimitMessage(ctx, w, tx, network, v.Key(), v.User, len(p.files), bytes); err != nil {
 				return err
 			}
 			chat = id
@@ -254,7 +262,7 @@ func (s *Service) seen(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 	if !ok {
 		return noChat
 	}
-	if err := s.Auth.LimitFor(w, r, "visitor-seen", v.Contact, 300); err != nil {
+	if err := s.Auth.LimitFor(w, r, "visitor-seen", v.Key(), 300); err != nil {
 		return err
 	}
 	ctx := r.Context()
@@ -308,7 +316,7 @@ func (s *Service) Typing(w http.ResponseWriter, r *http.Request, v widgetauth.Vi
 	if !allowed {
 		return noChat
 	}
-	if err := s.Auth.LimitFor(w, r, "visitor-typing", v.Contact, 300); err != nil {
+	if err := s.Auth.LimitFor(w, r, "visitor-typing", v.Key(), 300); err != nil {
 		return err
 	}
 	state := ":0"

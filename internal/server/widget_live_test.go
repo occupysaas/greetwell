@@ -215,6 +215,7 @@ func (v chatter) hold(expired string) (*streamRecorder, func()) {
 
 func TestVisitorStreamLimits(t *testing.T) {
 	s := newSite(t)
+	defer s.checkWidgetLog(false)()
 	ada := s.signIn("ada@example.com")
 	h, err := New(Config{DB: s.db, Live: live.New(s.db)})
 	if err != nil {
@@ -225,7 +226,7 @@ func TestVisitorStreamLimits(t *testing.T) {
 		lead := ada.contact(`{"role":"lead"}`)
 		v := chatter{s, h, s.visitor(lead), ""}
 		if i == 40 {
-			v.chat(429, visitorLive, "")
+			checkWidgetWait(t, v.ask("GET", visitorLive, ""))
 			closeFirst()
 			v.hold("")
 			break
@@ -238,7 +239,7 @@ func TestVisitorStreamLimits(t *testing.T) {
 		}
 		if i == 0 {
 			v.key = s.visitor(lead)
-			v.chat(429, visitorLive, "")
+			checkWidgetWait(t, v.ask("GET", visitorLive, ""))
 			closeFirst()
 			_, closeFirst = v.hold("")
 		}

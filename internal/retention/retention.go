@@ -146,8 +146,12 @@ func Run(ctx context.Context, db *pgxpool.Pool) {
 }
 
 // Clean deletes everything that is due now, entries of the log after two years,
-// and ignored inbound email records after 90 days.
+// ignored inbound email records after 90 days, and expired counters.
 func Clean(ctx context.Context, db *pgxpool.Pool) error {
+	if _, err := db.Exec(ctx, `DELETE FROM sign_in_attempts WHERE key IN
+		(SELECT key FROM sign_in_attempts WHERE ends <= now() FOR UPDATE SKIP LOCKED)`); err != nil {
+		return err
+	}
 	if _, err := db.Exec(ctx, "DELETE FROM log WHERE at < now() - interval '2 years'"); err != nil {
 		return err
 	}
