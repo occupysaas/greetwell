@@ -118,6 +118,9 @@ func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User
 		if err != nil {
 			return err
 		}
+		if t.internal {
+			return httpapi.Fail(400, "Only notes are allowed on internal tickets.")
+		}
 		// Read after taking the lock so no customer message can slip in before the answer.
 		var same bool
 		if err = tx.QueryRow(ctx, "SELECT ("+destination+") IS NOT DISTINCT FROM $2::text FROM conversations c WHERE c.id=$1", id, body.Goes.Value).Scan(&same); err != nil {

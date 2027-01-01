@@ -411,7 +411,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) erro
 // conversations answers with a part of those that u sees and for which condition is true,
 // newest first.
 func (s *Service) conversations(w http.ResponseWriter, r *http.Request, u auth.User, p compat.Part, condition string, args ...any) error {
-	from := " FROM conversations c JOIN conversation_parts s ON s.conversation_id = c.id AND s.kind = 'source' WHERE " + u.Access.ConversationsSQL("c", u.Number) + " AND "
+	from := " FROM conversations c JOIN conversation_parts s ON s.conversation_id = c.id AND s.kind = 'source' WHERE NOT c.internal AND " + u.Access.ConversationsSQL("c", u.Number) + " AND "
 	ctx := r.Context()
 	n := len(args)
 	var total, before int

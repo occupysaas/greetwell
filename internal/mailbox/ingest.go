@@ -317,6 +317,7 @@ func matchParticipantConversation(ctx context.Context, tx pgx.Tx, mb mailboxRow,
 		var convID int64
 		err := tx.QueryRow(ctx, `SELECT em.conversation_id
 			FROM email_messages em
+			JOIN conversations chat ON chat.id = em.conversation_id AND NOT chat.internal
 			JOIN conversation_contacts cc ON cc.conversation_id = em.conversation_id
 			JOIN contacts c ON c.id = cc.contact_id
 			WHERE em.message_id = $1 AND c.email = $2 AND NOT c.blocked
@@ -337,6 +338,7 @@ func findParticipantByEmail(ctx context.Context, tx pgx.Tx, convID int64, lowerE
 	var id string
 	query := `SELECT c.id
 		FROM conversation_contacts cc
+		JOIN conversations chat ON chat.id = cc.conversation_id AND NOT chat.internal
 		JOIN contacts c ON c.id = cc.contact_id
 		WHERE cc.conversation_id = $1 AND c.email = $2 AND NOT c.blocked
 		ORDER BY c.role = 'user' DESC, c.seq DESC LIMIT 1`

@@ -41,7 +41,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 }
 
 // old is true for conversations c that go after $1 days. Others are still in use.
-const old = "c.state = 'closed' AND c.active_at < now() - make_interval(days => $1)"
+const old = "c.state = 'closed' AND greatest(c.active_at,(SELECT changed_at FROM tickets WHERE conversation_id=c.id)) < now() - make_interval(days => $1)"
 
 func (s *Service) show(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	var out struct {

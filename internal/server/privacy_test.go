@@ -63,6 +63,8 @@ func (s *site) entries() (n int) {
 // unlogged are the operations that change something and write no entry. Think twice before
 // adding one: whatever deletes something for good or changes access belongs in the log.
 var unlogged = []string{
+	"POST /tickets/search", "POST /tickets/{ticket_id}/reply", "POST /tickets/{ticket_id}/tags", "DELETE /tickets/{ticket_id}/tags/{tag_id}",
+	"POST " + own + "/tickets", "POST " + own + "/inbox/{id}/ticket", "PUT " + own + "/inbox/{id}/ticket", "PUT " + own + "/inbox/{id}/links/{other}", "DELETE " + own + "/inbox/{id}/links/{other}",
 	"POST /conversations/{conversation_id}/convert", "POST /tickets", "PUT /tickets/{ticket_id}",
 	"POST /api/greetwell/1/session", "DELETE /api/greetwell/1/session", "PUT /admins/{admin_id}/away",
 	"PUT /api/greetwell/1/presence/{id}", "DELETE /api/greetwell/1/presence/{id}",
@@ -146,6 +148,10 @@ func TestLog(t *testing.T) {
 		{"POST /conversations/redact", func() {
 			ada.want(200, "POST", "/conversations/redact", fmt.Sprintf(`{"type":"source","conversation_id":%q,"source_id":%q}`, talk, source))
 		}, "text_redacted"},
+		{"DELETE /tickets/{ticket_id}", func() {
+			id := ada.want(200, "POST", "/tickets", `{"ticket_type_id":"1","contacts":[{"id":"`+rosa+`"}]}`).at("id").(string)
+			ada.want(200, "DELETE", "/tickets/"+id, "")
+		}, "conversation_deleted"},
 		{"DELETE /conversations/{conversation_id}", func() { ada.want(200, "DELETE", "/conversations/"+other, "") }, "conversation_deleted"},
 		{"PUT " + own + "/retention", func() { ada.want(200, "PUT", retentionPath, `{"days":365}`) }, "retention_changed; days: - > 365"},
 		{"POST " + own + "/contacts/{id}/block", func() { ada.blockNetwork(visitorID) }, "network_blocked"},

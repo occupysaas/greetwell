@@ -144,7 +144,7 @@ type asked struct {
 
 // sees is SQL for the conversations c that the reader may see and asks about.
 func (a *asked) sees(u auth.User, args *compat.Query) string {
-	sql := u.Access.ConversationsSQL("c", u.Number)
+	sql := "NOT c.internal AND " + u.Access.ConversationsSQL("c", u.Number)
 	switch a.team {
 	case "any":
 	case "none":

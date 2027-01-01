@@ -256,6 +256,69 @@ func (e InboxState) Valid() bool {
 	}
 }
 
+// Defines values for InboxTicketCategory.
+const (
+	InboxTicketCategoryBackOffice InboxTicketCategory = "Back-office"
+	InboxTicketCategoryCustomer   InboxTicketCategory = "Customer"
+	InboxTicketCategoryTracker    InboxTicketCategory = "Tracker"
+)
+
+// Valid indicates whether the value is a known member of the InboxTicketCategory enum.
+func (e InboxTicketCategory) Valid() bool {
+	switch e {
+	case InboxTicketCategoryBackOffice:
+		return true
+	case InboxTicketCategoryCustomer:
+		return true
+	case InboxTicketCategoryTracker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxViewTicket.
+const (
+	InboxViewTicketAny      InboxViewTicket = "any"
+	InboxViewTicketCustomer InboxViewTicket = "customer"
+	InboxViewTicketInternal InboxViewTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the InboxViewTicket enum.
+func (e InboxViewTicket) Valid() bool {
+	switch e {
+	case InboxViewTicketAny:
+		return true
+	case InboxViewTicketCustomer:
+		return true
+	case InboxViewTicketInternal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxViewChangeTicket.
+const (
+	InboxViewChangeTicketAny      InboxViewChangeTicket = "any"
+	InboxViewChangeTicketCustomer InboxViewChangeTicket = "customer"
+	InboxViewChangeTicketInternal InboxViewChangeTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the InboxViewChangeTicket enum.
+func (e InboxViewChangeTicket) Valid() bool {
+	switch e {
+	case InboxViewChangeTicketAny:
+		return true
+	case InboxViewChangeTicketCustomer:
+		return true
+	case InboxViewChangeTicketInternal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LiveChangeKind.
 const (
 	LiveChangeKindCompany      LiveChangeKind = "company"
@@ -3355,6 +3418,27 @@ func (e FindConversationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for FindConversationsParamsTicket.
+const (
+	FindConversationsParamsTicketAny      FindConversationsParamsTicket = "any"
+	FindConversationsParamsTicketCustomer FindConversationsParamsTicket = "customer"
+	FindConversationsParamsTicketInternal FindConversationsParamsTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the FindConversationsParamsTicket enum.
+func (e FindConversationsParamsTicket) Valid() bool {
+	switch e {
+	case FindConversationsParamsTicketAny:
+		return true
+	case FindConversationsParamsTicketCustomer:
+		return true
+	case FindConversationsParamsTicketInternal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListHelpArticlesParamsState.
 const (
 	ListHelpArticlesParamsStateDraft     ListHelpArticlesParamsState = "draft"
@@ -3367,6 +3451,27 @@ func (e ListHelpArticlesParamsState) Valid() bool {
 	case ListHelpArticlesParamsStateDraft:
 		return true
 	case ListHelpArticlesParamsStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListInboxParamsTicket.
+const (
+	ListInboxParamsTicketAny      ListInboxParamsTicket = "any"
+	ListInboxParamsTicketCustomer ListInboxParamsTicket = "customer"
+	ListInboxParamsTicketInternal ListInboxParamsTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the ListInboxParamsTicket enum.
+func (e ListInboxParamsTicket) Valid() bool {
+	switch e {
+	case ListInboxParamsTicketAny:
+		return true
+	case ListInboxParamsTicketCustomer:
+		return true
+	case ListInboxParamsTicketInternal:
 		return true
 	default:
 		return false
@@ -3523,6 +3628,24 @@ func (e AppSegmentsParamsModel) Valid() bool {
 	}
 }
 
+// Defines values for AddDeskTicketJSONBodyChannel.
+const (
+	AddDeskTicketJSONBodyChannelEmail     AddDeskTicketJSONBodyChannel = "email"
+	AddDeskTicketJSONBodyChannelMessenger AddDeskTicketJSONBodyChannel = "messenger"
+)
+
+// Valid indicates whether the value is a known member of the AddDeskTicketJSONBodyChannel enum.
+func (e AddDeskTicketJSONBodyChannel) Valid() bool {
+	switch e {
+	case AddDeskTicketJSONBodyChannelEmail:
+		return true
+	case AddDeskTicketJSONBodyChannelMessenger:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateConversation200JSONResponseBodyMessageType.
 const (
 	CreateConversation200JSONResponseBodyMessageTypeEmail    CreateConversation200JSONResponseBodyMessageType = "email"
@@ -3607,7 +3730,8 @@ type ContactDetails struct {
 	Duplicates []ContactSummary `json:"duplicates"`
 
 	// Network Opaque mark for the most recent visitor network, valid for 24 hours after the last message.
-	Network *string `json:"network"`
+	Network        *string `json:"network"`
+	PrivateTickets *bool   `json:"privateTickets,omitempty"`
 }
 
 // ContactSummary defines model for ContactSummary.
@@ -3637,6 +3761,32 @@ type CreatedWidgetSecret struct {
 type Credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+// DeskTicket defines model for DeskTicket.
+type DeskTicket struct {
+	Changes []struct {
+		Field *struct {
+			From any    `json:"from"`
+			Name string `json:"name"`
+			To   any    `json:"to"`
+		} `json:"field,omitempty"`
+		Part  string `json:"part"`
+		State *struct {
+			From *string `json:"from"`
+			To   string  `json:"to"`
+		} `json:"state,omitempty"`
+	} `json:"changes"`
+	Company *string         `json:"company"`
+	Fields  map[string]*any `json:"fields"`
+	Links   []struct {
+		Id     string       `json:"id"`
+		Ticket *InboxTicket `json:"ticket,omitempty"`
+		Title  string       `json:"title"`
+	} `json:"links"`
+	Number string `json:"number"`
+	State  string `json:"state"`
+	Type   string `json:"type"`
 }
 
 // DeskTicketState defines model for DeskTicketState.
@@ -3739,10 +3889,11 @@ type FoundConversation struct {
 	State        InboxState `json:"state"`
 
 	// Tags Tags attached to the conversation.
-	Tags         []InboxName `json:"tags"`
-	Team         *InboxName  `json:"team"`
-	Title        string      `json:"title"`
-	WaitingSince *int        `json:"waitingSince"`
+	Tags         []InboxName  `json:"tags"`
+	Team         *InboxName   `json:"team"`
+	Ticket       *InboxTicket `json:"ticket"`
+	Title        string       `json:"title"`
+	WaitingSince *int         `json:"waitingSince"`
 }
 
 // FoundMessage defines model for FoundMessage.
@@ -3911,10 +4062,11 @@ type InboxItem struct {
 	State        InboxState `json:"state"`
 
 	// Tags Tags attached to the conversation.
-	Tags         []InboxName `json:"tags"`
-	Team         *InboxName  `json:"team"`
-	Title        string      `json:"title"`
-	WaitingSince *int        `json:"waitingSince"`
+	Tags         []InboxName  `json:"tags"`
+	Team         *InboxName   `json:"team"`
+	Ticket       *InboxTicket `json:"ticket"`
+	Title        string       `json:"title"`
+	WaitingSince *int         `json:"waitingSince"`
 }
 
 // InboxMessage What was written last, also if it is a note.
@@ -3944,6 +4096,18 @@ type InboxSort string
 // InboxState defines model for InboxState.
 type InboxState string
 
+// InboxTicket defines model for InboxTicket.
+type InboxTicket struct {
+	Category InboxTicketCategory `json:"category"`
+	Number   string              `json:"number"`
+	State    string              `json:"state"`
+	Title    string              `json:"title"`
+	Type     string              `json:"type"`
+}
+
+// InboxTicketCategory defines model for InboxTicket.Category.
+type InboxTicketCategory string
+
 // InboxView defines model for InboxView.
 type InboxView struct {
 	// Assignee `any`, `me`, `none` or the id of a teammate.
@@ -3959,8 +4123,14 @@ type InboxView struct {
 	State InboxState `json:"state"`
 
 	// Team `any`, `mine` for the teams that one is in, `none` or the id of a team.
-	Team string `json:"team"`
+	Team        string           `json:"team"`
+	Ticket      *InboxViewTicket `json:"ticket,omitempty"`
+	TicketState *string          `json:"ticketState,omitempty"`
+	TicketType  *string          `json:"ticketType,omitempty"`
 }
+
+// InboxViewTicket defines model for InboxView.Ticket.
+type InboxViewTicket string
 
 // InboxViewChange defines model for InboxViewChange.
 type InboxViewChange struct {
@@ -3973,8 +4143,14 @@ type InboxViewChange struct {
 	State InboxState `json:"state"`
 
 	// Team `any`, `mine` for the teams that one is in, `none` or the id of a team.
-	Team string `json:"team"`
+	Team        string                 `json:"team"`
+	Ticket      *InboxViewChangeTicket `json:"ticket,omitempty"`
+	TicketState *string                `json:"ticketState,omitempty"`
+	TicketType  *string                `json:"ticketType,omitempty"`
 }
+
+// InboxViewChangeTicket defines model for InboxViewChange.Ticket.
+type InboxViewChangeTicket string
 
 // InboxViews defines model for InboxViews.
 type InboxViews struct {
@@ -7459,17 +7635,23 @@ type ExportContactParams struct {
 
 // FindConversationsParams defines parameters for FindConversations.
 type FindConversationsParams struct {
-	Q        string                        `form:"q" json:"q"`
-	State    *FindConversationsParamsState `form:"state,omitempty" json:"state,omitempty"`
-	Assignee *string                       `form:"assignee,omitempty" json:"assignee,omitempty"`
-	Team     *string                       `form:"team,omitempty" json:"team,omitempty"`
-	From     *int                          `form:"from,omitempty" json:"from,omitempty"`
-	To       *int                          `form:"to,omitempty" json:"to,omitempty"`
-	Cursor   *string                       `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Q           string                         `form:"q" json:"q"`
+	State       *FindConversationsParamsState  `form:"state,omitempty" json:"state,omitempty"`
+	Assignee    *string                        `form:"assignee,omitempty" json:"assignee,omitempty"`
+	Team        *string                        `form:"team,omitempty" json:"team,omitempty"`
+	From        *int                           `form:"from,omitempty" json:"from,omitempty"`
+	To          *int                           `form:"to,omitempty" json:"to,omitempty"`
+	Cursor      *string                        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Ticket      *FindConversationsParamsTicket `form:"ticket,omitempty" json:"ticket,omitempty"`
+	TicketType  *string                        `form:"ticketType,omitempty" json:"ticketType,omitempty"`
+	TicketState *string                        `form:"ticketState,omitempty" json:"ticketState,omitempty"`
 }
 
 // FindConversationsParamsState defines parameters for FindConversations.
 type FindConversationsParamsState string
+
+// FindConversationsParamsTicket defines parameters for FindConversations.
+type FindConversationsParamsTicket string
 
 // ListHelpArticlesParams defines parameters for ListHelpArticles.
 type ListHelpArticlesParams struct {
@@ -7492,11 +7674,30 @@ type ListInboxParams struct {
 	Cursor    *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Tag Only conversations with this tag id.
-	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+	Tag         *string                `form:"tag,omitempty" json:"tag,omitempty"`
+	Ticket      *ListInboxParamsTicket `form:"ticket,omitempty" json:"ticket,omitempty"`
+	TicketType  *string                `form:"ticketType,omitempty" json:"ticketType,omitempty"`
+	TicketState *string                `form:"ticketState,omitempty" json:"ticketState,omitempty"`
 }
+
+// ListInboxParamsTicket defines parameters for ListInbox.
+type ListInboxParamsTicket string
 
 // AddInboxReply409JSONResponseBodyErrorCode defines model for AddInboxReply409JSONResponseBody.Error.Code.
 type AddInboxReply409JSONResponseBodyErrorCode string
+
+// MakeDeskTicketJSONBody defines body for MakeDeskTicket for application/json ContentType.
+type MakeDeskTicketJSONBody struct {
+	Fields map[string]*any `json:"fields"`
+	Type   string          `json:"type"`
+}
+
+// ChangeDeskTicketJSONBody defines body for ChangeDeskTicket for application/json ContentType.
+type ChangeDeskTicketJSONBody struct {
+	Company *string          `json:"company"`
+	Fields  *map[string]*any `json:"fields,omitempty"`
+	State   *string          `json:"state,omitempty"`
+}
 
 // ListLogParams defines parameters for ListLog.
 type ListLogParams struct {
@@ -7656,6 +7857,18 @@ type AppSegmentsParams struct {
 
 // AppSegmentsParamsModel defines parameters for AppSegments.
 type AppSegmentsParamsModel string
+
+// AddDeskTicketJSONBody defines body for AddDeskTicket for application/json ContentType.
+type AddDeskTicketJSONBody struct {
+	Channel *AddDeskTicketJSONBodyChannel `json:"channel,omitempty"`
+	Contact string                        `json:"contact"`
+	Fields  map[string]*any               `json:"fields"`
+	Link    *string                       `json:"link,omitempty"`
+	Type    string                        `json:"type"`
+}
+
+// AddDeskTicketJSONBodyChannel defines model for AddDeskTicketJSONBody.Channel.
+type AddDeskTicketJSONBodyChannel string
 
 // SearchArticlesParams defines parameters for SearchArticles.
 type SearchArticlesParams struct {
@@ -7953,6 +8166,12 @@ type AddInboxNoteJSONRequestBody = NewNote
 // AddInboxReplyJSONRequestBody defines body for AddInboxReply for application/json ContentType.
 type AddInboxReplyJSONRequestBody = NewInboxReply
 
+// MakeDeskTicketJSONRequestBody defines body for MakeDeskTicket for application/json ContentType.
+type MakeDeskTicketJSONRequestBody MakeDeskTicketJSONBody
+
+// ChangeDeskTicketJSONRequestBody defines body for ChangeDeskTicket for application/json ContentType.
+type ChangeDeskTicketJSONRequestBody ChangeDeskTicketJSONBody
+
 // CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
 type CreateMailboxJSONRequestBody = MailboxInput
 
@@ -8027,6 +8246,9 @@ type AddTicketTypeJSONRequestBody = SaveTicketType
 
 // ChangeTicketTypeJSONRequestBody defines body for ChangeTicketType for application/json ContentType.
 type ChangeTicketTypeJSONRequestBody = SaveTicketType
+
+// AddDeskTicketJSONRequestBody defines body for AddDeskTicket for application/json ContentType.
+type AddDeskTicketJSONRequestBody AddDeskTicketJSONBody
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

@@ -30,10 +30,10 @@ var errBroad = httpapi.Fail(http.StatusUnprocessableEntity, "This takes too long
 func (s *Service) find(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
 	text := q.Text("q")
-	f := filter{State: cmp.Or(q.OneOf("state", append([]string{"any"}, states...)...), "any"), Assignee: cmp.Or(q.Text("assignee"), "any"), Team: cmp.Or(q.Text("team"), "any"), Sort: "newest"}
+	f := filter{Ticket: q.OneOf("ticket", "any", "internal", "customer"), TicketType: q.Text("ticketType"), TicketState: q.Text("ticketState"), State: cmp.Or(q.OneOf("state", append([]string{"any"}, states...)...), "any"), Assignee: cmp.Or(q.Text("assignee"), "any"), Team: cmp.Or(q.Text("team"), "any"), Sort: "newest"}
 	wrong := map[string]string{}
 	f.check(wrong)
-	for _, name := range []string{"assignee", "team"} {
+	for _, name := range []string{"assignee", "team", "ticketType", "ticketState"} {
 		if wrong[name] != "" {
 			q.Wrong(name, wrong[name])
 		}

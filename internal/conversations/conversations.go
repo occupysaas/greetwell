@@ -67,6 +67,17 @@ func (s *Service) may(p access.Permission, h handler) http.HandlerFunc {
 // Routes adds the operations.
 func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /conversations/{conversation_id}/convert", s.may(edit, s.convertTicket))
+	mux.HandleFunc("POST /tickets/search", s.may(see, s.searchTickets))
+	mux.HandleFunc("POST /tickets/{ticket_id}/reply", s.may(edit, s.reply))
+	mux.HandleFunc("DELETE /tickets/{ticket_id}", s.may(remove, s.delete))
+	mux.HandleFunc("POST /tickets/{ticket_id}/tags", s.may(edit, s.attachTag))
+	mux.HandleFunc("DELETE /tickets/{ticket_id}/tags/{tag_id}", s.may(edit, s.detachTag))
+	mux.HandleFunc("POST "+auth.Path+"/tickets", s.may(edit, s.createTicket))
+	mux.HandleFunc("POST "+auth.Path+"/inbox/{id}/ticket", s.may(edit, s.convertTicket))
+	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}/ticket", s.may(see, s.getTicket))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/ticket", s.may(edit, s.updateTicket))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/links/{other}", s.may(edit, s.link))
+	mux.HandleFunc("DELETE "+auth.Path+"/inbox/{id}/links/{other}", s.may(edit, s.link))
 	mux.HandleFunc("POST /tickets", s.may(edit, s.createTicket))
 	mux.HandleFunc("GET /tickets/{ticket_id}", s.may(see, s.getTicket))
 	mux.HandleFunc("PUT /tickets/{ticket_id}", s.may(edit, s.updateTicket))
@@ -187,8 +198,10 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	if !t.changed {
 		return nil
 	}
-	if err := t.follow(ctx, tx); err != nil {
-		return err
+	if !t.internal {
+		if err := t.follow(ctx, tx); err != nil {
+			return err
+		}
 	}
 	attrs := t.customAttrs
 	if attrs == nil {

@@ -33,7 +33,7 @@ article { border: 1px solid #767676; border-radius: 4px; padding: .5rem 1rem; ma
 <p>{{.T.about}}</p>
 {{with .LeftOut}}<p><strong>{{.}}</strong></p>{{end}}
 {{end}}{{define "talk"}}<section>
-<h2>{{day .Talk.Created}}{{with .Talk.Subject}} · <bdi>{{.}}</bdi>{{end}}</h2>
+<h2>{{day .Talk.Created}}{{with .Talk.Ticket}} · <bdi>{{.Type}}</bdi> · <bdi>{{or .State.Name (index $.T .State.Category)}}</bdi>{{end}}{{with .Talk.Subject}} · <bdi>{{.}}</bdi>{{end}}</h2>
 {{with .Others}}<p class="muted">{{.}}</p>{{end}}
 {{end}}{{define "message"}}{{$t := .T}}{{with .Message}}<article>
 <p class="muted"><strong>{{if .Name}}<bdi>{{.Name}}</bdi>{{else}}{{index $t .From}}{{end}}</strong> · {{day .At}}</p>
@@ -49,6 +49,8 @@ func (e *export) page(ctx context.Context) error {
 	texts := map[string]string{
 		"title": "export.title", "about": "export.about", "customer": "export.customer", "team": "export.team",
 		"automatic": "export.automatic", "removed": "inbox.redacted",
+		"submitted": "export.ticketSubmitted", "in_progress": "export.ticketInProgress",
+		"waiting_on_customer": "export.ticketWaiting", "resolved": "export.ticketResolved",
 	}
 	for name, key := range texts {
 		texts[name] = mail.Translate(e.language, key)

@@ -15,6 +15,13 @@ import (
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
 
+func tagErrors(r *http.Request) (string, *httpapi.Error, *httpapi.Error) {
+	if r.PathValue("ticket_id") != "" {
+		return "EXISTS(SELECT FROM tickets WHERE conversation_id=c.id) AND ", noTicket, &httpapi.Error{Status: 404, Code: "tag_not_found", Message: errTag.Message}
+	}
+	return "", errConversation, errTag
+}
+
 var errTag = &httpapi.Error{Status: http.StatusNotFound, Code: "not_found", Message: "There is no such tag."}
 
 func parseIDRaw(raw json.RawMessage) (int64, bool) {
@@ -44,18 +51,19 @@ func (s *Service) attachTag(w http.ResponseWriter, r *http.Request, u auth.User)
 		}
 		adminID = parsed
 	}
+	condition, missing, missingTag := tagErrors(r)
 	convID := pathID(r)
 	if convID == 0 {
-		return errConversation
+		return missing
 	}
 	var out contacts.ShownTag
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		var visible bool
-		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM conversations c WHERE c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number)+")", convID).Scan(&visible); err != nil {
+		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM conversations c WHERE c.id = $1 AND "+condition+u.Access.ConversationsSQL("c", u.Number)+" FOR UPDATE)", convID).Scan(&visible); err != nil {
 			return err
 		}
 		if !visible {
-			return errConversation
+			return missing
 		}
 		var adminExists bool
 		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM users WHERE number = $1)", adminID).Scan(&adminExists); err != nil {
@@ -67,7 +75,7 @@ func (s *Service) attachTag(w http.ResponseWriter, r *http.Request, u auth.User)
 		var tagName string
 		if err := tx.QueryRow(r.Context(), "SELECT name FROM tags WHERE id = $1", tagID).Scan(&tagName); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return errTag
+				return missingTag
 			}
 			return err
 		}
@@ -108,27 +116,28 @@ func (s *Service) detachTag(w http.ResponseWriter, r *http.Request, u auth.User)
 			return httpapi.Fail(http.StatusBadRequest, "The request body isn't valid JSON.")
 		}
 	}
+	condition, missing, missingTag := tagErrors(r)
 	convID := pathID(r)
 	if convID == 0 {
-		return errConversation
+		return missing
 	}
 	tagID, ok := httpapi.ParseID(r.PathValue("tag_id"))
 	if !ok {
-		return errTag
+		return missingTag
 	}
 	var out contacts.ShownTag
 	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		var visible bool
-		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM conversations c WHERE c.id = $1 AND "+u.Access.ConversationsSQL("c", u.Number)+")", convID).Scan(&visible); err != nil {
+		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM conversations c WHERE c.id = $1 AND "+condition+u.Access.ConversationsSQL("c", u.Number)+" FOR UPDATE)", convID).Scan(&visible); err != nil {
 			return err
 		}
 		if !visible {
-			return errConversation
+			return missing
 		}
 		var tagName string
 		if err := tx.QueryRow(r.Context(), "SELECT name FROM tags WHERE id = $1", tagID).Scan(&tagName); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return errTag
+				return missingTag
 			}
 			return err
 		}
@@ -137,7 +146,7 @@ func (s *Service) detachTag(w http.ResponseWriter, r *http.Request, u auth.User)
 			return err
 		}
 		if res.RowsAffected() == 0 {
-			return errTag
+			return missingTag
 		}
 		if _, err := tx.Exec(r.Context(), "UPDATE conversations SET updated_at = now() WHERE id = $1", convID); err != nil {
 			return err

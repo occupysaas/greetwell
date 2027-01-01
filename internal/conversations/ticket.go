@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,6 +17,8 @@ import (
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/tickets"
 )
+
+func desk(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, auth.Path+"/") }
 
 var noTicket = &httpapi.Error{Status: 404, Code: "ticket_not_found", Message: "There is no such ticket."}
 
@@ -31,10 +34,22 @@ type ticketAssignment struct {
 }
 
 func (s *Service) convertTicket(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	body, err := httpapi.ReadKnown[struct {
+	type request struct {
 		Type   string       `json:"ticket_type_id"`
 		Fields ticketFields `json:"attributes"`
-	}](w, r)
+	}
+	var body request
+	var err error
+	if desk(r) {
+		input, e := httpapi.ReadKnown[struct {
+			Type   string       `json:"type"`
+			Fields ticketFields `json:"fields"`
+		}](w, r)
+		err = e
+		body.Type, body.Fields = input.Type, input.Fields
+	} else {
+		body, err = httpapi.ReadKnown[request](w, r)
+	}
 	if err != nil {
 		return err
 	}
@@ -47,7 +62,7 @@ func (s *Service) convertTicket(w http.ResponseWriter, r *http.Request, u auth.U
 }
 
 func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	body, err := httpapi.ReadKnown[struct {
+	type request struct {
 		Type       string               `json:"ticket_type_id"`
 		Contacts   []ticketContact      `json:"contacts"`
 		Fields     ticketFields         `json:"ticket_attributes"`
@@ -55,8 +70,24 @@ func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		Channel    string               `json:"channel"`
 		Created    compat.Field[int64]  `json:"created_at"`
 		Assignment ticketAssignment     `json:"assignment"`
+		Link       string               `json:"conversation_to_link_id"`
 		Quiet      bool                 `json:"skip_notifications"`
-	}](w, r)
+	}
+	var body request
+	var err error
+	if desk(r) {
+		input, e := httpapi.ReadKnown[struct {
+			Type    string       `json:"type"`
+			Contact string       `json:"contact"`
+			Fields  ticketFields `json:"fields"`
+			Channel string       `json:"channel"`
+			Link    string       `json:"link"`
+		}](w, r)
+		err = e
+		body.Type, body.Contacts, body.Fields, body.Channel, body.Link = input.Type, []ticketContact{{ID: input.Contact}}, input.Fields, input.Channel, input.Link
+	} else {
+		body, err = httpapi.ReadKnown[request](w, r)
+	}
 	if err != nil {
 		return err
 	}
@@ -75,23 +106,31 @@ func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 	if err := wrong.Err(); err != nil {
 		return err
 	}
-	if body.Channel == "" {
-		body.Channel = "messenger"
-	} else if body.Channel != "email" {
+	if body.Channel != "" && body.Channel != "email" && !(desk(r) && body.Channel == "messenger") {
 		return httpapi.Fail(400, "Choose email or leave channel out.")
 	}
 	return s.ticketRequest(w, r, u, 0, func(ctx context.Context, tx pgx.Tx, t *talk) error {
-		who := identity{ID: contact.ID, ExternalID: contact.External, Email: text(email)}
-		if who.empty() {
-			return errContact
+		var other int64
+		if body.Link != "" {
+			other, _ = httpapi.ParseID(body.Link)
+			if err := lockTarget(ctx, tx, u, other); err != nil {
+				return err
+			}
 		}
-		with, err := who.find(ctx, tx, 0)
-		if errors.Is(err, errContact) && email != nil {
-			with, err = newLead(ctx, tx, *email)
-		}
-		if err != nil {
+		typeID, _ := httpapi.ParseID(body.Type)
+		if err := tx.QueryRow(ctx, "SELECT is_internal FROM ticket_types WHERE id=$1", typeID).Scan(&t.internal); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		if t.internal && body.Channel != "" {
+			return httpapi.Fail(400, "Internal tickets have no channel.")
+		}
+		if !t.internal && body.Channel == "" {
+			body.Channel = "messenger"
+		}
+		if other != 0 && !t.internal {
+			return httpapi.Fail(400, "Only internal tickets can link to conversations.")
+		}
+		var err error
 		var box *int64
 		if body.Channel == "email" {
 			err = tx.QueryRow(ctx, "SELECT id FROM mailboxes WHERE is_default AND enabled FOR KEY SHARE").Scan(&box)
@@ -103,8 +142,19 @@ func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 			}
 		}
 		t.state, t.read, t.quiet = "open", true, body.Quiet
-		err = tx.QueryRow(ctx, `INSERT INTO conversations(delivered_as,state,read,from_widget,mailbox_id,created_at,active_at)
- VALUES('admin_initiated','open',true,$1,$2,coalesce($3,now()),coalesce($3,now())) RETURNING id`, box == nil, box, at).Scan(&t.id)
+		err = tx.QueryRow(ctx, `INSERT INTO conversations(delivered_as,state,read,from_widget,mailbox_id,created_at,active_at,internal)
+ VALUES('admin_initiated','open',true,$1,$2,coalesce($3,now()),coalesce($3,now()),$4) RETURNING id`, body.Channel == "messenger", box, at, t.internal).Scan(&t.id)
+		if err != nil {
+			return err
+		}
+		who := identity{ID: contact.ID, ExternalID: contact.External, Email: text(email)}
+		if who.empty() {
+			return errContact
+		}
+		with, err := who.find(ctx, tx, 0)
+		if errors.Is(err, errContact) && email != nil {
+			with, err = newLead(ctx, tx, *email)
+		}
 		if err != nil {
 			return err
 		}
@@ -120,6 +170,11 @@ func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		}
 		if err = t.company(ctx, tx, body.Company); err != nil {
 			return err
+		}
+		if other != 0 {
+			if err = changeLink(ctx, tx, t.id, other, true); err != nil {
+				return err
+			}
 		}
 		a := body.Assignment
 		if a.Admin != "" {
@@ -162,7 +217,7 @@ func (t *talk) makeTicket(ctx context.Context, tx pgx.Tx, by author, raw string,
 		return err
 	}
 	state, ok := typ.First("submitted")
-	if typ.Archived || typ.IsInternal || !ok {
+	if typ.Archived || typ.IsInternal != t.internal || !ok {
 		return httpapi.Fail(400, "Choose an active customer ticket type.")
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO tickets(conversation_id,type,state,channel,created_at) VALUES($1,$2,$3,$4,coalesce($5,now()))`, t.id, id, state.ID, channel, at)
@@ -194,6 +249,7 @@ func (t *talk) company(ctx context.Context, tx pgx.Tx, f compat.Field[string]) e
 		}
 	}
 	t.changed, t.ticket.changed = true, true
+	t.ticket.company = f.Value
 	_, err := tx.Exec(ctx, "UPDATE tickets SET company_id=$2 WHERE conversation_id=$1", t.id, f.Value)
 	return err
 }
@@ -227,13 +283,24 @@ func (t *talk) setFields(ctx context.Context, tx pgx.Tx, by author, typ tickets.
 	return err
 }
 
+func (t *talk) checkRequired(typ tickets.Type) error {
+	wrong := map[string]string{}
+	for _, field := range typ.Missing(t.ticket.fields) {
+		wrong[strconv.FormatInt(field.ID, 10)] = "This field is required."
+	}
+	if len(wrong) > 0 {
+		return httpapi.Invalid(wrong)
+	}
+	return nil
+}
+
 func (s *Service) getTicket(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	id, _ := httpapi.ParseID(r.PathValue("ticket_id"))
+	id := pathID(r)
 	return s.ticketRequest(w, r, u, id, nil)
 }
 
 func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	body, err := httpapi.ReadKnown[struct {
+	type request struct {
 		Fields   ticketFields         `json:"ticket_attributes"`
 		State    *string              `json:"ticket_state_id"`
 		Company  compat.Field[string] `json:"company_id"`
@@ -243,7 +310,20 @@ func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		Admin    any                  `json:"admin_id"`
 		Assignee any                  `json:"assignee_id"`
 		Quiet    bool                 `json:"skip_notifications"`
-	}](w, r)
+	}
+	var body request
+	var err error
+	if desk(r) {
+		input, e := httpapi.ReadKnown[struct {
+			State   *string              `json:"state"`
+			Fields  ticketFields         `json:"fields"`
+			Company compat.Field[string] `json:"company"`
+		}](w, r)
+		err = e
+		body.State, body.Fields, body.Company = input.State, input.Fields, input.Company
+	} else {
+		body, err = httpapi.ReadKnown[request](w, r)
+	}
 	if err != nil {
 		return err
 	}
@@ -258,7 +338,7 @@ func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 	if err := wrong.Err(); err != nil {
 		return err
 	}
-	id, _ := httpapi.ParseID(r.PathValue("ticket_id"))
+	id := pathID(r)
 	return s.ticketRequest(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		t.quiet = body.Quiet
 		if body.Shared != nil && *body.Shared == t.internal {
@@ -286,6 +366,11 @@ func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		}
 		if err = t.setFields(ctx, tx, by, typ, body.Fields); err != nil {
 			return err
+		}
+		if desk(r) && body.Fields != nil {
+			if err := t.checkRequired(typ); err != nil {
+				return err
+			}
 		}
 		p := part{author: by}
 		if err = t.transition(ctx, tx, &p, to, body.Open, until); err != nil {
@@ -325,6 +410,7 @@ func (s *Service) ticketRequest(w http.ResponseWriter, r *http.Request, u auth.U
 	}
 	ctx := r.Context()
 	var result map[string]any
+	creating := r.Pattern == "POST /tickets" || r.Pattern == "POST "+auth.Path+"/tickets"
 	opts := pgx.TxOptions{}
 	if change == nil {
 		// All the parts and definitions must match the ticket without blocking replies.
@@ -333,7 +419,7 @@ func (s *Service) ticketRequest(w http.ResponseWriter, r *http.Request, u auth.U
 	err := pgx.BeginTxFunc(ctx, s.DB, opts, func(tx pgx.Tx) error {
 		t := &talk{}
 		var err error
-		if r.Pattern != "POST /tickets" {
+		if !creating {
 			t, err = readTalk(ctx, tx, id, u.Access.ConversationsSQL("c", u.Number), change != nil)
 			if r.Method != "POST" && (errors.Is(err, errConversation) || err == nil && t.ticket == nil) {
 				return noTicket
@@ -347,11 +433,28 @@ func (s *Service) ticketRequest(w http.ResponseWriter, r *http.Request, u auth.U
 			if err = change(ctx, tx, t); err != nil {
 				return err
 			}
+			if desk(r) && r.Method == "POST" {
+				typ, e := tickets.Load(ctx, tx, t.ticket.kind)
+				if e != nil {
+					return e
+				}
+				if err := t.checkRequired(typ); err != nil {
+					return err
+				}
+			}
 			if err = t.store(ctx, tx); err != nil {
 				return err
 			}
 		}
-		result, err = t.shownTicket(ctx, tx, s.Auth.Origin(r))
+		if desk(r) {
+			if creating {
+				result = ticketObject{"id": fmt.Sprint(t.id)}
+				return nil
+			}
+			result, err = t.deskTicket(ctx, tx, u)
+		} else {
+			result, err = t.shownTicket(ctx, tx, s.Auth.Origin(r), u)
+		}
 		return err
 	})
 	if err != nil {
@@ -363,7 +466,7 @@ func (s *Service) ticketRequest(w http.ResponseWriter, r *http.Request, u auth.U
 
 type ticketObject = map[string]any
 
-func (t *talk) shownTicket(ctx context.Context, tx pgx.Tx, origin string) (ticketObject, error) {
+func (t *talk) shownTicket(ctx context.Context, tx pgx.Tx, origin string, u auth.User) (ticketObject, error) {
 	k := t.ticket
 	typ, err := tickets.Load(ctx, tx, k.kind)
 	if err != nil {
@@ -393,11 +496,18 @@ func (t *talk) shownTicket(ctx context.Context, tx pgx.Tx, origin string) (ticke
 	if err != nil {
 		return nil, err
 	}
+	links, err := visibleLinks(ctx, tx, u, t.id, false)
+	if err != nil {
+		return nil, err
+	}
 	result := ticketObject{"type": "ticket", "id": fmt.Sprint(t.id), "ticket_id": number, "category": typ.Category, "channel": channel,
 		"ticket_type": typ.ShownType(), "ticket_state": k.state.Shown(), "ticket_attributes": typ.Shown(k.fields),
 		"open": t.state == "open", "created_at": created.Unix(), "updated_at": updated.Unix(), "is_shared": !t.internal,
 		"contacts": ticketObject{"type": "contact.list", "contacts": people}, "ticket_parts": parts,
-		"linked_objects": linkedObjects{Type: "list", Data: []struct{}{}}}
+		"linked_objects": ticketObject{"type": "list", "data": links, "total_count": len(links), "has_more": false}}
+	if t.internal {
+		result["channel"] = nil
+	}
 	if t.assignee != nil {
 		result["admin_assignee_id"] = fmt.Sprint(*t.assignee)
 	}
@@ -410,6 +520,18 @@ func (t *talk) shownTicket(ctx context.Context, tx pgx.Tx, origin string) (ticke
 	return result, nil
 }
 
+func ticketPart(p shownPart) ticketObject {
+	if p.Author.Type == "lead" {
+		p.Author.Type = "user"
+	}
+	who := ticketObject{"type": p.Author.Type, "id": p.Author.ID, "name": p.Author.Name}
+	if p.Author.Email != nil {
+		who["email"] = *p.Author.Email
+	}
+	return ticketObject{"type": "ticket_part", "id": p.ID, "part_type": p.PartType, "author": who, "body": p.Body, "redacted": p.Redacted,
+		"created_at": p.CreatedAt, "updated_at": p.UpdatedAt, "attachments": p.Attachments}
+}
+
 func (v viewer) ticketParts(ctx context.Context, id int64, typ tickets.Type) (ticketObject, error) {
 	parts, total, err := v.parts(ctx, id)
 	if err != nil {
@@ -419,15 +541,8 @@ func (v viewer) ticketParts(ctx context.Context, id int64, typ tickets.Type) (ti
 	out := []ticketObject{}
 	byID := map[string]ticketObject{}
 	for _, p := range parts {
-		if p.Author.Type == "lead" {
-			p.Author.Type = "user"
-		}
-		who := ticketObject{"type": p.Author.Type, "id": p.Author.ID, "name": p.Author.Name}
-		if p.Author.Email != nil {
-			who["email"] = *p.Author.Email
-		}
-		row := ticketObject{"type": "ticket_part", "id": p.ID, "part_type": p.PartType, "author": who, "body": p.Body, "redacted": p.Redacted,
-			"created_at": p.CreatedAt, "updated_at": p.UpdatedAt, "assigned_to": p.AssignedTo, "attachments": p.Attachments}
+		row := ticketPart(p)
+		row["assigned_to"] = p.AssignedTo
 		if p.PartType == "ticket_state" || p.PartType == "ticket_field" {
 			partID, _ := httpapi.ParseID(p.ID)
 			ids = append(ids, partID)

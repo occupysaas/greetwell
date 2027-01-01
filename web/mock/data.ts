@@ -62,12 +62,12 @@ export function conversation(id: number, from: Contact, title: string, body: str
 }
 export type Mention = { conversation: string; part: string; person: string; name: string; seen: boolean }
 /** What the inbox shows of a conversation. */
-export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[], mentions: Mention[], notices: Schemas['Notification'][]): Schemas['InboxItem'] {
+export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: string; name?: string }[], mentions: Mention[], notices: Schemas['Notification'][], ticket: Schemas['InboxTicket'] | null = null): Schemas['InboxItem'] {
   const written = [{ ...c.source, part_type: 'source', created_at: c.created_at } as Schemas['conversation_part'], ...c.conversation_parts.conversation_parts].filter((p) => p.body)
   const last = written.at(-1)
   const [admin, team] = [admins.find((a) => a.id === String(c.admin_assignee_id)), teams.find((t) => t.id === String(c.team_assignee_id))]
   return {
-    id: c.id, title: c.title ?? '', state: c.state!, read: !!c.read, activeAt: last?.created_at ?? c.created_at!, waitingSince: c.waiting_since ?? null, snoozedUntil: c.snoozed_until ?? null,
+    ticket, id: c.id, title: c.title ?? '', state: c.state!, read: !!c.read, activeAt: last?.created_at ?? c.created_at!, waitingSince: c.waiting_since ?? null, snoozedUntil: c.snoozed_until ?? null,
     assignee: admin ? { id: admin.id, name: admin.name } : null, team: team ? { id: team.id, name: team.name ?? '' } : null,
     contacts: contacts.filter((one) => c.contacts?.contacts?.some((l) => l.id === one.id)).map((one) => ({ id: one.id, name: one.name ?? null, email: one.email || null })),
     last: last ? { text: last.body!.replace(/<[^>]+>/g, ''), note: last.part_type === 'note', from: last.author?.type === 'admin' ? 'teammate' : 'customer', files: false } : null,
@@ -109,6 +109,9 @@ export const seed = () => {
       { id: '2', name: 'Mei Tanaka', email: 'mei@example.com', administrator: false, role: '1', active: true },
       { id: '3', name: 'Jonas Weber', email: 'jonas@example.com', administrator: false, role: '2', active: true },
     ] as Omit<Schemas['Person'], 'roleName'>[],
+    ticketLinks: [] as [string, string][],
+    ticketCompanies: new Map<string, string | null>(),
+    ticketChanges: new Map<string, Schemas['DeskTicket']['changes']>(),
     tickets: [] as (Schemas['ticket'] & { id: string })[],
     ticketTypes: [] as Schemas['DeskTicketType'][],
     ticketStates: (['submitted', 'in_progress', 'waiting_on_customer', 'resolved'] as const).map(

@@ -1508,6 +1508,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/inbox/{id}/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ticket details for the inbox */
+        get: operations["getDeskTicket"];
+        /** Change ticket details */
+        put: operations["changeDeskTicket"];
+        /** Turn a conversation into a customer ticket */
+        post: operations["makeDeskTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a ticket */
+        post: operations["addDeskTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/inbox/{id}/links/{other}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link an internal ticket and a conversation */
+        put: operations["linkTicket"];
+        post?: never;
+        /** Remove a ticket link */
+        delete: operations["unlinkTicket"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -2686,6 +2740,7 @@ export interface components {
             duplicates: components["schemas"]["ContactSummary"][];
             /** @description Opaque mark for the most recent visitor network, valid for 24 hours after the last message. */
             network: string | null;
+            privateTickets?: boolean;
         };
         CompanySummary: {
             id: string;
@@ -2847,6 +2902,7 @@ export interface components {
             /** @description Tags attached to the conversation. */
             tags: components["schemas"]["InboxName"][];
             goes: components["schemas"]["ReplyDestination"] | null;
+            ticket: components["schemas"]["InboxTicket"] | null;
         };
         InboxEmailPart: {
             part: string;
@@ -2872,6 +2928,10 @@ export interface components {
             /** @description `any`, `mine` for the teams that one is in, `none` or the id of a team. */
             team: string;
             sort: components["schemas"]["InboxSort"];
+            /** @enum {string} */
+            ticket?: "any" | "internal" | "customer";
+            ticketType?: string;
+            ticketState?: string;
         };
         InboxView: {
             id: string;
@@ -2884,6 +2944,10 @@ export interface components {
             sort: components["schemas"]["InboxSort"];
             /** @description How many conversations it has now. */
             open: number;
+            /** @enum {string} */
+            ticket?: "any" | "internal" | "customer";
+            ticketType?: string;
+            ticketState?: string;
         };
         InboxViews: {
             mine: number;
@@ -3600,6 +3664,40 @@ export interface components {
         TicketSettings: {
             types: components["schemas"]["DeskTicketType"][];
             states: components["schemas"]["DeskTicketState"][];
+        };
+        InboxTicket: {
+            number: string;
+            title: string;
+            type: string;
+            state: string;
+            /** @enum {string} */
+            category: "Customer" | "Back-office" | "Tracker";
+        };
+        DeskTicket: {
+            number: string;
+            type: string;
+            state: string;
+            company: string | null;
+            fields: {
+                [key: string]: string | number | boolean | null;
+            };
+            links: {
+                id: string;
+                title: string;
+                ticket?: components["schemas"]["InboxTicket"];
+            }[];
+            changes: {
+                part: string;
+                state?: {
+                    from: string | null;
+                    to: string;
+                };
+                field?: {
+                    name: string;
+                    from: string | number | boolean | null;
+                    to: string | number | boolean | null;
+                };
+            }[];
         };
         addressable_list: {
             type?: string;
@@ -6644,6 +6742,9 @@ export interface operations {
                 cursor?: string;
                 /** @description Only conversations with this tag id. */
                 tag?: string;
+                ticket?: "any" | "internal" | "customer";
+                ticketType?: string;
+                ticketState?: string;
             };
             header?: never;
             path?: never;
@@ -8037,6 +8138,9 @@ export interface operations {
                 from?: number;
                 to?: number;
                 cursor?: string;
+                ticket?: "any" | "internal" | "customer";
+                ticketType?: string;
+                ticketState?: string;
             };
             header?: never;
             path?: never;
@@ -8244,6 +8348,7 @@ export interface operations {
                         conversations: number;
                         /** @description Conversations with others, in which only the contact's texts and files are removed. */
                         shared: number;
+                        keptTickets?: number;
                     };
                 };
             };
@@ -11853,6 +11958,375 @@ export interface operations {
                 };
             };
             /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDeskTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskTicket"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeDeskTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    state?: string;
+                    fields?: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                    company?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskTicket"];
+                };
+            };
+            /** @description Invalid request. For each missing required ticket field, error.fields contains a message keyed by the field id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    makeDeskTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    type: string;
+                    fields: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskTicket"];
+                };
+            };
+            /** @description Invalid request. For each missing required ticket field, error.fields contains a message keyed by the field id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addDeskTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    type: string;
+                    contact: string;
+                    fields: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                    /** @enum {string} */
+                    channel?: "email" | "messenger";
+                    link?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Invalid request. For each missing required ticket field, error.fields contains a message keyed by the field id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    linkTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                other: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unlinkTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                other: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person sees no conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
