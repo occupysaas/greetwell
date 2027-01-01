@@ -55,6 +55,51 @@ func (e Conversations) Valid() bool {
 	}
 }
 
+// Defines values for DeskTicketStateCategory.
+const (
+	DeskTicketStateCategoryInProgress        DeskTicketStateCategory = "in_progress"
+	DeskTicketStateCategoryResolved          DeskTicketStateCategory = "resolved"
+	DeskTicketStateCategorySubmitted         DeskTicketStateCategory = "submitted"
+	DeskTicketStateCategoryWaitingOnCustomer DeskTicketStateCategory = "waiting_on_customer"
+)
+
+// Valid indicates whether the value is a known member of the DeskTicketStateCategory enum.
+func (e DeskTicketStateCategory) Valid() bool {
+	switch e {
+	case DeskTicketStateCategoryInProgress:
+		return true
+	case DeskTicketStateCategoryResolved:
+		return true
+	case DeskTicketStateCategorySubmitted:
+		return true
+	case DeskTicketStateCategoryWaitingOnCustomer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeskTicketTypeCategory.
+const (
+	DeskTicketTypeCategoryBackOffice DeskTicketTypeCategory = "Back-office"
+	DeskTicketTypeCategoryCustomer   DeskTicketTypeCategory = "Customer"
+	DeskTicketTypeCategoryTracker    DeskTicketTypeCategory = "Tracker"
+)
+
+// Valid indicates whether the value is a known member of the DeskTicketTypeCategory enum.
+func (e DeskTicketTypeCategory) Valid() bool {
+	switch e {
+	case DeskTicketTypeCategoryBackOffice:
+		return true
+	case DeskTicketTypeCategoryCustomer:
+		return true
+	case DeskTicketTypeCategoryTracker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -622,6 +667,81 @@ func (e SaveSegmentRequestPersonType) Valid() bool {
 	}
 }
 
+// Defines values for SaveTicketFieldKind.
+const (
+	SaveTicketFieldKindBoolean  SaveTicketFieldKind = "boolean"
+	SaveTicketFieldKindDatetime SaveTicketFieldKind = "datetime"
+	SaveTicketFieldKindDecimal  SaveTicketFieldKind = "decimal"
+	SaveTicketFieldKindInteger  SaveTicketFieldKind = "integer"
+	SaveTicketFieldKindList     SaveTicketFieldKind = "list"
+	SaveTicketFieldKindString   SaveTicketFieldKind = "string"
+)
+
+// Valid indicates whether the value is a known member of the SaveTicketFieldKind enum.
+func (e SaveTicketFieldKind) Valid() bool {
+	switch e {
+	case SaveTicketFieldKindBoolean:
+		return true
+	case SaveTicketFieldKindDatetime:
+		return true
+	case SaveTicketFieldKindDecimal:
+		return true
+	case SaveTicketFieldKindInteger:
+		return true
+	case SaveTicketFieldKindList:
+		return true
+	case SaveTicketFieldKindString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveTicketStateCategory.
+const (
+	SaveTicketStateCategoryInProgress        SaveTicketStateCategory = "in_progress"
+	SaveTicketStateCategoryResolved          SaveTicketStateCategory = "resolved"
+	SaveTicketStateCategorySubmitted         SaveTicketStateCategory = "submitted"
+	SaveTicketStateCategoryWaitingOnCustomer SaveTicketStateCategory = "waiting_on_customer"
+)
+
+// Valid indicates whether the value is a known member of the SaveTicketStateCategory enum.
+func (e SaveTicketStateCategory) Valid() bool {
+	switch e {
+	case SaveTicketStateCategoryInProgress:
+		return true
+	case SaveTicketStateCategoryResolved:
+		return true
+	case SaveTicketStateCategorySubmitted:
+		return true
+	case SaveTicketStateCategoryWaitingOnCustomer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveTicketTypeCategory.
+const (
+	SaveTicketTypeCategoryBackOffice SaveTicketTypeCategory = "Back-office"
+	SaveTicketTypeCategoryCustomer   SaveTicketTypeCategory = "Customer"
+	SaveTicketTypeCategoryTracker    SaveTicketTypeCategory = "Tracker"
+)
+
+// Valid indicates whether the value is a known member of the SaveTicketTypeCategory enum.
+func (e SaveTicketTypeCategory) Valid() bool {
+	switch e {
+	case SaveTicketTypeCategoryBackOffice:
+		return true
+	case SaveTicketTypeCategoryCustomer:
+		return true
+	case SaveTicketTypeCategoryTracker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SavedSegmentModel.
 const (
 	SavedSegmentModelCompany SavedSegmentModel = "company"
@@ -676,6 +796,36 @@ func (e TeamChangeDistribution) Valid() bool {
 	case Manual:
 		return true
 	case RoundRobin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketFieldKind.
+const (
+	TicketFieldKindBoolean  TicketFieldKind = "boolean"
+	TicketFieldKindDatetime TicketFieldKind = "datetime"
+	TicketFieldKindDecimal  TicketFieldKind = "decimal"
+	TicketFieldKindInteger  TicketFieldKind = "integer"
+	TicketFieldKindList     TicketFieldKind = "list"
+	TicketFieldKindString   TicketFieldKind = "string"
+)
+
+// Valid indicates whether the value is a known member of the TicketFieldKind enum.
+func (e TicketFieldKind) Valid() bool {
+	switch e {
+	case TicketFieldKindBoolean:
+		return true
+	case TicketFieldKindDatetime:
+		return true
+	case TicketFieldKindDecimal:
+		return true
+	case TicketFieldKindInteger:
+		return true
+	case TicketFieldKindList:
+		return true
+	case TicketFieldKindString:
 		return true
 	default:
 		return false
@@ -3489,6 +3639,33 @@ type Credentials struct {
 	Password string `json:"password"`
 }
 
+// DeskTicketState defines model for DeskTicketState.
+type DeskTicketState struct {
+	Archived     bool                    `json:"archived"`
+	Category     DeskTicketStateCategory `json:"category"`
+	CustomerName *string                 `json:"customerName"`
+	Id           string                  `json:"id"`
+	Name         *string                 `json:"name"`
+}
+
+// DeskTicketStateCategory defines model for DeskTicketState.Category.
+type DeskTicketStateCategory string
+
+// DeskTicketType defines model for DeskTicketType.
+type DeskTicketType struct {
+	Archived    bool                   `json:"archived"`
+	Category    DeskTicketTypeCategory `json:"category"`
+	Description string                 `json:"description"`
+	Fields      []TicketField          `json:"fields"`
+	Icon        string                 `json:"icon"`
+	Id          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	States      []string               `json:"states"`
+}
+
+// DeskTicketTypeCategory defines model for DeskTicketType.Category.
+type DeskTicketTypeCategory string
+
 // Error defines model for Error.
 type Error struct {
 	Error struct {
@@ -4379,6 +4556,50 @@ type SaveSegmentRequestModel string
 // SaveSegmentRequestPersonType defines model for SaveSegmentRequest.PersonType.
 type SaveSegmentRequestPersonType string
 
+// SaveTicketField defines model for SaveTicketField.
+type SaveTicketField struct {
+	Archived    *bool   `json:"archived,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Id          *string `json:"id,omitempty"`
+	Items       *[]struct {
+		Archived *bool   `json:"archived,omitempty"`
+		Id       *string `json:"id,omitempty"`
+		Text     string  `json:"text"`
+	} `json:"items,omitempty"`
+	Kind      SaveTicketFieldKind `json:"kind"`
+	Multiline *bool               `json:"multiline,omitempty"`
+	Name      string              `json:"name"`
+	Required  *bool               `json:"required,omitempty"`
+}
+
+// SaveTicketFieldKind defines model for SaveTicketField.Kind.
+type SaveTicketFieldKind string
+
+// SaveTicketState defines model for SaveTicketState.
+type SaveTicketState struct {
+	Archived     *bool                    `json:"archived,omitempty"`
+	Category     *SaveTicketStateCategory `json:"category,omitempty"`
+	CustomerName *string                  `json:"customerName"`
+	Name         *string                  `json:"name"`
+}
+
+// SaveTicketStateCategory defines model for SaveTicketState.Category.
+type SaveTicketStateCategory string
+
+// SaveTicketType defines model for SaveTicketType.
+type SaveTicketType struct {
+	Archived    *bool                   `json:"archived,omitempty"`
+	Category    *SaveTicketTypeCategory `json:"category,omitempty"`
+	Description *string                 `json:"description,omitempty"`
+	Fields      *[]SaveTicketField      `json:"fields,omitempty"`
+	Icon        *string                 `json:"icon,omitempty"`
+	Name        *string                 `json:"name,omitempty"`
+	States      *[]string               `json:"states,omitempty"`
+}
+
+// SaveTicketTypeCategory defines model for SaveTicketType.Category.
+type SaveTicketTypeCategory string
+
 // SavedReply defines model for SavedReply.
 type SavedReply struct {
 	Id   string `json:"id"`
@@ -4483,6 +4704,35 @@ type TeamChange struct {
 
 // TeamChangeDistribution How conversations are shared out: by hand, in turn, or to whoever has the fewest open ones.
 type TeamChangeDistribution string
+
+// TicketField defines model for TicketField.
+type TicketField struct {
+	Archived    bool            `json:"archived"`
+	BuiltIn     bool            `json:"builtIn"`
+	Description string          `json:"description"`
+	Id          string          `json:"id"`
+	Items       []TicketItem    `json:"items"`
+	Kind        TicketFieldKind `json:"kind"`
+	Multiline   bool            `json:"multiline"`
+	Name        string          `json:"name"`
+	Required    bool            `json:"required"`
+}
+
+// TicketFieldKind defines model for TicketField.Kind.
+type TicketFieldKind string
+
+// TicketItem defines model for TicketItem.
+type TicketItem struct {
+	Archived bool   `json:"archived"`
+	Id       string `json:"id"`
+	Text     string `json:"text"`
+}
+
+// TicketSettings defines model for TicketSettings.
+type TicketSettings struct {
+	States []DeskTicketState `json:"states"`
+	Types  []DeskTicketType  `json:"types"`
+}
 
 // Token defines model for Token.
 type Token struct {
@@ -7765,6 +8015,18 @@ type AddTeamJSONRequestBody = TeamChange
 
 // ChangeTeamJSONRequestBody defines body for ChangeTeam for application/json ContentType.
 type ChangeTeamJSONRequestBody = TeamChange
+
+// AddTicketStateJSONRequestBody defines body for AddTicketState for application/json ContentType.
+type AddTicketStateJSONRequestBody = SaveTicketState
+
+// ChangeTicketStateJSONRequestBody defines body for ChangeTicketState for application/json ContentType.
+type ChangeTicketStateJSONRequestBody = SaveTicketState
+
+// AddTicketTypeJSONRequestBody defines body for AddTicketType for application/json ContentType.
+type AddTicketTypeJSONRequestBody = SaveTicketType
+
+// ChangeTicketTypeJSONRequestBody defines body for ChangeTicketType for application/json ContentType.
+type ChangeTicketTypeJSONRequestBody = SaveTicketType
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

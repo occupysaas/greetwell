@@ -109,6 +109,10 @@ export const seed = () => {
       { id: '2', name: 'Mei Tanaka', email: 'mei@example.com', administrator: false, role: '1', active: true },
       { id: '3', name: 'Jonas Weber', email: 'jonas@example.com', administrator: false, role: '2', active: true },
     ] as Omit<Schemas['Person'], 'roleName'>[],
+    ticketTypes: [] as Schemas['DeskTicketType'][],
+    ticketStates: (['submitted', 'in_progress', 'waiting_on_customer', 'resolved'] as const).map(
+      (category, i): Schemas['DeskTicketState'] => ({ id: String(i + 1), category, name: null, customerName: null, archived: false }),
+    ),
     roles: [
       { id: '1', name: 'Member', standard: true, conversations: 'all', permissions: ['write_conversations', 'see_contacts', 'write_contacts'] },
       { id: '2', name: 'Mechanic', standard: false, conversations: 'own', permissions: ['write_conversations'] },

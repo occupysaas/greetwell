@@ -94,7 +94,87 @@ function happened(state: State, conversation: Conversation, kind: string, body: 
   return conversation
 }
 
+function ticketField(state: State, field: Schemas['SaveTicketField'], builtIn = false): Schemas['TicketField'] {
+  return {
+    id: field.id ?? String(state.nextId++), name: field.name, kind: field.kind, builtIn,
+    description: field.description ?? '', required: field.required ?? false, archived: field.archived ?? false,
+    multiline: field.multiline ?? false, items: (field.items ?? []).map((item) => ({
+      id: item.id ?? String(state.nextId++), text: item.text, archived: item.archived ?? false,
+    })),
+  }
+}
+
+function saveType(state: State, body: Schemas['SaveTicketType'], id?: string) {
+  const type: Schemas['DeskTicketType'] = id ? find(state.ticketTypes, id) : {
+    id: String(state.nextId++), name: '', category: 'Customer', description: '', icon: '🎟️', archived: false,
+    states: state.ticketStates.slice(0, 4).map((s) => s.id),
+    fields: [ticketField(state, { name: '_default_title_', kind: 'string', required: true }, true),
+      ticketField(state, { name: '_default_description_', kind: 'string', multiline: true }, true)],
+  }
+  const { fields, ...rest } = body
+  Object.assign(type, rest)
+  if (fields) {
+    const keep = type.fields.filter((f) => !fields.some((sent) => sent.id === f.id))
+    const sent = fields.map((f) => ticketField(state, f, type.fields.find((old) => old.id === f.id)?.builtIn))
+    type.fields = id ? [...sent, ...keep] : [...keep, ...sent]
+  }
+  if (!id) state.ticketTypes.push(type)
+  return type
+}
+
+function attribute(field: Schemas['TicketField']): Schemas['ticket_type_attribute'] {
+  return {
+    type: 'ticket_type_attribute', id: field.id, name: field.name, description: field.description, data_type: field.kind,
+    default: field.builtIn, archived: field.archived, required_to_create: field.required, required_to_create_for_contacts: false,
+    visible_on_create: true, visible_to_contacts: true, input_options: { multiline: field.multiline, list_items: field.items },
+  }
+}
+
+function showTicketState(s: Schemas['DeskTicketState']) {
+  return { type: 'ticket_state', id: s.id, category: s.category, internal_label: s.name ?? s.category, external_label: s.customerName ?? s.category }
+}
+
+function showType(state: State, type: Schemas['DeskTicketType']): Schemas['ticket_type'] {
+  return {
+    type: 'ticket_type', id: type.id, name: type.name, icon: type.icon, category: type.category, description: type.description,
+    archived: type.archived, ticket_type_attributes: { ticket_type_attributes: type.fields.map(attribute) },
+    ticket_states: { data: type.states.map((id) => showTicketState(find(state.ticketStates, id))) },
+  }
+}
+
 export const handlers: Handlers = {
+  ticketSettings: ({ state }) => ({ types: state.ticketTypes, states: state.ticketStates }),
+  addTicketType: ({ state, body }) => saveType(state, body),
+  changeTicketType: ({ state, params, body }) => saveType(state, body, params.id),
+  addTicketState: ({ state, body }) => {
+    const row: Schemas['DeskTicketState'] = { id: String(state.nextId++), name: null, customerName: null, category: 'submitted', archived: false, ...body }
+    state.ticketStates.push(row)
+    return row
+  },
+  changeTicketState: ({ state, body, params }) => Object.assign(find(state.ticketStates, params.id), body),
+  listTicketStates: ({ state }) => ({ type: 'ticket_state.list', data: state.ticketStates.map(showTicketState) }),
+  listTicketTypes: ({ state }) => ({ type: 'ticket_type.list', data: state.ticketTypes.map((t) => showType(state, t)) }),
+  getTicketType: ({ state, params }) => showType(state, find(state.ticketTypes, params.ticket_type_id)),
+  createTicketType: ({ state, body }) => showType(state, saveType(state, body ?? {})),
+  updateTicketType: ({ state, params, body }) => showType(state, saveType(state, body ?? {}, params.ticket_type_id)),
+  createTicketTypeAttribute: ({ state, params, body }) => {
+    if (!body || body.data_type === 'files') throw new ApiError(400, 'Invalid field.')
+    const field = ticketField(state, { name: body.name, description: body.description, kind: body.data_type,
+      required: body.required_to_create, multiline: body.multiline, items: body.list_items?.split(',').map((text) => ({ text })) })
+    find(state.ticketTypes, params.ticket_type_id).fields.push(field)
+    return attribute(field)
+  },
+  updateTicketTypeAttribute: ({ state, params, body }) => {
+    const field = find(find(state.ticketTypes, params.ticket_type_id).fields, params.attribute_id)
+    field.name = body?.name ?? field.name
+    field.required = body?.required_to_create ?? field.required
+    field.archived = body?.archived ?? field.archived
+    field.description = body?.description ?? field.description
+    field.multiline = body?.multiline ?? field.multiline
+    if (body?.list_items) field.items = body.list_items.split(',').map((text) =>
+      field.items.find((i) => i.text === text) ?? { id: String(state.nextId++), text, archived: false })
+    return attribute(field)
+  },
   health: () => ({ status: 'ok' }),
   getSession: ({ state }) => ({ user: state.user }),
   signIn: ({ state, body }) => {

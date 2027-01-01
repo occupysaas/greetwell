@@ -110,6 +110,18 @@ func TestLog(t *testing.T) {
 		do        func()
 		want      string
 	}{
+		{"POST /ticket_types", func() { ada.want(200, "POST", "/ticket_types", `{"name":"Repair"}`) }, "ticket_type_added Repair"},
+		{"PUT /ticket_types/{ticket_type_id}", func() { ada.want(200, "PUT", "/ticket_types/1", `{"name":"Repairs"}`) }, "ticket_type_changed Repairs"},
+		{"POST /ticket_types/{ticket_type_id}/attributes", func() {
+			ada.want(200, "POST", "/ticket_types/1/attributes", `{"name":"Size","description":"","data_type":"integer"}`)
+		}, "ticket_field_added Size"},
+		{"PUT /ticket_types/{ticket_type_id}/attributes/{attribute_id}", func() { ada.want(200, "PUT", "/ticket_types/1/attributes/3", `{"name":"Length"}`) }, "ticket_field_changed Length"},
+		{"POST " + typePath, func() { ada.want(201, "POST", typePath, `{"name":"Return"}`) }, "ticket_type_added Return"},
+		{"PUT " + typePath + "/{id}", func() { ada.want(200, "PUT", typePath+"/2", `{"name":"Returns"}`) }, "ticket_type_changed Returns"},
+		{"POST " + statePath, func() {
+			ada.want(201, "POST", statePath, `{"category":"resolved","name":"Done","customerName":"Done"}`)
+		}, "ticket_state_added Done"},
+		{"PUT " + statePath + "/{id}", func() { ada.want(200, "PUT", statePath+"/5", `{"name":"Fixed","customerName":"Fixed"}`) }, "ticket_state_changed Fixed"},
 		{"PUT " + own + "/roles/{id}", func() {
 			ada.want(200, "PUT", rolesPath+"/"+role, `{"name":"Helper","conversations":"all","permissions":["write_conversations"]}`)
 		}, "role_changed Helper; name: Reader > Helper; conversations: own > all; permissions: see_contacts > write_conversations"},

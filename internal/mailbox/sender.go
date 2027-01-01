@@ -31,15 +31,15 @@ const (
 )
 
 // EnqueueReply schedules an outbound customer email for a teammate's public
-// reply inside the caller's write transaction. It reads only from customer_parts
+// reply inside the caller's write transaction. It reads the reply from emailable_parts
 // so private notes can never be queued.
 func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
-	// Strictly verify via the customer_parts view (never conversation_parts).
+	// Strictly verify via the emailable_parts view (never conversation_parts).
 	var byEmail, widget bool
 	var kind, authorType string
 	var body, bodyText *string
 	err := tx.QueryRow(ctx,
-		`SELECT kind, author_type, body, body_text, by_email FROM customer_parts WHERE id = $1 AND conversation_id = $2`,
+		`SELECT kind, author_type, body, body_text, by_email FROM emailable_parts WHERE id = $1 AND conversation_id = $2`,
 		partID, convID).Scan(&kind, &authorType, &body, &bodyText, &byEmail)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -47,7 +47,7 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 	if err != nil {
 		return err
 	}
-	if authorType != "admin" || kind == "note" {
+	if authorType != "admin" || kind == "note" || kind == "ticket_state" {
 		return nil
 	}
 
@@ -64,9 +64,9 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 		err = tx.QueryRow(ctx, `SELECT id, email FROM contacts WHERE id = answered_contact($1)
 			AND email IS NOT NULL AND NOT blocked AND NOT has_hard_bounced`, partID).Scan(&contact, &toAddress)
 	} else {
-		// Outside the widget, keep the fallback to the first participant.
+		// A quiet message still determines who gets the next answer.
 		err = tx.QueryRow(ctx, `SELECT c.id, c.email
-			FROM conversation_parts p
+			FROM customer_parts p
 			JOIN conversation_contacts cc ON cc.conversation_id = p.conversation_id AND cc.contact_id = p.contact_id
 			JOIN contacts c ON c.id = p.contact_id
 			WHERE p.conversation_id = $1
@@ -147,14 +147,14 @@ func AddressTyped(ctx context.Context, tx pgx.Tx, contact string) error {
 		FROM contacts c JOIN conversation_contacts cc ON cc.contact_id = c.id
 		JOIN conversations v ON v.id = cc.conversation_id
 		WHERE c.id = $1 AND e.contact_id = c.id AND c.email IS NOT NULL
-			AND v.id = e.conversation_id AND v.from_widget
+			AND v.id = e.conversation_id AND v.from_widget AND e.kind <> 'state'
 			AND e.sent_at IS NULL AND e.cancelled_at IS NULL`, contact); err != nil {
 		return err
 	}
 	rows, err := tx.Query(ctx, `SELECT p.conversation_id, p.id FROM conversation_contacts cc
 		JOIN conversations v ON v.id = cc.conversation_id
-		JOIN customer_parts p ON p.conversation_id = v.id
-		WHERE cc.contact_id = $1 AND v.from_widget AND p.author_type = 'admin' AND NOT p.redacted
+		JOIN emailable_parts p ON p.conversation_id = v.id
+		WHERE cc.contact_id = $1 AND v.from_widget AND p.author_type = 'admin' AND p.kind <> 'ticket_state' AND NOT p.redacted
 			AND p.id > coalesce(cc.seen_part, 0) AND answered_contact(p.id) = $1
 			AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id = p.id)
 		ORDER BY p.id`, contact)
@@ -287,12 +287,12 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 		return w.cancelJob(ctx, job.id, "expired before delivery")
 	}
 
-	// Strictly read from customer_parts and customer_files views so private
+	// Strictly read from emailable_parts and customer_files views so private
 	// notes and private files can never be sent.
 	var bodyHTML, bodyText, adminName *string
 	var redacted bool
 	err := w.DB.QueryRow(ctx,
-		`SELECT body, body_text, admin_name, redacted FROM customer_parts WHERE id = $1 AND conversation_id = $2`,
+		`SELECT body, body_text, admin_name, redacted FROM emailable_parts WHERE id = $1 AND conversation_id = $2`,
 		job.partID, job.conversationID).Scan(&bodyHTML, &bodyText, &adminName, &redacted)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && redacted) {
 		return w.cancelJob(ctx, job.id, "part is no longer public or was redacted")
@@ -626,7 +626,7 @@ func buildAlternativePart(bodyText, bodyHTML string) ([]byte, string, error) {
 		bodyHTML = richtext.FromText(bodyText)
 	}
 	var rendered bytes.Buffer
-	// bodyHTML comes exclusively from customer_parts.body (sanitized by richtext.Clean).
+	// bodyHTML comes exclusively from emailable_parts.body (sanitized by richtext.Clean).
 	if err := outboundHTMLPage.Execute(&rendered, map[string]any{
 		"Body": template.HTML(bodyHTML),
 	}); err != nil {

@@ -5,13 +5,6 @@
   "planned": {
     "V6": [
       "convertConversationToTicket",
-      "listTicketTypes",
-      "createTicketType",
-      "getTicketType",
-      "updateTicketType",
-      "createTicketTypeAttribute",
-      "updateTicketTypeAttribute",
-      "listTicketStates",
       "createTicket",
       "getTicket",
       "updateTicket",
@@ -106,6 +99,15 @@
       "deleteCollection",
       "listHelpCenters",
       "retrieveHelpCenter"
+    ],
+    "V6": [
+      "listTicketTypes",
+      "createTicketType",
+      "getTicketType",
+      "updateTicketType",
+      "createTicketTypeAttribute",
+      "updateTicketTypeAttribute",
+      "listTicketStates"
     ]
   }
 }

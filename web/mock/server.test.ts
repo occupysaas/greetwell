@@ -19,6 +19,12 @@ async function call(method: string, path: string, body?: unknown) {
 const own = '/api/greetwell/1'
 /** Requests that the contract alone can't make up. */
 const examples: Partial<Record<OperationId, { path?: Record<string, string>; body?: unknown; before?: [string, string, unknown] }>> = {
+  changeTicketType: { path: { id: '1000' }, before: ['POST', `${own}/ticket-types`, { name: 'Repair' }], body: { name: 'Returns' } },
+  changeTicketState: { path: { id: '1' }, body: { name: 'New' } },
+  getTicketType: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }] },
+  updateTicketType: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }], body: { name: 'Returns' } },
+  createTicketTypeAttribute: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }], body: { name: 'Size', description: '', data_type: 'integer' } },
+  updateTicketTypeAttribute: { path: { ticket_type_id: '1000', attribute_id: '1001' }, before: ['POST', '/ticket_types', { name: 'Repair' }], body: { required_to_create: true } },
   signIn: { body: { email: ada.email, password: 'correct horse' } },
   startWidgetChat: { body: { sentId: 'first-message-01', text: 'Hello' } },
   replyWidgetChat: { path: { id: '101' }, body: { sentId: 'reply-message-02', text: 'Thanks' } },
@@ -261,4 +267,17 @@ it('blocks a visitor and lifts the network separately', async () => {
   expect((await call('DELETE', networks + '/' + group.id)).status).toBe(204)
   expect((await call('GET', networks)).body.networks).toEqual([])
   expect((await call('GET', path)).body.blocked).toBe(true)
+})
+
+it('shares ticket settings between both APIs', async () => {
+  const type = await call('POST', '/ticket_types', { name: 'Repair' })
+  const saved = await call('PUT', `${own}/ticket-types/${type.body.id}`, { name: 'Returns' })
+  expect(saved.body.fields.map((f: { name: string }) => f.name)).toEqual(['_default_title_', '_default_description_'])
+  expect((await call('GET', '/ticket_types')).body.data[0].name).toBe('Returns')
+})
+
+it('keeps archived ticket items with the same text as an active item', async () => {
+  const items = [{ text: 'Large', archived: true }, { text: 'Large' }]
+  const saved = await call('POST', `${own}/ticket-types`, { name: 'Repair', fields: [{ name: 'Size', kind: 'list', items }] })
+  expect(saved.body.fields[2].items.map((item: { archived: boolean }) => item.archived)).toEqual([true, false])
 })
