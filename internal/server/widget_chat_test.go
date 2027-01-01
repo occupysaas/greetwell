@@ -101,6 +101,7 @@ func TestWidgetChatAccess(t *testing.T) {
 	others := []chatter{s.chatter(s.visitor(lead())), s.chatter(token)}
 	for _, op := range []struct{ path, body, missing string }{
 		{addressPath, typedBody, ""},
+		{visitorLive, "", ""}, {path + "/typing", `{"typing":true}`, chatsPath + "/9999/typing"},
 		{unreadPath, "", ""}, {chatsPath, "", ""}, {chatsPath, firstBody, ""},
 		{path, "", chatsPath + "/9999"}, {path + "/messages", firstBody, chatsPath + "/9999/messages"},
 		{path + "/seen", fmt.Sprintf(`{"message":%q}`, r.at("message", "id")), chatsPath + "/9999/seen"}, {file, "", filePath + strings.Repeat("0", 24)},
@@ -116,6 +117,8 @@ func TestWidgetChatAccess(t *testing.T) {
 		s.chatter(s.visitor(blocked)).chat(403, op.path, op.body)
 		for _, other := range others {
 			switch op.path {
+			case visitorLive:
+				other.listenVisitor()
 			case addressPath:
 				if other.key == token {
 					other.chat(403, op.path, op.body)
@@ -573,12 +576,18 @@ func TestWidgetOrigins(t *testing.T) {
 		{"GET", path, "", 200},
 		{"POST", path + "/messages", strings.Replace(firstBody, "0123", "abcd", 1), 201},
 		{"POST", path + "/seen", seen, 204},
+		{"POST", path + "/typing", `{"typing":true}`, 204},
+		{"GET", visitorLive, "", 200},
 		{"GET", file, "", 200},
 	} {
 		for _, method := range []string{"OPTIONS", op.method} {
 			v.origin = "https://other.example.com"
 			equal(t, "other", v.ask(method, op.path, op.body).Code, 403)
 			v.origin = allowed
+			if method == "GET" && op.path == visitorLive {
+				v.listenVisitor()
+				continue
+			}
 			w := v.ask(method, op.path, op.body)
 			equal(t, "origin", w.Header().Get("Access-Control-Allow-Origin"), allowed)
 			if method == op.method {

@@ -2,10 +2,12 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/greetwell/internal/access"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 )
@@ -29,8 +31,9 @@ type person struct {
 // enter says that the user has something open, and answers with the others.
 func (s *Service) enter(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[struct {
-		Subject subject `json:"subject"`
-		Doing   string  `json:"doing"`
+		ToCustomer bool    `json:"toCustomer"`
+		Subject    subject `json:"subject"`
+		Doing      string  `json:"doing"`
 	}](w, r)
 	if err != nil {
 		return err
@@ -57,15 +60,28 @@ func (s *Service) enter(w http.ResponseWriter, r *http.Request, u auth.User) err
 	people := []person{}
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		var kind, subjectID *string
-		var same bool
-		err := tx.QueryRow(ctx, `INSERT INTO presence (account, id, kind, subject, doing) VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (account, id) DO UPDATE SET kind = $3, subject = $4, doing = $5, seen_at = now()
-			RETURNING old.kind, old.subject, coalesce(old.doing = new.doing AND old.seen_at > now() - `+present+`, false)`,
-			u.Number, id, body.Subject.Kind, body.Subject.ID, body.Doing).Scan(&kind, &subjectID, &same)
+		var same, wasTyping bool
+		err := tx.QueryRow(ctx, `INSERT INTO presence (account, id, kind, subject, doing, to_customer) VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (account, id) DO UPDATE SET kind = $3, subject = $4, doing = $5, to_customer = $6, seen_at = now()
+			RETURNING old.kind, old.subject, coalesce(old.doing = 'writing' AND old.to_customer, false),
+				coalesce(old.doing = new.doing AND old.to_customer = new.to_customer AND old.seen_at > now() - `+present+`, false)`,
+			u.Number, id, body.Subject.Kind, body.Subject.ID, body.Doing, body.ToCustomer).Scan(&kind, &subjectID, &wasTyping, &same)
 		if err != nil {
 			return err
 		}
 		moved := kind != nil && subject{*kind, *subjectID} != body.Subject
+		typing := body.Doing == "writing" && body.ToCustomer
+		if wasTyping && (moved || !typing) {
+			if err := tellVisitor(ctx, tx, u, subject{*kind, *subjectID}, false); err != nil {
+				return err
+			}
+		}
+		// Renew on each heartbeat, even if colleagues already know.
+		if typing {
+			if err := tellVisitor(ctx, tx, u, body.Subject, true); err != nil {
+				return err
+			}
+		}
 		if moved {
 			if err := announce(ctx, tx, subject{*kind, *subjectID}); err != nil {
 				return err
@@ -109,12 +125,19 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request, u auth.User) err
 	ctx := r.Context()
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		var left subject
-		err := tx.QueryRow(ctx, "DELETE FROM presence WHERE account = $1 AND id = $2 RETURNING kind, subject", u.Number, r.PathValue("id")).Scan(&left.Kind, &left.ID)
+		var typing bool
+		err := tx.QueryRow(ctx, `DELETE FROM presence WHERE account = $1 AND id = $2
+			RETURNING kind, subject, doing = 'writing' AND to_customer`, u.Number, r.PathValue("id")).Scan(&left.Kind, &left.ID, &typing)
 		if err == pgx.ErrNoRows {
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if typing {
+			if err := tellVisitor(ctx, tx, u, left, false); err != nil {
+				return err
+			}
 		}
 		return announce(ctx, tx, left)
 	})
@@ -127,5 +150,25 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request, u auth.User) err
 
 func announce(ctx context.Context, tx pgx.Tx, s subject) error {
 	_, err := tx.Exec(ctx, "SELECT pg_notify($1, $2)", channel, "presence:"+s.Kind+":"+s.ID)
+	return err
+}
+
+func tellVisitor(ctx context.Context, tx pgx.Tx, u auth.User, chat subject, typing bool) error {
+	if chat.Kind != "conversation" || !u.Access.May(access.WriteConversations) {
+		return nil
+	}
+	id, ok := httpapi.ParseID(chat.ID)
+	if !ok {
+		return nil
+	}
+	data, _ := json.Marshal(struct {
+		Kind   string `json:"kind"`
+		Chat   string `json:"chat"`
+		Name   string `json:"name"`
+		Typing bool   `json:"typing"`
+	}{"typing", chat.ID, u.Name, typing})
+	_, err := tx.Exec(ctx, `SELECT pg_notify($1, 'visitorTyping:' || cc.contact_id || ':' || $2)
+		FROM conversations c JOIN conversation_contacts cc ON cc.conversation_id = c.id
+		WHERE c.id = $3 AND c.from_widget AND NOT goes_by_email(c.id) AND `+u.Access.ConversationsSQL("c", u.Number), channel, string(data), id)
 	return err
 }

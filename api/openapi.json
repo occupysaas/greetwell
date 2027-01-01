@@ -7429,6 +7429,234 @@
         }
       }
     },
+    "/widget/chats/{id}/typing": {
+      "options": {
+        "operationId": "typingWidgetChatPreflight",
+        "summary": "Check the site before a widget request",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "typingWidgetChat",
+        "summary": "Say whether the visitor is typing",
+        "security": [
+          {
+            "widgetBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "typing"
+                ],
+                "properties": {
+                  "typing": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "visitor_unknown, token_invalid or token_expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off or there is no such item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widget/live": {
+      "options": {
+        "operationId": "widgetLivePreflight",
+        "summary": "Check the site before a widget request",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "widgetLive",
+        "summary": "Follow changes and teammate typing in the visitor’s chats",
+        "security": [
+          {
+            "widgetBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An immediate changed event, then changed or typing events. Typing includes chat and name strings and a typing boolean.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "visitor_unknown, token_invalid or token_expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Site not allowed or contact blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The widget is off or there is no such item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -12538,12 +12766,13 @@
               "company",
               "conversation",
               "presence",
-              "notification"
+              "notification",
+              "typing"
             ]
           },
           "id": {
             "type": "string",
-            "description": "With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number."
+            "description": "With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number. With `typing`, the conversation id followed by :1 for typing or :0 for stopped."
           }
         }
       },
@@ -12579,6 +12808,9 @@
               "reading",
               "writing"
             ]
+          },
+          "toCustomer": {
+            "type": "boolean"
           }
         }
       },

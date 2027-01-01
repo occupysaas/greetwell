@@ -172,6 +172,7 @@ Each has a test in the task named.
 - `rich(html: string, text: string): DocumentFragment`.
 
 - [ ] `stream`: reads events that arrive in pieces, also in the middle of a letter. Without a byte for 10 seconds after connecting, and after 429, it asks every 15 seconds. **Without one for 60 seconds it connects again,** and so it does when the tab becomes visible. Waits grow from 1 to 30 seconds. Hidden or stopped, no connection stays. Fake timers.
+- [ ] **After `begin` and the first message, `chat` connects the stream again.** One that a signed-in user opened before they had a contact belongs to nobody, and would tell them nothing.
 - [ ] `chat`: an unsent message shows as `sending`, then `failed` with its text and files, and `retry` uses the same id. `begin` comes right before the first message. `visitor_unknown` on the first try of a new chat makes a new identity and tries once more. On a later try, and in an open chat, it asks. After 429 it says when to go on.
 - [ ] On `changed` it loads from the oldest message it shows, so a removed one goes too. Two of them with one server: what one sends shows in the other once, and seeing it in one clears `unread` in both.
 - [ ] Closed and visible: a check each minute, only with a stored secret or after a first answer with `chats: true`. Hidden: none. Before anyone wrote: no request besides the first check of a signed-in user, and nothing stored.

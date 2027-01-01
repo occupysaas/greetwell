@@ -284,3 +284,40 @@ func (s *Service) seen(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+// Typing sends only the chat id and the state to open inboxes.
+func (s *Service) Typing(w http.ResponseWriter, r *http.Request, v widgetauth.Visitor) error {
+	id, ok := httpapi.ParseID(r.PathValue("id"))
+	if !ok || v.Contact == "" {
+		return noChat
+	}
+	body, err := httpapi.ReadKnown[struct {
+		Typing *bool `json:"typing"`
+	}](w, r)
+	if err != nil {
+		return err
+	}
+	if body.Typing == nil {
+		return httpapi.Fail(400, "A typing state is required.")
+	}
+	var allowed bool
+	err = s.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1`+participant+` AND c.id=$2)`, v.Contact, id).Scan(&allowed)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return noChat
+	}
+	if err := s.Auth.LimitFor(w, r, "visitor-typing", v.Contact, 300); err != nil {
+		return err
+	}
+	state := ":0"
+	if *body.Typing {
+		state = ":1"
+	}
+	if _, err := s.DB.Exec(r.Context(), "SELECT pg_notify('greetwell',$1)", "typing:"+r.PathValue("id")+state); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

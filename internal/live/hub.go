@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/widgetauth"
 )
 
 const (
@@ -156,14 +157,19 @@ func (h *Hub) send(c Change) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.streams {
-		if c.Kind != "notification" || c.ID == s.person {
+		if s.visitor != nil {
+			s.visitorChange(c)
+		} else if c.Kind == "visitor" || c.Kind == "visitorTyping" {
+			continue
+		} else if c.Kind != "notification" || c.ID == s.person {
 			s.add(c)
 		}
 	}
 }
 
 func (h *Hub) open(person int64) *stream {
-	s := &stream{person: strconv.FormatInt(person, 10), wake: make(chan struct{}, 1), waiting: map[Change]struct{}{}}
+	s := newStream()
+	s.person = strconv.FormatInt(person, 10)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.streams[s] = struct{}{}
@@ -176,8 +182,13 @@ func (h *Hub) close(s *stream) {
 	delete(h.streams, s)
 }
 
+func newStream() *stream {
+	return &stream{wake: make(chan struct{}, 1), waiting: map[Change]struct{}{}}
+}
+
 // stream is what one browser hasn't been told yet.
 type stream struct {
+	visitor *visitorKey
 	person  string
 	mu      sync.Mutex
 	waiting map[Change]struct{}
@@ -188,10 +199,10 @@ type stream struct {
 func (s *stream) add(c Change) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, known := s.waiting[c]; known {
+	if _, known := s.waiting[c]; known && c.Kind != "typing" {
 		return
 	}
-	if _, all := s.waiting[resync]; all && c.Kind != "presence" {
+	if _, all := s.waiting[resync]; all && c.Kind != "presence" && c.Kind != "typing" {
 		return // it will load everything anyway
 	}
 	if c == resync || len(s.order) >= most {
@@ -218,9 +229,10 @@ func (s *stream) take() []Change {
 
 // Service answers the operations for the web app.
 type Service struct {
-	DB   *pgxpool.Pool
-	Auth *auth.Service
-	Hub  *Hub
+	DB       *pgxpool.Pool
+	Auth     *auth.Service
+	Hub      *Hub
+	Visitors *widgetauth.Service
 	// Subjects are the kinds of things that people can have open. The function
 	// returns an error if the user may not see the one with this id.
 	Subjects map[string]func(ctx context.Context, u auth.User, id string) error
@@ -229,12 +241,23 @@ type Service struct {
 // Routes adds the operations. They are for browsers: a program with an API token
 // gets webhooks (P2).
 func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("OPTIONS /widget/live", s.Visitors.Preflight())
+	mux.HandleFunc("GET /widget/live", s.Visitors.Peek(s.visitorStream))
 	mux.HandleFunc("GET "+auth.Path+"/live", s.Auth.RequireSession(s.stream))
 	mux.HandleFunc("PUT "+auth.Path+"/presence/{id}", s.Auth.RequireSession(s.enter))
 	mux.HandleFunc("DELETE "+auth.Path+"/presence/{id}", s.Auth.RequireSession(s.leave))
 }
 
 func (s *Service) stream(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	mine := s.Hub.open(u.Number)
+	defer s.Hub.close(mine)
+	return s.serve(w, r, mine, func() bool {
+		in, err := s.Auth.SignedIn(r)
+		return err != nil || in
+	})
+}
+
+func (s *Service) serve(w http.ResponseWriter, r *http.Request, mine *stream, valid func() bool) error {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no") // nginx would hold events back
@@ -248,10 +271,8 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request, u auth.User) er
 		_, err := w.Write([]byte(text))
 		return err == nil && conn.Flush() == nil
 	}
-	mine := s.Hub.open(u.Number)
-	defer s.Hub.close(mine)
 	// After a restart not everyone should come back in the same moment.
-	if !write(fmt.Sprintf("retry: %d\n\n", 1000+rand.IntN(4000))) {
+	if mine.visitor == nil && !write(fmt.Sprintf("retry: %d\n\n", 1000+rand.IntN(4000))) {
 		return nil
 	}
 	mine.add(resync)
@@ -266,15 +287,22 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request, u auth.User) er
 		case <-mine.wake:
 			var text strings.Builder
 			for _, c := range mine.take() {
-				data, _ := json.Marshal(c)
+				var data []byte
+				if mine.visitor != nil {
+					data = []byte(`{"kind":"changed"}`)
+					if c.Kind == "typing" {
+						data = []byte(c.ID)
+					}
+				} else {
+					data, _ = json.Marshal(c)
+				}
 				fmt.Fprintf(&text, "data: %s\n\n", data)
 			}
 			if !write(text.String()) {
 				return nil
 			}
 		case <-ticker.C:
-			// If the database can't say, the stream stays.
-			if in, err := s.Auth.SignedIn(r); err == nil && !in {
+			if !valid() {
 				return nil
 			}
 			if !write(": still here\n\n") {

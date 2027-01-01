@@ -219,6 +219,7 @@ const (
 	LiveChangeKindNotification LiveChangeKind = "notification"
 	LiveChangeKindPresence     LiveChangeKind = "presence"
 	LiveChangeKindResync       LiveChangeKind = "resync"
+	LiveChangeKindTyping       LiveChangeKind = "typing"
 )
 
 // Valid indicates whether the value is a known member of the LiveChangeKind enum.
@@ -235,6 +236,8 @@ func (e LiveChangeKind) Valid() bool {
 	case LiveChangeKindPresence:
 		return true
 	case LiveChangeKindResync:
+		return true
+	case LiveChangeKindTyping:
 		return true
 	default:
 		return false
@@ -3779,7 +3782,7 @@ type InboxViews struct {
 
 // LiveChange defines model for LiveChange.
 type LiveChange struct {
-	// Id With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number.
+	// Id With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number. With `typing`, the conversation id followed by :1 for typing or :0 for stopped.
 	Id   *string        `json:"id,omitempty"`
 	Kind LiveChangeKind `json:"kind"`
 }
@@ -4052,6 +4055,7 @@ type Presence struct {
 		Id   string              `json:"id"`
 		Kind PresenceSubjectKind `json:"kind"`
 	} `json:"subject"`
+	ToCustomer *bool `json:"toCustomer,omitempty"`
 }
 
 // PresenceDoing defines model for Presence.Doing.
@@ -7536,6 +7540,11 @@ type SeenWidgetChatJSONBody struct {
 	Message string `json:"message"`
 }
 
+// TypingWidgetChatJSONBody defines body for TypingWidgetChat for application/json ContentType.
+type TypingWidgetChatJSONBody struct {
+	Typing bool `json:"typing"`
+}
+
 // WidgetSearchHelpParams defines parameters for WidgetSearchHelp.
 type WidgetSearchHelpParams struct {
 	Q     *string `form:"q,omitempty" json:"q,omitempty"`
@@ -7811,6 +7820,9 @@ type ReplyWidgetChatJSONRequestBody = WidgetReply
 
 // SeenWidgetChatJSONRequestBody defines body for SeenWidgetChat for application/json ContentType.
 type SeenWidgetChatJSONRequestBody SeenWidgetChatJSONBody
+
+// TypingWidgetChatJSONRequestBody defines body for TypingWidgetChat for application/json ContentType.
+type TypingWidgetChatJSONRequestBody TypingWidgetChatJSONBody
 
 // BeginVisitorJSONRequestBody defines body for BeginVisitor for application/json ContentType.
 type BeginVisitorJSONRequestBody BeginVisitorJSONBody

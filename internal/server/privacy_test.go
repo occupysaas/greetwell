@@ -176,7 +176,7 @@ func TestLog(t *testing.T) {
 	s.visit(204, "DELETE", visitor, "")
 	visitor = s.visit(201, "POST", "", "").at("secret").(string)
 	v := s.chatter(visitor)
-	for _, route := range []string{awayPath, addressPath, unreadPath, chatsPath, chatsPath + "/{id}", chatsPath + "/{id}/messages", chatsPath + "/{id}/seen", filePath + "{id}"} {
+	for _, route := range []string{awayPath, addressPath, unreadPath, visitorLive, chatsPath + "/{id}/typing", chatsPath, chatsPath + "/{id}", chatsPath + "/{id}/messages", chatsPath + "/{id}/seen", filePath + "{id}"} {
 		equal(t, "preflight", v.ask("OPTIONS", strings.Replace(route, "{id}", "1", 1), "").Code, 204)
 		done["OPTIONS "+route] = true
 	}
@@ -186,6 +186,10 @@ func TestLog(t *testing.T) {
 	chatPath := chatsPath + "/" + v.startChat()
 	message := v.chat(201, chatPath+"/messages", firstBody).at("message", "id")
 	v.chat(204, chatPath+"/seen", fmt.Sprintf(`{"message":%q}`, message))
+	v.chat(204, chatPath+"/typing", `{"typing":true}`)
+	v.listenVisitor()
+	done["GET "+visitorLive] = true
+	done["POST "+chatsPath+"/{id}/typing"] = true
 	done["POST "+chatsPath] = true
 	done["POST "+chatsPath+"/{id}/messages"] = true
 	done["POST "+chatsPath+"/{id}/seen"] = true
