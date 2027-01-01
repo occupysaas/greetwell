@@ -110,6 +110,8 @@ func routes(c Config) (*http.ServeMux, error) {
 	if c.Email {
 		talks.OnPublicReply = mailbox.EnqueueReply
 		talks.OnCustomerActivity = mailbox.CancelHandoff
+		talks.OnSeen = mailbox.SawAnswers
+		talks.OnAddress = mailbox.AddressTyped
 	}
 	talks.Routes(mux)
 	var siteHost string

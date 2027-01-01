@@ -53,7 +53,14 @@ func (s *Service) searchContacts(w http.ResponseWriter, r *http.Request, _ auth.
 	if err != nil {
 		return err
 	}
-	q := &compat.Query{Fields: contactSegmentFields(), Ready: s.inSegment(r.Context()), Lookup: func(q *compat.Query, name string) (compat.SearchField, bool) {
+	fields := contactSegmentFields()
+	// The app can still search typed addresses. API callers cannot identify a contact by one.
+	for _, name := range []string{"email", "email_domain"} {
+		f := fields[name]
+		f.Column = "(CASE WHEN NOT c.email_typed THEN " + f.Column + " END)"
+		fields[name] = f
+	}
+	q := &compat.Query{Fields: fields, Ready: s.inSegment(r.Context()), Lookup: func(q *compat.Query, name string) (compat.SearchField, bool) {
 		return AttributeSearchField(defs, "c", name, q)
 	}}
 	condition, p, err := compat.ReadSearch(w, r, q, 50)

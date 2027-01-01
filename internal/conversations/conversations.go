@@ -31,9 +31,9 @@ type Service struct {
 	// OnPublicReply is called inside the write transaction after a teammate
 	// posts a public reply (never for private notes).
 	OnPublicReply func(ctx context.Context, tx pgx.Tx, conversationID, partID int64) error
-	// OnCustomerActivity is called inside the write transaction after a
-	// customer interacts with a conversation (used to cancel pending offline
-	// email handoffs when a widget visitor is active).
+	OnSeen        func(context.Context, pgx.Tx, int64, string, int64) error
+	OnAddress     func(context.Context, pgx.Tx, string) error
+	// Only non-widget conversations cancel handoffs on any activity.
 	OnCustomerActivity func(ctx context.Context, tx pgx.Tx, conversationID int64) error
 }
 
@@ -228,8 +228,9 @@ func teammate(number int64) author { return author{kind: "admin", admin: &number
 
 // part is something new in a conversation.
 type part struct {
-	kind   string
-	public bool
+	byEmail bool
+	kind    string
+	public  bool
 	author
 	body, text *string
 	options    []option
@@ -251,9 +252,9 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	}
 	var id int64
 	var at time.Time
-	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, assigned_team, unassigned, state, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now())) RETURNING id, created_at`,
-		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at).Scan(&id, &at)
+	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, assigned_team, unassigned, state, created_at, by_email)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now()), $16 OR ($3 AND $4 = 'admin' AND goes_by_email($1))) RETURNING id, created_at`,
+		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at, p.byEmail).Scan(&id, &at)
 	if err != nil {
 		return 0, err
 	}

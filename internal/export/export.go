@@ -262,10 +262,11 @@ type message struct {
 }
 
 type talk struct {
-	ID      string    `json:"id"`
-	Subject string    `json:"subject,omitempty"`
-	State   string    `json:"state"`
-	Created time.Time `json:"createdAt"`
+	SeenAt  *time.Time `json:"seenAt"`
+	ID      string     `json:"id"`
+	Subject string     `json:"subject,omitempty"`
+	State   string     `json:"state"`
+	Created time.Time  `json:"createdAt"`
 	// LeftOut is how many messages of other customers aren't here.
 	LeftOut int `json:"messagesOfOthersLeftOut"`
 }
@@ -288,8 +289,9 @@ func (e *export) each(ctx context.Context, begin func(talk) error, do func(messa
 		t := talk{ID: strconv.FormatInt(id, 10)}
 		// The subject belongs to the first message.
 		if err := e.tx.QueryRow(ctx, `SELECT coalesce((SELECT c.subject FROM customer_parts p WHERE p.conversation_id = c.id AND p.kind = 'source' AND `+readable+`), ''), c.state, c.created_at,
+				(SELECT seen_at FROM conversation_contacts WHERE conversation_id = c.id AND contact_id = $1),
 				(SELECT count(*) FROM customer_parts p WHERE p.conversation_id = c.id AND p.author_type IN ('user', 'lead') AND p.contact_id IS DISTINCT FROM $1 AND `+said+`)
-			FROM conversations c WHERE c.id = $2`, e.id, id).Scan(&t.Subject, &t.State, &t.Created, &t.LeftOut); err != nil {
+			FROM conversations c WHERE c.id = $2`, e.id, id).Scan(&t.Subject, &t.State, &t.Created, &t.SeenAt, &t.LeftOut); err != nil {
 			return err
 		}
 		if err := begin(t); err != nil {

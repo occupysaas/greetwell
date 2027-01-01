@@ -35,11 +35,12 @@ const (
 // so private notes can never be queued.
 func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 	// Strictly verify via the customer_parts view (never conversation_parts).
+	var byEmail, widget bool
 	var kind, authorType string
 	var body, bodyText *string
 	err := tx.QueryRow(ctx,
-		`SELECT kind, author_type, body, body_text FROM customer_parts WHERE id = $1 AND conversation_id = $2`,
-		partID, convID).Scan(&kind, &authorType, &body, &bodyText)
+		`SELECT kind, author_type, body, body_text, by_email FROM customer_parts WHERE id = $1 AND conversation_id = $2`,
+		partID, convID).Scan(&kind, &authorType, &body, &bodyText, &byEmail)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -52,38 +53,41 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 
 	var convMailboxID *int64
 	var subject string
-	if err := tx.QueryRow(ctx, `SELECT mailbox_id, subject FROM conversations WHERE id = $1`, convID).
-		Scan(&convMailboxID, &subject); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT mailbox_id, subject, from_widget FROM conversations WHERE id = $1`, convID).
+		Scan(&convMailboxID, &subject, &widget); err != nil {
 		return err
 	}
 
-	// Reply to whichever participating contact wrote most recently (falling
-	// back to the first contact added, e.g. for admin-initiated conversations).
-	// Do NOT filter out unsubscribed_from_emails: answering a customer's own
-	// support question is transactional, not a marketing newsletter.
-	var toAddress string
-	err = tx.QueryRow(ctx, `SELECT c.email
-		FROM conversation_parts p
-		JOIN conversation_contacts cc ON cc.conversation_id = p.conversation_id AND cc.contact_id = p.contact_id
-		JOIN contacts c ON c.id = p.contact_id
-		WHERE p.conversation_id = $1
-			AND p.author_type IN ('user', 'lead')
-			AND p.contact_id IS NOT NULL
-			AND c.email IS NOT NULL
-			AND NOT c.blocked
-			AND NOT c.has_hard_bounced
-		ORDER BY p.created_at DESC, p.id DESC
-		LIMIT 1`, convID).Scan(&toAddress)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx, `SELECT c.email
-			FROM conversation_contacts cc
-			JOIN contacts c ON c.id = cc.contact_id
-			WHERE cc.conversation_id = $1
+	// Support answers are transactional, even for unsubscribed contacts.
+	var toAddress, contact string
+	if widget {
+		err = tx.QueryRow(ctx, `SELECT id, email FROM contacts WHERE id = answered_contact($1)
+			AND email IS NOT NULL AND NOT blocked AND NOT has_hard_bounced`, partID).Scan(&contact, &toAddress)
+	} else {
+		// Outside the widget, keep the fallback to the first participant.
+		err = tx.QueryRow(ctx, `SELECT c.id, c.email
+			FROM conversation_parts p
+			JOIN conversation_contacts cc ON cc.conversation_id = p.conversation_id AND cc.contact_id = p.contact_id
+			JOIN contacts c ON c.id = p.contact_id
+			WHERE p.conversation_id = $1
+				AND p.author_type IN ('user', 'lead')
+				AND p.contact_id IS NOT NULL
 				AND c.email IS NOT NULL
 				AND NOT c.blocked
 				AND NOT c.has_hard_bounced
-			ORDER BY cc.added_at ASC, c.seq ASC
-			LIMIT 1`, convID).Scan(&toAddress)
+			ORDER BY p.created_at DESC, p.id DESC
+			LIMIT 1`, convID).Scan(&contact, &toAddress)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = tx.QueryRow(ctx, `SELECT c.id, c.email
+				FROM conversation_contacts cc
+				JOIN contacts c ON c.id = cc.contact_id
+				WHERE cc.conversation_id = $1
+					AND c.email IS NOT NULL
+					AND NOT c.blocked
+					AND NOT c.has_hard_bounced
+				ORDER BY cc.added_at ASC, c.seq ASC
+				LIMIT 1`, convID).Scan(&contact, &toAddress)
+		}
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -91,12 +95,11 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 	if err != nil {
 		return err
 	}
-
 	var mailboxID int64
 	outKind := "reply"
 	delaySeconds := 0
 
-	if convMailboxID != nil {
+	if convMailboxID != nil && (!widget || byEmail) {
 		err = tx.QueryRow(ctx, `SELECT id FROM mailboxes WHERE id = $1 AND enabled`, *convMailboxID).Scan(&mailboxID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -115,24 +118,67 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 		if err != nil {
 			return err
 		}
-		outKind = "handoff"
+		if widget && byEmail {
+			delaySeconds = 0
+		} else {
+			outKind = "handoff"
+		}
 	}
 
 	_, err = tx.Exec(ctx, `INSERT INTO email_outbox
-		(mailbox_id, conversation_id, part_id, to_address, subject, kind, send_at)
-		VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7))
+		(mailbox_id, conversation_id, part_id, to_address, subject, kind, send_at, contact_id)
+		VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7), $8)
 		ON CONFLICT (part_id) DO NOTHING`,
-		mailboxID, convID, partID, toAddress, subject, outKind, delaySeconds)
+		mailboxID, convID, partID, toAddress, subject, outKind, delaySeconds, contact)
 	return err
 }
 
-// CancelHandoff cancels pending widget-to-email handoff messages for a
-// conversation when the customer shows activity (for example, replying in the
-// widget or via email before the handoff timer fires).
+// SawAnswers cancels only the answers this visitor has seen.
+func SawAnswers(ctx context.Context, tx pgx.Tx, conversation int64, contact string, part int64) error {
+	_, err := tx.Exec(ctx, `UPDATE email_outbox SET cancelled_at = now()
+		WHERE conversation_id = $1 AND contact_id = $2 AND part_id <= $3 AND kind = 'handoff'
+			AND sent_at IS NULL AND cancelled_at IS NULL`, conversation, contact, part)
+	return err
+}
+
+// AddressTyped also catches answers written before the visitor gave an address.
+func AddressTyped(ctx context.Context, tx pgx.Tx, contact string) error {
+	if _, err := tx.Exec(ctx, `UPDATE email_outbox e SET to_address = c.email
+		FROM contacts c JOIN conversation_contacts cc ON cc.contact_id = c.id
+		JOIN conversations v ON v.id = cc.conversation_id
+		WHERE c.id = $1 AND e.contact_id = c.id AND c.email IS NOT NULL
+			AND v.id = e.conversation_id AND v.from_widget
+			AND e.sent_at IS NULL AND e.cancelled_at IS NULL`, contact); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT p.conversation_id, p.id FROM conversation_contacts cc
+		JOIN conversations v ON v.id = cc.conversation_id
+		JOIN customer_parts p ON p.conversation_id = v.id
+		WHERE cc.contact_id = $1 AND v.from_widget AND p.author_type = 'admin' AND NOT p.redacted
+			AND p.id > coalesce(cc.seen_part, 0) AND answered_contact(p.id) = $1
+			AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id = p.id)
+		ORDER BY p.id`, contact)
+	if err != nil {
+		return err
+	}
+	parts, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Conversation, Part int64 }])
+	if err != nil {
+		return err
+	}
+	for _, p := range parts {
+		if err := EnqueueReply(ctx, tx, p.Conversation, p.Part); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CancelHandoff preserves activity-based cancellation outside widget chats.
 func CancelHandoff(ctx context.Context, tx pgx.Tx, convID int64) error {
 	_, err := tx.Exec(ctx, `UPDATE email_outbox
 		SET cancelled_at = now()
-		WHERE conversation_id = $1 AND kind = 'handoff' AND sent_at IS NULL AND cancelled_at IS NULL`,
+		WHERE conversation_id = $1 AND kind = 'handoff' AND sent_at IS NULL AND cancelled_at IS NULL
+			AND NOT (SELECT from_widget FROM conversations WHERE id = $1)`,
 		convID)
 	return err
 }
@@ -271,9 +317,10 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 	err = w.DB.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM conversation_contacts cc
 		JOIN contacts c ON c.id = cc.contact_id
-		WHERE cc.conversation_id = $1 AND c.email = lower($2)
+		JOIN email_outbox e ON e.id = $3 AND (e.contact_id IS NULL OR e.contact_id = c.id)
+		WHERE cc.conversation_id = $1 AND c.email = lower($2) AND e.cancelled_at IS NULL
 			AND NOT c.blocked AND NOT c.has_hard_bounced
-	)`, job.conversationID, job.toAddress).Scan(&deliverable)
+	)`, job.conversationID, job.toAddress, job.id).Scan(&deliverable)
 	if err != nil {
 		return w.retryJob(ctx, job, err)
 	}
@@ -395,8 +442,10 @@ func (w Worker) markSent(ctx context.Context, job outboxJob, mailboxID int64, fr
 }
 
 func (w Worker) cancelJob(ctx context.Context, id int64, reason string) error {
+	// A visitor may have seen the answer after the worker claimed it.
 	_, err := w.DB.Exec(ctx,
-		`UPDATE email_outbox SET cancelled_at = now(), last_error = $2 WHERE id = $1`,
+		`UPDATE email_outbox SET cancelled_at = now(), last_error = $2
+			WHERE id = $1 AND cancelled_at IS NULL AND sent_at IS NULL`,
 		id, cleanHeaderLine(reason, 500))
 	return err
 }
@@ -408,7 +457,8 @@ func (w Worker) retryJob(ctx context.Context, job outboxJob, cause error) error 
 	}
 	pause := min(time.Minute<<min(2*(job.attempts-1), 8), 4*time.Hour)
 	_, err := w.DB.Exec(ctx,
-		`UPDATE email_outbox SET send_at = $2, last_error = $3 WHERE id = $1`,
+		`UPDATE email_outbox SET send_at = $2, last_error = $3
+			WHERE id = $1 AND cancelled_at IS NULL AND sent_at IS NULL`,
 		job.id, job.now.Add(pause), msg)
 	return err
 }

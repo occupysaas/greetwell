@@ -27,7 +27,7 @@ func StartEmail(
 	if err := with.mayWrite(); err != nil {
 		return 0, 0, err
 	}
-	p := part{author: with.author(), files: attached, at: at}
+	p := part{byEmail: true, author: with.author(), files: attached, at: at}
 	if bodyHTML != "" {
 		p.body, p.text = &bodyHTML, &bodyText
 	}
@@ -67,11 +67,12 @@ func AppendEmail(
 		return 0, err
 	}
 	p := part{
-		author: from.author(),
-		public: true,
-		kind:   "comment",
-		files:  attached,
-		at:     at,
+		byEmail: true,
+		author:  from.author(),
+		public:  true,
+		kind:    "comment",
+		files:   attached,
+		at:      at,
 	}
 	if bodyHTML != "" {
 		p.body, p.text = &bodyHTML, &bodyText
