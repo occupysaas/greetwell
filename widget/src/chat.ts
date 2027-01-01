@@ -5,13 +5,14 @@ import { createStream } from './stream'
 
 type Schema = components['schemas']
 type Message = Schema['WidgetMessage']
-type Draft = { text?: string, files?: File[], choice?: string }
+type Draft = { text?: string, files?: File[], choice?: string, email?: string }
 type Pending = Draft & { sentId: string, status: 'sending' | 'failed', files: File[], id?: never }
 type List = { chats: Schema['WidgetChat'][], more: boolean, address: Schema['WidgetAddress'] }
 type Problem = { code: string, retryAt?: number }
 
 export interface ChatState extends List {
   away?: Schema['WidgetAway']
+  current?: Schema['WidgetChat']
   open?: string
   opened: boolean
   composing: boolean
@@ -60,9 +61,9 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
   const origin = sanitizeBaseUrl(baseUrl)
   const key = sessionKey(origin)
   const initial = (): ChatState => ({
-    chats: [], more: false, address: { ask: !identity.signedIn }, opened: false, composing: false,
+    chats: [], more: false, address: { ask: !identity.available }, opened: false, composing: false,
     messages: [], older: false, newer: false, unread: false, typing: '',
-    open: undefined, away: undefined, firstUnread: undefined, problem: undefined,
+    current: undefined, open: undefined, away: undefined, firstUnread: undefined, problem: undefined,
   })
   const state = initial()
   let disposed = false
@@ -104,7 +105,7 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
     failedLoad = load
     if (error instanceof Response && error.status === 429) state.problem = limited(error)
     else state.problem = (error as Problem)?.code ? error as Problem : { code: 'failed' }
-    if (state.problem.code === 'visitor_unknown') stream.stop()
+    if (state.problem.code === 'visitor_unknown' || state.problem.code === 'blocked') stream.stop()
     change()
   }
 
@@ -112,8 +113,27 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
     return checked(await identity.request('/widget/' + path, init))
   }
 
+  function expired() {
+    // A failed retry must still ask before switching identities.
+    if (state.problem?.code === 'visitor_unknown') return
+    if (state.open) return problem({ code: 'visitor_unknown' })
+    listing++
+    checking++
+    stream.stop()
+    hasChats = state.more = state.unread = false
+    state.chats = []
+    state.address = { ask: !identity.signedIn }
+    state.problem = undefined
+    state.composing = true
+    change()
+  }
+
   async function checkUnread() {
-    if (!identity.available || (identity.signedIn && checkedUser && !hasChats)) return
+    if (!identity.available) {
+      if (hasChats || state.unread || state.open) expired()
+      return
+    }
+    if (identity.signedIn && checkedUser && !hasChats) return
     const check = ++checking
     checkedUser = true
     try {
@@ -122,7 +142,9 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
       hasChats = answer.chats
       state.unread = answer.unread
       change()
-    } catch { /* A background check should not interrupt the page. */ }
+    } catch (error) {
+      if (check === checking && (error as Problem).code === 'visitor_unknown') expired()
+    }
   }
 
   async function list(append = false) {
@@ -142,7 +164,9 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
       if (!hasChats && !state.open && view === 0) state.composing = true
       change()
     } catch (error) {
-      if (check === listing) problem(error, 'list')
+      if (check !== listing) return
+      if ((error as Problem).code === 'visitor_unknown' || !identity.available) expired()
+      else problem(error, 'list')
     }
   }
 
@@ -205,6 +229,7 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
       recovered('page')
       if (mode !== 'after') state.older = older
       if (mode !== 'before') state.newer = data.newer
+      state.current = data.chat
       state.firstUnread = data.firstUnread
       state.away = data.away
       const loaded = mode === 'before' ? messages.concat(current) : mode === 'after' ? current.concat(messages) : messages
@@ -268,7 +293,7 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
       if (!state.open) void availability()
       refresh()
       if (identity.available) stream.start()
-      else if (!state.open) state.composing = true
+      else expired()
     } else {
       void checkUnread()
       minute = setInterval(checkUnread, 60000)
@@ -287,6 +312,8 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
     view++
     cancelPages()
     target = { id }
+    state.current = undefined
+    state.away = undefined
     state.open = id
     state.composing = false
     state.messages = id ? [...unsent.keys()].filter(m => unsent.get(m)?.id === id) : []
@@ -297,6 +324,19 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
     teammate('')
     if (id) void page()
     else void availability()
+  }
+
+  async function setAddress(email: string) {
+    const current = view
+    try {
+      await request('visitor/email', post({ email }))
+      if (current !== view) return
+      state.address = { ask: true, typed: email }
+      state.problem = undefined
+      change()
+    } catch (error) {
+      if (current === view) problem(error)
+    }
   }
 
   const attempted = new WeakSet<Pending>()
@@ -342,8 +382,11 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
           checking++
         }
         hasChats = true
+        // The first message creates the lead, even if the visitor already went back.
+        if (message.email && state.address.ask && !identity.signedIn) void setAddress(message.email)
         state.chats = [result.chat, ...state.chats.filter(c => c.id !== result.chat.id)]
         if (destination === target || state.open === result.chat.id) {
+          state.current = result.chat
           state.open = result.chat.id
           state.composing = false
           const messages = delivered()
@@ -366,6 +409,7 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
           unsent.set(message, {})
         }
         if (state.messages.includes(message)) problem(error)
+        else change()
       }
     })
   }
@@ -417,6 +461,9 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
       if (!document.hidden) minute = setInterval(checkUnread, 60000)
       change()
     },
+    failed(id?: string) {
+      return [...unsent].some(([message, destination]) => destination.id === id && message.status === 'failed')
+    },
     show,
     compose() {
       show()
@@ -454,24 +501,22 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
         if (current !== session) return
         hasChats = true
         if (!state.opened && !document.hidden) void checkUnread()
+        // A newer answer may have arrived during this request.
+        else if (state.open === chat && !state.newer && !delivered().some(m =>
+          m.from === 'team' && m.kind === 'text' && BigInt(m.id) > BigInt(id))) {
+          const item = state.chats.find(c => c.id === chat)
+          if (item) item.unread = false
+          state.unread = state.chats.some(c => c.unread)
+          if (state.more && !state.unread) void checkUnread()
+          change()
+        }
       }).catch(() => {
         if (current !== session) return
         if (seenThrough.get(chat) === id) seenThrough.delete(chat)
       })
     },
     typing,
-    async setAddress(email: string) {
-      const current = view
-      try {
-        await request('visitor/email', post({ email }))
-        if (current !== view) return
-        state.address = { ask: true, typed: email }
-        state.problem = undefined
-        change()
-      } catch (error) {
-        if (current === view) problem(error)
-      }
-    },
+    setAddress,
     async file(id: string) {
       return (await request('files/' + id)).blob()
     },

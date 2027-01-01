@@ -62,6 +62,7 @@ export function buildStyles(s: ResolvedWidgetSettings): string {
   outline: 3px solid ${s.accentColor};
   outline-offset: 2px;
 }
+.gw-close[hidden],
 .gw-launcher[hidden],
 .gw-panel[hidden] {
   display: none !important;
@@ -123,28 +124,111 @@ export function buildStyles(s: ResolvedWidgetSettings): string {
   outline-offset: 2px;
 }
 .gw-body {
-  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  padding: 12px 16px;
   overflow-y: auto;
   flex: 1 1 auto;
+  overflow-wrap: anywhere;
 }
-.gw-card {
-  padding: 14px;
-  border-radius: 12px;
+.gw-body > * { flex: none; }
+.gw-body :empty:not(button, input, textarea, img, br, hr, .gw-dot, .gw-sr),
+.gw-body [hidden] { display: none; }
+.gw-body [role=log]:empty { display: block; }
+.gw-body button, .gw-body input, .gw-body textarea {
+  font: inherit;
+  color: inherit;
+  background: ${s.backgroundColor};
   border: 1px solid ${surfaceBorder};
+  border-radius: 10px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.gw-body button { cursor: pointer; overflow-wrap: anywhere; }
+.gw-body button:hover { text-decoration: underline; }
+.gw-body :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.gw-body .gw-send, .gw-body .gw-new, .gw-mine {
+  color: ${accentInk};
+  background: ${s.accentColor};
+}
+.gw-back { font-size: 32px; }
+.gw-header:has(.gw-back:not([hidden])) { align-items: center; padding: 10px 12px; }
+.gw-start { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.gw-start h3 { margin-top: 8px; font-size: 15px; }
+.gw-start strong { margin-inline-start: auto; font-size: 13px; }
+.gw-start .gw-item, .gw-start .gw-new {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: start;
+  min-height: 46px;
+}
+.gw-dot {
+  display: inline-block;
+  margin-inline-start: auto;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.gw-launcher { position: relative; }
+.gw-launcher .gw-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid ${s.accentColor};
+}
+.gw-card, .gw-away {
+  padding: 10px;
+  border-radius: 10px;
   background: ${cardBg};
-}
-.gw-card-title {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-.gw-card-text {
   font-size: 14px;
-  color: ${surfaceMuted};
 }
+.gw-body .gw-log {
+  flex: 1 1 260px;
+  min-height: 100px;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.gw-row { padding: 4px 0; }
+.gw-day, .gw-typing {
+  color: ${surfaceMuted};
+  font-size: 13px;
+  padding: 6px 0;
+  text-align: center;
+}
+.gw-bubble {
+  width: fit-content;
+  max-width: 90%;
+  padding: 10px 12px;
+  border-radius: 14px 14px 14px 3px;
+  white-space: pre-wrap;
+}
+.gw-bubble:not(.gw-mine) { background: ${cardBg}; }
+.gw-mine { margin-inline-start: auto; border-radius: 14px 14px 3px; }
+.gw-bubble small, .gw-file, .gw-text > bdi { display: block; }
+.gw-bubble a { color: inherit; }
+.gw-bubble pre { white-space: pre-wrap; }
+.gw-bubble ul, .gw-bubble ol { padding-inline-start: 20px; }
+/* Keep the placeholder height while the picture decodes. */
+.gw-file { min-height: 1lh; }
+.gw-bubble img { display: block; width: 100%; max-height: 190px; object-fit: contain; }
+.gw-bubble button { color: ${surfaceInk}; display: block; }
+.gw-writer, .gw-address, .gw-options, .gw-files { display: flex; gap: 6px; align-items: end; }
+.gw-address, .gw-options, .gw-files { flex-wrap: wrap; font-size: 14px; }
+.gw-address label { flex: 1; min-width: 0; }
+.gw-address input { display: block; width: 100%; }
+.gw-writer textarea { flex: 1; resize: none; }
+.gw-writer button { width: 42px; height: 44px; font-size: 18px; }
+[dir=rtl] .gw-send { transform: scaleX(-1); }
 .gw-footer {
   display: flex;
   align-items: center;
@@ -185,8 +269,13 @@ export function buildStyles(s: ResolvedWidgetSettings): string {
     right: 16px;
     bottom: max(16px, env(safe-area-inset-bottom));
   }
+  .gw-footer { flex-wrap: wrap; }
+  .gw-footer > span { display: none; }
+  .gw-launcher[aria-expanded=true] { visibility: hidden; }
+  .gw-writer textarea, .gw-address input { font-size: 16px; }
   .gw-panel {
     position: fixed;
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100dvh;

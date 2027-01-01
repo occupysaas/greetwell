@@ -54,6 +54,7 @@ function createSession(
   let disposed = false
   let token: Token | undefined
   let starting: Promise<void> | undefined
+  let checked = false
   let checking: Promise<void> | undefined
 
   function active() {
@@ -224,13 +225,13 @@ function createSession(
     get state() { return state },
     request,
     async check() {
-      if (disposed || (state !== 'none' && state !== 'unknown') || (!signedIn && !read())) return
+      if (disposed || (checked && state !== 'unknown') || (!signedIn && !read())) return
       checking ??= request(visitor).then(async response => {
         if (!response.ok) return
         const answer = await response.json().catch(() => null)
         if (!disposed && answer?.kind !== (signedIn ? 'user' : 'anonymous')) {
           unknown('Unexpected visitor response')
-        }
+        } else checked = true
       }, () => {}).finally(() => { checking = undefined })
       return checking
     },

@@ -1,8 +1,10 @@
-// Vanilla TypeScript Shadow-DOM widget shell (W1: zero dependencies, <= 25 KiB gzip).
+// Vanilla TypeScript Shadow-DOM widget (zero dependencies, <= 25 KiB gzip).
 
 import { LOCALE_NAMES, MESSAGES, resolveLocale, type LocaleCode } from './i18n'
 import { asRecord, DEFAULT_PUBLIC_CONFIG, resolveSettings, type PublicWidgetConfig, type ResolvedWidgetSettings } from './settings'
 import { createIdentity } from './identity'
+import { createChat } from './chat'
+import { createView } from './view'
 import { buildStyles } from './styles'
 
 export interface WidgetInstance {
@@ -99,19 +101,14 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
   closeBtn.type = 'button'
   closeBtn.className = 'gw-close'
   closeBtn.appendChild(makeIcon(['M18 6L6 18', 'M6 6l12 12'], 'close'))
-  header.append(headerText, closeBtn)
+  const back = document.createElement('button')
+  back.type = 'button'
+  back.className = 'gw-close gw-back'
+  back.hidden = true
+  header.append(back, headerText, closeBtn)
 
   const body = document.createElement('div')
   body.className = 'gw-body'
-  const card = document.createElement('div')
-  card.className = 'gw-card'
-  const cardTitle = document.createElement('p')
-  cardTitle.className = 'gw-card-title'
-  const cardText = document.createElement('p')
-  cardText.className = 'gw-card-text'
-  card.append(cardTitle, cardText)
-  body.appendChild(card)
-
   const footer = document.createElement('footer')
   footer.className = 'gw-footer'
   const hintEl = document.createElement('span')
@@ -150,12 +147,24 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
   shadow.appendChild(root)
   container.appendChild(host)
 
-  cardText.setAttribute('role', 'status')
-  const identity = createIdentity(settings, showNotice)
+  const identity = createIdentity(settings, () => {
+    if (identity.state === 'unknown') update()
+  })
+  const chat = createChat({ identity, baseUrl: settings.baseUrl, onChange: update })
+  const view = createView(body, launcher, chat, identity)
 
-  function showNotice() {
+  back.onclick = () => chat.show()
+
+  function update() {
     const m = MESSAGES[activeLocale]
-    cardText.textContent = identity.state === 'unknown' ? m.unknown : m.noticeBody
+    const state = chat.state
+    const unavailable = state.problem?.code === 'blocked' || state.problem?.code === 'visitor_unknown'
+    back.hidden = unavailable || !(state.open || state.composing)
+    back.textContent = m.dir === 'rtl' ? '›' : '‹'
+    back.setAttribute('aria-label', m.back)
+    greetingEl.hidden = unavailable || !back.hidden
+    titleEl.textContent = back.hidden ? (settings.title === 'Support' ? m.defaultTitle : settings.title) : m.chat
+    view.render(activeLocale)
   }
 
   function applyLocale(code: LocaleCode) {
@@ -164,12 +173,9 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
     root.setAttribute('dir', m.dir)
     root.setAttribute('lang', code)
     // Use admin title/greeting when customized, or localized fallback when matching English default.
-    titleEl.textContent = settings.title === 'Support' ? m.defaultTitle : settings.title
     greetingEl.textContent = settings.greeting === 'Hi! How can we help?' ? m.defaultGreeting : settings.greeting
     closeBtn.setAttribute('aria-label', m.closeLabel)
-    launcher.setAttribute('aria-label', openState ? m.closeLabel : m.openLabel)
-    cardTitle.textContent = m.noticeHeading
-    showNotice()
+    update()
     hintEl.textContent = m.keyboardHint
     langText.textContent = m.languageLabel
     langSelect.setAttribute('aria-label', m.languageLabel)
@@ -183,19 +189,19 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
     panel.hidden = false
     launcher.setAttribute('aria-expanded', 'true')
     const m = MESSAGES[activeLocale] ?? MESSAGES.en
-    launcher.setAttribute('aria-label', m.closeLabel)
     liveRegion.textContent = m.openedStatus
-    closeBtn.focus()
+    if (!chat.state.opened) closeBtn.focus()
     void identity.check()
+    chat.opened()
   }
 
   function close() {
     if (!openState) return
     openState = false
     panel.hidden = true
+    chat.closed()
     launcher.setAttribute('aria-expanded', 'false')
     const m = MESSAGES[activeLocale] ?? MESSAGES.en
-    launcher.setAttribute('aria-label', m.openLabel)
     liveRegion.textContent = m.closedStatus
     if (lastTrigger && lastTrigger.isConnected && !lastTrigger.hidden) {
       lastTrigger.focus()
@@ -219,6 +225,7 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
   }
 
   const onKeyDown = (ev: KeyboardEvent) => {
+    ev.stopPropagation()
     if (!openState) return
     if (ev.key === 'Escape') {
       ev.preventDefault()
@@ -247,7 +254,8 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
   launcher.addEventListener('click', onLauncherClick)
   closeBtn.addEventListener('click', onCloseClick)
   langSelect.addEventListener('change', onLangChange)
-  document.addEventListener('keydown', onKeyDown)
+  root.addEventListener('keydown', onKeyDown)
+  for (const type of ['keypress', 'keyup']) root.addEventListener(type, e => e.stopPropagation())
 
   // Bind optional custom launcher elements safely via try/catch querySelectorAll.
   const customTriggers: { el: Element; handler: (e: Event) => void }[] = []
@@ -267,6 +275,7 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
     }
   }
 
+  if (chat.state.opened) open(launcher)
   applyLocale(activeLocale)
 
   return {
@@ -280,12 +289,14 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
       if (settings.languages.includes(code)) applyLocale(code)
     },
     destroy(forget = false) {
+      view.dispose()
+      chat.dispose()
       if (forget) void identity.forget()
       else identity.dispose()
       launcher.removeEventListener('click', onLauncherClick)
       closeBtn.removeEventListener('click', onCloseClick)
       langSelect.removeEventListener('change', onLangChange)
-      document.removeEventListener('keydown', onKeyDown)
+      root.removeEventListener('keydown', onKeyDown)
       for (const t of customTriggers) {
         t.el.removeEventListener('click', t.handler)
       }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { resolveLocale } from '../src/i18n'
 import { contrastInk, DEFAULT_PUBLIC_CONFIG, resolveSettings, sanitizeSelector } from '../src/settings'
 import { bootFromBrowser, mountWidget, type WidgetInstance } from '../src/widget'
@@ -12,10 +12,15 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 ;(globalThis as { __GREETWELL_WIDGET_TEST__?: boolean }).__GREETWELL_WIDGET_TEST__ = true
 
+beforeEach(() => {
+  vi.stubGlobal('fetch', async () => Response.json({ away: false, email: false }))
+})
+
 let active: WidgetInstance | null = null
 afterEach(() => {
   active?.destroy()
   active = null
+  vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
@@ -130,18 +135,20 @@ describe('W1 Shadow DOM shell, XSS safety, RTL & keyboard navigation', () => {
     expect(select.disabled).toBe(true)
     active.open()
 
-    const closeBtn = active.shadow.querySelector<HTMLButtonElement>('.gw-close')!
-    expect(active.shadow.activeElement).toBe(closeBtn)
+    const back = active.shadow.querySelector<HTMLButtonElement>('.gw-back')!
+    expect(active.shadow.activeElement).toBe(active.shadow.querySelector('textarea'))
+    const last = active.shadow.querySelector<HTMLButtonElement>('.gw-send')!
+    last.focus()
 
     const tabEv = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true })
-    closeBtn.dispatchEvent(tabEv)
+    last.dispatchEvent(tabEv)
     expect(tabEv.defaultPrevented).toBe(true)
-    expect(active.shadow.activeElement).toBe(closeBtn)
+    expect(active.shadow.activeElement).toBe(back)
 
     const shiftTabEv = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, composed: true, cancelable: true })
-    closeBtn.dispatchEvent(shiftTabEv)
+    back.dispatchEvent(shiftTabEv)
     expect(shiftTabEv.defaultPrevented).toBe(true)
-    expect(active.shadow.activeElement).toBe(closeBtn)
+    expect(active.shadow.activeElement).toBe(last)
   })
 
   it('fails closed in bootFromBrowser on CORS rejection, HTTP 403/500, or enabled:false', async () => {
@@ -207,4 +214,18 @@ describe('W1 download size budgets (<= 3 KiB loader, <= 25 KiB widget gzip)', ()
     expect(widgetGz).toBeGreaterThan(500)
     expect(widgetGz).toBeLessThanOrEqual(25 * 1024)
   })
+})
+
+it.each(['left', 'right'] as const)('uses configured %s placement and contrasting writing colours on narrow screens', position => {
+  const dark = position === 'left'
+  const backgroundColor = dark ? '#111111' : '#ffffff'
+  active = mountWidget({ ...resolveSettings({ server: {} }), position, backgroundColor, accentColor: '#235689' })
+  active.open()
+  const css = active.shadow.querySelector('style')!.textContent
+  expect(css).toContain(position + ': 20px')
+  expect(css).toContain('background: #235689')
+  expect(css).toContain('height: 100dvh')
+  expect(css).toContain('width: 100%')
+  expect(active.shadow.querySelector('textarea')).toBeTruthy()
+  expect(css).toContain('color: ' + contrastInk(backgroundColor))
 })
