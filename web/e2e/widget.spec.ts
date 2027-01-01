@@ -341,6 +341,77 @@ test.describe('Website chat', () => {
     return dialog
   }
 
+  test('a refused program leaves the first message ready to send without it', async ({ page }) => {
+    await start(page)
+    const text = 'Can you help with this order?'
+    const field = page.getByRole('textbox')
+    await field.fill(text)
+    await page.locator('input[type=file]').setInputFiles({ name: 'order.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('order') })
+    await field.press('Enter')
+    await expect(page.getByText('order.exe — Programs can’t be sent. Put it in a ZIP file if the team asked for it.')).toBeVisible()
+    await expect(field).toHaveValue(text)
+    const sent = page.waitForResponse(r => r.url().endsWith('/widget/chats') && r.request().method() === 'POST')
+    await field.press('Enter')
+    expect((await sent).ok()).toBe(true)
+    await expect(page.getByText(text, { exact: true })).toBeVisible()
+  })
+
+  // All visitor writes are in this file. Keep them sequential on the shared network.
+  for (const language of ['en', 'he']) {
+    test('a teammate blocks a network and an administrator lifts it in ' + language, async ({ page, browser, baseURL, request }) => {
+      const he = language === 'he'
+      await start(page)
+      const id = await write(page, 'Question ' + unique())
+      const conversation = await (await request.get('/conversations/' + id)).json()
+      const contact = conversation.contacts.contacts[0].id
+      const member = await colleague(browser, baseURL!)
+      const admin = await (await browser.newContext({ baseURL, storageState: 'e2e/.session.json' })).newPage()
+      const visitor = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage()
+      try {
+        await open(member, '/app/contacts?contact=' + contact, language)
+        await activate(member, member.getByRole('button', { name: he ? 'פעולות נוספות' : 'More actions' }))
+        await member.keyboard.press('ArrowDown')
+        const block = he ? 'חסימה' : 'Block'
+        await expect(member.getByRole('menuitem', { name: block, exact: true })).toBeFocused()
+        await member.keyboard.press('Enter')
+        const dialog = member.getByRole('dialog', { name: block, exact: true })
+        const network = dialog.getByRole('checkbox')
+        await reach(member, network)
+        await expect(network).not.toBeChecked()
+        await member.keyboard.press('Space')
+        await expect(network).toBeChecked()
+        await checkPage(member)
+        await activate(member, dialog.getByRole('button', { name: block, exact: true }))
+        await expect(dialog).toBeHidden()
+
+        await start(visitor)
+        const refused = visitor.waitForResponse(r => r.url().endsWith('/widget/visitor') && r.request().method() === 'POST')
+        await visitor.keyboard.type('Another question')
+        await visitor.keyboard.press('Enter')
+        const response = await refused
+        expect(response.status()).toBe(403)
+        expect(await response.json()).toMatchObject({ error: { message: 'blocked' } })
+        await expect(visitor.getByText('Chat is unavailable.')).toBeVisible()
+
+        await open(admin, '/app/team', language)
+        await admin.getByRole('tab', { name: he ? 'ווידג׳ט' : 'Widget' }).click()
+        const lift = he ? 'הסרת החסימה' : 'Lift'
+        const list = admin.getByRole('list', { name: he ? 'רשתות חסומות' : 'Blocked networks' })
+        await expect(list.getByRole('link')).toHaveAttribute('href', '/app/contacts?contact=' + contact)
+        await checkPage(admin)
+        await list.getByRole('button', { name: lift }).press('Enter')
+        await activate(admin, admin.getByRole('dialog').getByRole('button', { name: lift }))
+        await expect(admin.getByText(he ? 'אין רשתות חסומות.' : 'No network is blocked.')).toBeVisible()
+        await start(visitor)
+        await write(visitor, 'Another question')
+      } finally {
+        // Unblocking the contact also removes its network block if lifting failed.
+        expect((await request.delete('/api/greetwell/1/contacts/' + contact + '/block')).ok()).toBe(true)
+        await Promise.all([member.context().close(), admin.context().close(), visitor.context().close()])
+      }
+    })
+  }
+
   test('a visitor chats by keyboard, returns and forgets this device', async ({ page, context, browser, baseURL }) => {
     const teammate = await browser.newPage({ baseURL, storageState: 'e2e/.session.json' })
     const question = 'Where is order ' + unique()

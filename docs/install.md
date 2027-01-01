@@ -41,6 +41,10 @@ docker network inspect greetwell_default -f '{{(index .IPAM.Config 0).Subnet}}'
 
 Without it, a few wrong passwords from one person can stop everyone from signing in for a while.
 
+If a proxy hides visitors' networks because it isn't in `GREETWELL_PROXIES`, the widget can't
+limit new visitors, enforce any other network limits or offer network blocking. Someone can
+start again as a new visitor. Limits per visitor still work. Check **Team → Widget** for a warning.
+
 Another web server must also pass on answers at once, without collecting them first, or live updates come late.
 
 ## Email and single sign-on

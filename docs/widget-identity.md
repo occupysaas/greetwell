@@ -7,6 +7,8 @@ That lets someone use the same contact on a phone and a computer. They can retur
 
 1. As an administrator, open **Team → Widget**. Turn on **Show widget on websites**, list your site's origins under
    **Allowed websites** and put the embed code before the closing body tag.
+   An empty list lets any website use the widget. Only browsers enforce this list. A program
+   can claim to come from any site.
 2. Under **Signed-in users**, choose **Create secret**. Copy it before closing the dialog. You see it only once.
 3. Save it on your server as `GREETWELL_WIDGET_SECRET`. **Use the text exactly as shown.** Don't decode it or add a newline.
    Anyone with the secret can sign in to the widget as any user. Keep it out of pages, source control and logs.
@@ -194,3 +196,60 @@ Replace the old embed code with Greetwell's. To keep using `window.intercomSetti
 **Read window.intercomSettings** in **Team → Widget**. An explicit `userJwt` takes precedence.
 Keep the same user IDs, sign with the new Greetwell secret and include `exp`. Replace any old `user_hash` with
 a signed token. A hash or a plain `user_id` in page settings can't identify a user.
+
+## Widget limits
+
+A [network](privacy.md#networks-and-counts) is one IPv4 address or an IPv6 /64. The visitor
+column applies to a contact or to the user ID in a signed token, even before a contact exists.
+Signed-in users skip the network's 24-hour limits. The shorter network limits still apply.
+
+| What counts | Window | Per visitor | Per network |
+|---|---|---:|---:|
+| New visitors | 15 minutes | — | 30 |
+| New visitors | 24 hours | — | 200 |
+| Messages | 15 minutes | 60 | 300 |
+| Messages with files | 15 minutes | 5 | 20 |
+| Messages | 24 hours | 300 | 2,000 |
+| Files | 24 hours | 100 MB | 500 MB |
+| Reading chats, messages and the unread dot together | 15 minutes | 600 | 6,000 |
+| File downloads | 15 minutes | 200 | 2,000 |
+| Settings, away status and help search, each separately | 15 minutes | — | 6,000 |
+
+File sizes count after decoding, with 1 MB equal to 1,048,576 bytes. Servers share write counts.
+Each server counts reads in memory and forgets them on restart. Failed visits and messages and
+retries of the same message don't use the sending allowance. Wrong secrets and tokens still count.
+At a limit the server returns 429 with `Retry-After`. The widget keeps the draft and files and
+retries loading settings after the wait. For waits over an hour it suggests trying again tomorrow.
+
+### Blocking a visitor
+
+Open the contact and choose **More actions → Block**. The visitor sees “Chat is unavailable.”
+Their messages are refused and never saved. To stop new visitors from the same network for
+24 hours, tick the box before confirming. Other people in an office or on a mobile network may
+share it. The box starts unchecked and appears only for a known, recent network. If it changes
+while the dialog is open, check again. The compatible API blocks only the contact.
+
+The network block applies to creating a visitor and to every message from that network, even
+in a chat started elsewhere during the block. Both return 403 `blocked`. A visitor secret alone
+doesn't exempt anyone. Signed-in users and people still in a widget chat that began before the
+network was first blocked can keep writing. Everyone can still browse.
+
+Unblocking the contact lifts only its own block. Repeating a block renews the 24 hours.
+Overlapping blocks count from the first uninterrupted block and last until the last one ends.
+Deleting a contact leaves the network blocked until expiry. Administrators can see who blocked
+each network and when it expires under **Team → Widget**. Choose **Lift** to clear all blocks
+on that network. The individual contacts stay blocked.
+
+### Unusually many chats
+
+If at least 50 chats start without sign-in in the last hour and that exceeds five times the
+hourly average for the preceding seven days, Greetwell alerts administrators at most once in
+24 hours. Chats from before this update count as visits without sign-in. Administrators can choose
+notifications in the app and by email. Chat stays open.
+
+### Programs in attachments
+
+The widget refuses the whole message if a visitor attaches a program, identified by its file
+extension or opening bytes. It names the file and removes it from the draft. Send again to
+keep the text and other files. Use a ZIP file only if the team asked for one. Greetwell doesn't
+inspect archives or scan for viruses. This check doesn't apply to email or teammates' files.

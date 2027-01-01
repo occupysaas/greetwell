@@ -62,7 +62,15 @@ it('retries loading, groups blocks and confirms lifting the whole network', asyn
 it.each([{ origins: [] }, { origins: ['https://shop.example'] }])('warns only with no sites even when off', async ({ origins }) => {
   settings(origins)
   await vi.waitFor(() => expect(root.querySelector('[data-widget-summary]')).toBeTruthy())
-  expect(root.textContent?.includes('Any website can use your widget. List your sites to change that')).toBe(!origins.length)
+  const warning = 'Any website can use your widget. List your sites to change that'
+  expect(root.textContent?.includes(warning)).toBe(!origins.length)
+  if (!origins.length) {
+    const line = [...root.querySelectorAll('p')].find(p => p.textContent === warning)
+    expect(line).toBeTruthy()
+    expect(line!.closest('.text-muted')).toBeNull()
+  } else {
+    expect(root.textContent).toContain('Intercom adapter off · 1 allowed website')
+  }
   root.querySelector<HTMLButtonElement>('section button')!.click()
   await vi.waitFor(() => expect(root.querySelector('dialog[open] textarea')).toBeTruthy())
 })

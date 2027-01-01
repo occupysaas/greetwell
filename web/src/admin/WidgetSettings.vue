@@ -57,8 +57,9 @@ async function copySnippet() {
         <p class="text-sm text-muted wrap-anywhere"><bdi>{{ settings.title }}</bdi> — <bdi>{{ settings.greeting }}</bdi></p>
         <p class="text-sm text-muted">
           {{ settings.intercom_compat ? t('widget.intercomOn') : t('widget.intercomOff') }}
-          · {{ settings.allowed_origins.length ? t('widget.originsCount', { count: settings.allowed_origins.length }) : t('widget.originsAny') }}
+          <template v-if="settings.allowed_origins.length">· {{ t('widget.originsCount', { count: settings.allowed_origins.length }) }}</template>
         </p>
+        <p v-if="!settings.allowed_origins.length">{{ t('widget.originsAny') }}</p>
       </div>
       <AppButton :aria-label="`${t('action.edit')}: ${t('widget.heading')}`" @click="editing = true">{{ t('action.edit') }}</AppButton>
     </section>
