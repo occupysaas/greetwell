@@ -396,6 +396,15 @@ export const handlers: Handlers = {
   },
 
   listColleagues: () => ({ colleagues: admins.slice(1).map(({ id, name, email }) => ({ id, name, email })) }),
+  addInboxReply: ({ state, params, body }) => {
+    const conversation = find(state.conversations, params.id)
+    const item = inboxItem(conversation, state.contacts, state.teams, state.mentions, state.notices)
+    if (body.goes !== item.goes) return Response.json({ error: { code: 'goes_elsewhere', message: 'The reply destination changed.' } }, { status: 409 })
+    Object.assign(conversation, { waiting_since: null, read: true })
+    const text = body.text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`).replaceAll('\n\n', '</p><p>').replaceAll('\n', '<br>')
+    const { id } = happened(state, conversation, 'comment', `<p>${text}</p>`, fromAdmin('1')).conversation_parts.conversation_parts.at(-1)!
+    return { id: id! }
+  },
   addInboxNote: ({ state, params, body }) => {
     const conversation = find(state.conversations, params.id)
     const text = body.text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`).replaceAll('\n\n', '</p><p>').replaceAll('\n', '<br>')

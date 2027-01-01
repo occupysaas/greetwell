@@ -132,8 +132,14 @@ type emailPart struct {
 	SendError    string   `json:"sendError,omitempty"`
 }
 
+// Widget chats follow the last customer message. Older email sources predate by_email.
+const destination = `CASE WHEN c.from_widget THEN CASE WHEN goes_by_email(c.id) THEN 'email' ELSE 'chat' END
+	WHEN EXISTS (SELECT FROM conversation_parts p WHERE p.conversation_id = c.id AND p.kind = 'source'
+		AND (p.by_email OR EXISTS (SELECT FROM email_messages e WHERE e.part_id = p.id AND e.direction = 'inbound'))) THEN 'email' END`
+
 // row is a conversation in the inbox.
 type row struct {
+	Goes         *string       `json:"goes"`
 	ID           string        `json:"id"`
 	Title        string        `json:"title"`
 	State        string        `json:"state"`
@@ -165,7 +171,7 @@ type row struct {
 // they are sorted by. Only those that are shown are looked at closely.
 func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, key, direction string, most int, args []any) ([]row, error) {
 	found, err := db.Query(ctx, fmt.Sprintf(`WITH picked AS (SELECT c.*, %[2]s AS key FROM conversations c WHERE %[1]s ORDER BY %[2]s %[3]s, c.id %[3]s LIMIT %[4]d)
-		SELECT c.id, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
+		SELECT c.id, `+destination+`, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
 			CASE WHEN u.number IS NOT NULL THEN jsonb_build_object('id', u.number::text, 'name', u.name) END,
 			CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id', t.id::text, 'name', t.name) END,
 			coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'email', p.email) ORDER BY l.added_at, p.seq)
@@ -187,7 +193,7 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
-		err := r.Scan(&c.number, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.Tags)
+		err := r.Scan(&c.number, &c.Goes, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.Tags)
 		c.EmailParts = []emailPart{}
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err

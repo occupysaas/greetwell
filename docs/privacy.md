@@ -5,14 +5,28 @@ you to find out.
 
 ## The website widget
 
-Opening a page or the widget creates no contact and saves nothing new in the browser. On first opening, the widget
-checks any stored visitor secret or signed-in user's token. It uses no cookies. Chat isn't available yet.
+Opening the widget creates no contact. The widget uses no cookies. Anyone using the same browser
+profile on the same site can reopen a visitor's past chats. On a shared computer, go back to the list of
+chats, choose **Forget this device** and confirm. This clears the browser's secret and asks the server
+to revoke it. The team keeps the conversations.
 
 When a visitor first writes, the widget saves a random secret in your site's `localStorage`. Each origin has its own
 storage. Scripts on that origin can read the secret. If storage is unavailable, the widget keeps it only on that page.
 The server keeps only a hash. The secret works for 90 days after the last recorded use, updated at most once an hour.
 The browser can forget sooner. Expiry leaves the conversations in the inbox and can leave the old secret in the
 browser until the widget checks it again.
+
+For visitors and signed-in users, the tab's `sessionStorage` keeps only the open chat's ID and the fact
+that it was open. This reopens the chat on another page of the same origin. The ID alone grants no access.
+Unsent drafts disappear on navigation. Shutdown clears the saved chat.
+
+While the tab is visible, an open widget with an identity listens for changes. A closed widget checks
+for unread answers once a minute for visitors with a secret and signed-in users with chats.
+Neither check extends the 90 days. Opening and using the widget does. The server records which
+answers each contact has seen and when. Typing signals contain no draft text.
+
+An address a visitor types can receive [answers by email](email.md#website-chats). It proves no ownership
+and opens no history. Someone who later emails the team separately may have two contacts.
 
 For [signed-in users](widget-identity.md), the widget keeps the token only in memory. When the visitor's conversations
 move to a user, the visitor secret stops working. Call `Greetwell('shutdown')` at sign-out to clear the widget and

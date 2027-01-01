@@ -7,7 +7,7 @@ import TagBar from '../contacts/TagBar.vue'
 import { nameOf, showTime } from '../contacts/text'
 import PresentPeople from '../live/PresentPeople.vue'
 import { useLive } from '../live/useLive'
-import { usePresence } from '../live/usePresence'
+import { usePresence, useVisitorTyping } from '../live/usePresence'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
@@ -121,7 +121,11 @@ const replying = ref(false)
 watch(replying, (yes) => (since.value = yes ? newest() : undefined))
 const overtaken = computed(() => since.value === undefined ? undefined
   : parts.value.find((p) => Number(p.id) > since.value! && p.author?.type === 'admin' && p.author.id !== props.me && !isPrivate(p) && (p.body || p.attachments?.length)))
-const others = usePresence(() => ({ kind: 'conversation', id: props.id }), () => replying.value)
+const typing = useVisitorTyping(props.id, () => parts.value.findLast((p) => written(p) && !isPrivate(p))?.id)
+// The signal identifies the conversation only.
+const typist = computed(() => item.value?.contacts.length === 1 && item.value.contacts[0]?.name)
+const toCustomer = ref(false)
+const others = usePresence(() => ({ kind: 'conversation', id: props.id }), () => replying.value, () => toCustomer.value)
 function sent() {
   since.value = replying.value ? newest() : undefined
   void load().then(() => showEnd())
@@ -260,7 +264,8 @@ useKeys(1, {
         </li>
       </ol>
       <div role="alert"><p v-if="overtaken" class="rounded border border-accent bg-accent-soft p-3 font-bold wrap-anywhere">{{ t('inbox.overtaken', { name: who(overtaken) }) }}</p></div>
-      <ReplyForm v-if="mayWrite" :id="id" ref="form" v-model:dirty="replying" :me="me" @sent="sent" />
+      <div aria-live="polite">{{ typing ? (typist ? t('inbox.typing', { name: typist }) : t('inbox.visitorTyping')) : '' }}</div>
+      <ReplyForm v-if="mayWrite" :id="id" ref="form" v-model:dirty="replying" v-model:to-customer="toCustomer" :goes="item.goes" @refresh="load" @sent="sent" />
     </TabPanel>
     <TabPanel v-if="session.may('see_contacts')" tab="contact" class="pt-2">
       <template v-if="tab === 'contact' || contactDirty">

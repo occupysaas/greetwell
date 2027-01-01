@@ -7,7 +7,7 @@ const every = 20_000
 
 /** Tells colleagues that this person has something open, and returns who else has. It
  * doesn't count while the tab is hidden. */
-export function usePresence(subject: () => Schemas['Presence']['subject'], writing: () => boolean) {
+export function usePresence(subject: () => Schemas['Presence']['subject'], writing: () => boolean, toCustomer = () => false) {
   const people = ref<Person[]>([])
   const id = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('')
   let timer: ReturnType<typeof setInterval> | undefined
@@ -17,7 +17,7 @@ export function usePresence(subject: () => Schemas['Presence']['subject'], writi
     if (document.hidden) return
     const mine = ++latest
     const { data } = await api.PUT('/api/greetwell/1/presence/{id}', {
-      params: { path: { id } }, body: { subject: subject(), doing: writing() ? 'writing' : 'reading' },
+      params: { path: { id } }, body: { subject: subject(), doing: writing() ? 'writing' : 'reading', ...(toCustomer() && { toCustomer: true }) },
     }).catch(() => ({ data: undefined }))
     if (mine === latest) people.value = data?.people ?? []
   }
@@ -33,7 +33,7 @@ export function usePresence(subject: () => Schemas['Presence']['subject'], writi
     timer = setInterval(enter, every)
     void enter()
   }
-  watch([() => `${subject().kind}:${subject().id}`, writing], follow, { immediate: true })
+  watch([() => `${subject().kind}:${subject().id}`, writing, toCustomer], follow, { immediate: true })
   const forget = listen((change) => {
     if (change.kind === 'resync' || (change.kind === 'presence' && change.id === `${subject().kind}:${subject().id}`)) void enter()
   })
@@ -47,4 +47,28 @@ export function usePresence(subject: () => Schemas['Presence']['subject'], writi
     leave()
   })
   return people
+}
+
+export function useVisitorTyping(id: string, message: () => string | undefined) {
+  const typing = ref(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function stop() {
+    clearTimeout(timer)
+    typing.value = false
+  }
+  watch(message, stop)
+  const forget = listen((change) => {
+    if (change.kind !== 'typing') return
+    if (change.id === id + ':0') stop()
+    if (change.id === id + ':1') {
+      clearTimeout(timer)
+      typing.value = true
+      timer = setTimeout(stop, 8000)
+    }
+  })
+  onScopeDispose(() => {
+    forget()
+    stop()
+  })
+  return typing
 }

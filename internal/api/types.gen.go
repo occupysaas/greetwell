@@ -219,6 +219,7 @@ const (
 	LiveChangeKindNotification LiveChangeKind = "notification"
 	LiveChangeKindPresence     LiveChangeKind = "presence"
 	LiveChangeKindResync       LiveChangeKind = "resync"
+	LiveChangeKindTyping       LiveChangeKind = "typing"
 )
 
 // Valid indicates whether the value is a known member of the LiveChangeKind enum.
@@ -235,6 +236,8 @@ func (e LiveChangeKind) Valid() bool {
 	case LiveChangeKindPresence:
 		return true
 	case LiveChangeKindResync:
+		return true
+	case LiveChangeKindTyping:
 		return true
 	default:
 		return false
@@ -490,6 +493,24 @@ func (e PresentPeoplePeopleDoing) Valid() bool {
 	}
 }
 
+// Defines values for ReplyDestination.
+const (
+	ReplyDestinationChat  ReplyDestination = "chat"
+	ReplyDestinationEmail ReplyDestination = "email"
+)
+
+// Valid indicates whether the value is a known member of the ReplyDestination enum.
+func (e ReplyDestination) Valid() bool {
+	switch e {
+	case ReplyDestinationChat:
+		return true
+	case ReplyDestinationEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResponseClockKind.
 const (
 	Closing    ResponseClockKind = "closing"
@@ -646,6 +667,48 @@ func (e TeamChangeDistribution) Valid() bool {
 	case Manual:
 		return true
 	case RoundRobin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMessageFrom.
+const (
+	WidgetMessageFromMe    WidgetMessageFrom = "me"
+	WidgetMessageFromOther WidgetMessageFrom = "other"
+	WidgetMessageFromTeam  WidgetMessageFrom = "team"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMessageFrom enum.
+func (e WidgetMessageFrom) Valid() bool {
+	switch e {
+	case WidgetMessageFromMe:
+		return true
+	case WidgetMessageFromOther:
+		return true
+	case WidgetMessageFromTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMessageKind.
+const (
+	WidgetMessageKindEmail   WidgetMessageKind = "email"
+	WidgetMessageKindRemoved WidgetMessageKind = "removed"
+	WidgetMessageKindText    WidgetMessageKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMessageKind enum.
+func (e WidgetMessageKind) Valid() bool {
+	switch e {
+	case WidgetMessageKindEmail:
+		return true
+	case WidgetMessageKindRemoved:
+		return true
+	case WidgetMessageKindText:
 		return true
 	default:
 		return false
@@ -3151,6 +3214,21 @@ func (e ListHelpArticlesParamsState) Valid() bool {
 	}
 }
 
+// Defines values for AddInboxReply409JSONResponseBodyErrorCode.
+const (
+	GoesElsewhere AddInboxReply409JSONResponseBodyErrorCode = "goes_elsewhere"
+)
+
+// Valid indicates whether the value is a known member of the AddInboxReply409JSONResponseBodyErrorCode enum.
+func (e AddInboxReply409JSONResponseBodyErrorCode) Valid() bool {
+	switch e {
+	case GoesElsewhere:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Access   ListLogParamsKind = "access"
@@ -3451,9 +3529,10 @@ type FoundConversation struct {
 	EmailParts []InboxEmailPart `json:"emailParts"`
 
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
-	Found *FoundMessage `json:"found"`
-	Id    string        `json:"id"`
-	Last  *InboxMessage `json:"last"`
+	Found *FoundMessage     `json:"found"`
+	Goes  *ReplyDestination `json:"goes"`
+	Id    string            `json:"id"`
+	Last  *InboxMessage     `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3622,9 +3701,10 @@ type InboxItem struct {
 	} `json:"contacts"`
 
 	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
-	EmailParts []InboxEmailPart `json:"emailParts"`
-	Id         string           `json:"id"`
-	Last       *InboxMessage    `json:"last"`
+	EmailParts []InboxEmailPart  `json:"emailParts"`
+	Goes       *ReplyDestination `json:"goes"`
+	Id         string            `json:"id"`
+	Last       *InboxMessage     `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3737,7 +3817,7 @@ type InboxViews struct {
 
 // LiveChange defines model for LiveChange.
 type LiveChange struct {
-	// Id With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number.
+	// Id With `presence`: the kind and the id, such as contact:123. With `notification`, which only goes to the person it is for: their number. With `typing`, the conversation id followed by :1 for typing or :0 for stopped.
 	Id   *string        `json:"id,omitempty"`
 	Kind LiveChangeKind `json:"kind"`
 }
@@ -3838,6 +3918,21 @@ type NewCompany struct {
 	Plan             *string         `json:"plan,omitempty"`
 	Size             *int            `json:"size"`
 	Website          *string         `json:"website,omitempty"`
+}
+
+// NewInboxReply defines model for NewInboxReply.
+type NewInboxReply struct {
+	Files *[]struct {
+		ContentType string `json:"content_type"`
+
+		// Data In base64.
+		Data string `json:"data"`
+		Name string `json:"name"`
+	} `json:"files,omitempty"`
+	Goes *ReplyDestination `json:"goes"`
+
+	// Text Plain text.
+	Text string `json:"text"`
 }
 
 // NewNote defines model for NewNote.
@@ -4010,6 +4105,7 @@ type Presence struct {
 		Id   string              `json:"id"`
 		Kind PresenceSubjectKind `json:"kind"`
 	} `json:"subject"`
+	ToCustomer *bool `json:"toCustomer,omitempty"`
 }
 
 // PresenceDoing defines model for Presence.Doing.
@@ -4029,6 +4125,9 @@ type PresentPeople struct {
 
 // PresentPeoplePeopleDoing defines model for PresentPeople.People.Doing.
 type PresentPeoplePeopleDoing string
+
+// ReplyDestination defines model for ReplyDestination.
+type ReplyDestination string
 
 // Report defines model for Report.
 type Report struct {
@@ -4402,6 +4501,39 @@ type User struct {
 	Name string `json:"name"`
 }
 
+// WidgetAddress defines model for WidgetAddress.
+type WidgetAddress struct {
+	Ask   bool    `json:"ask"`
+	Typed *string `json:"typed,omitempty"`
+}
+
+// WidgetAway defines model for WidgetAway.
+type WidgetAway struct {
+	Away  bool    `json:"away"`
+	Back  *string `json:"back,omitempty"`
+	Email bool    `json:"email"`
+}
+
+// WidgetChat defines model for WidgetChat.
+type WidgetChat struct {
+	// At Seconds since 1970.
+	At      int64  `json:"at"`
+	Closed  bool   `json:"closed"`
+	Id      string `json:"id"`
+	Preview string `json:"preview"`
+	Unread  bool   `json:"unread"`
+}
+
+// WidgetFile defines model for WidgetFile.
+type WidgetFile struct {
+	Height *int   `json:"height,omitempty"`
+	Id     string `json:"id"`
+	Name   string `json:"name"`
+	Size   int    `json:"size"`
+	Type   string `json:"type"`
+	Width  *int   `json:"width,omitempty"`
+}
+
 // WidgetHelpArticle defines model for WidgetHelpArticle.
 type WidgetHelpArticle struct {
 	CollectionName *string `json:"collectionName"`
@@ -4411,6 +4543,44 @@ type WidgetHelpArticle struct {
 	Snippet        string  `json:"snippet"`
 	Title          string  `json:"title"`
 	Url            string  `json:"url"`
+}
+
+// WidgetMessage defines model for WidgetMessage.
+type WidgetMessage struct {
+	// At Seconds since 1970.
+	At      int64             `json:"at"`
+	Choice  *string           `json:"choice,omitempty"`
+	Files   []WidgetFile      `json:"files"`
+	From    WidgetMessageFrom `json:"from"`
+	Html    *string           `json:"html,omitempty"`
+	Id      string            `json:"id"`
+	Kind    WidgetMessageKind `json:"kind"`
+	Name    *string           `json:"name,omitempty"`
+	Options *[]WidgetOption   `json:"options,omitempty"`
+	SentId  *string           `json:"sentId,omitempty"`
+	Text    *string           `json:"text,omitempty"`
+}
+
+// WidgetMessageFrom defines model for WidgetMessage.From.
+type WidgetMessageFrom string
+
+// WidgetMessageKind defines model for WidgetMessage.Kind.
+type WidgetMessageKind string
+
+// WidgetOption defines model for WidgetOption.
+type WidgetOption struct {
+	Id   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// WidgetPage defines model for WidgetPage.
+type WidgetPage struct {
+	Away        WidgetAway      `json:"away"`
+	Chat        WidgetChat      `json:"chat"`
+	FirstUnread *string         `json:"firstUnread,omitempty"`
+	Messages    []WidgetMessage `json:"messages"`
+	Newer       bool            `json:"newer"`
+	Older       bool            `json:"older"`
 }
 
 // WidgetPublicConfig defines model for WidgetPublicConfig.
@@ -4438,6 +4608,14 @@ type WidgetPublicConfigLanguages string
 // WidgetPublicConfigPosition defines model for WidgetPublicConfig.Position.
 type WidgetPublicConfigPosition string
 
+// WidgetReply defines model for WidgetReply.
+type WidgetReply struct {
+	Choice *string         `json:"choice,omitempty"`
+	Files  *[]WidgetUpload `json:"files,omitempty"`
+	SentId string          `json:"sentId"`
+	Text   *string         `json:"text,omitempty"`
+}
+
 // WidgetSecret defines model for WidgetSecret.
 type WidgetSecret struct {
 	CreatedAt time.Time  `json:"createdAt"`
@@ -4449,6 +4627,12 @@ type WidgetSecret struct {
 // WidgetSecrets defines model for WidgetSecrets.
 type WidgetSecrets struct {
 	Secrets []WidgetSecret `json:"secrets"`
+}
+
+// WidgetSent defines model for WidgetSent.
+type WidgetSent struct {
+	Chat    WidgetChat    `json:"chat"`
+	Message WidgetMessage `json:"message"`
 }
 
 // WidgetSettings defines model for WidgetSettings.
@@ -4500,6 +4684,21 @@ type WidgetSettingsInputLanguages string
 
 // WidgetSettingsInputPosition defines model for WidgetSettingsInput.Position.
 type WidgetSettingsInputPosition string
+
+// WidgetStart defines model for WidgetStart.
+type WidgetStart struct {
+	Files  *[]WidgetUpload `json:"files,omitempty"`
+	SentId string          `json:"sentId"`
+	Text   *string         `json:"text,omitempty"`
+}
+
+// WidgetUpload defines model for WidgetUpload.
+type WidgetUpload struct {
+	// Data File contents in base64.
+	Data string `json:"data"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
 
 // WidgetVisitor defines model for WidgetVisitor.
 type WidgetVisitor struct {
@@ -7002,6 +7201,9 @@ type ListInboxParams struct {
 	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
+// AddInboxReply409JSONResponseBodyErrorCode defines model for AddInboxReply409JSONResponseBody.Error.Code.
+type AddInboxReply409JSONResponseBodyErrorCode string
+
 // ListLogParams defines parameters for ListLog.
 type ListLogParams struct {
 	Person *string            `form:"person,omitempty" json:"person,omitempty"`
@@ -7377,6 +7579,28 @@ type DetachTagFromTicketJSONBody struct {
 	AdminId string `json:"admin_id"`
 }
 
+// WidgetChatsParams defines parameters for WidgetChats.
+type WidgetChatsParams struct {
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// WidgetChatParams defines parameters for WidgetChat.
+type WidgetChatParams struct {
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+	After  *string `form:"after,omitempty" json:"after,omitempty"`
+	From   *string `form:"from,omitempty" json:"from,omitempty"`
+}
+
+// SeenWidgetChatJSONBody defines body for SeenWidgetChat for application/json ContentType.
+type SeenWidgetChatJSONBody struct {
+	Message string `json:"message"`
+}
+
+// TypingWidgetChatJSONBody defines body for TypingWidgetChat for application/json ContentType.
+type TypingWidgetChatJSONBody struct {
+	Typing bool `json:"typing"`
+}
+
 // WidgetSearchHelpParams defines parameters for WidgetSearchHelp.
 type WidgetSearchHelpParams struct {
 	Q     *string `form:"q,omitempty" json:"q,omitempty"`
@@ -7386,6 +7610,11 @@ type WidgetSearchHelpParams struct {
 // BeginVisitorJSONBody defines body for BeginVisitor for application/json ContentType.
 type BeginVisitorJSONBody struct {
 	Visitor *string `json:"visitor,omitempty"`
+}
+
+// SetWidgetEmailJSONBody defines body for SetWidgetEmail for application/json ContentType.
+type SetWidgetEmailJSONBody struct {
+	Email string `json:"email"`
 }
 
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
@@ -7423,6 +7652,9 @@ type ChangeInboxViewJSONRequestBody = InboxViewChange
 
 // AddInboxNoteJSONRequestBody defines body for AddInboxNote for application/json ContentType.
 type AddInboxNoteJSONRequestBody = NewNote
+
+// AddInboxReplyJSONRequestBody defines body for AddInboxReply for application/json ContentType.
+type AddInboxReplyJSONRequestBody = NewInboxReply
 
 // CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
 type CreateMailboxJSONRequestBody = MailboxInput
@@ -7639,8 +7871,23 @@ type AttachTagToTicketJSONRequestBody AttachTagToTicketJSONBody
 // DetachTagFromTicketJSONRequestBody defines body for DetachTagFromTicket for application/json ContentType.
 type DetachTagFromTicketJSONRequestBody DetachTagFromTicketJSONBody
 
+// StartWidgetChatJSONRequestBody defines body for StartWidgetChat for application/json ContentType.
+type StartWidgetChatJSONRequestBody = WidgetStart
+
+// ReplyWidgetChatJSONRequestBody defines body for ReplyWidgetChat for application/json ContentType.
+type ReplyWidgetChatJSONRequestBody = WidgetReply
+
+// SeenWidgetChatJSONRequestBody defines body for SeenWidgetChat for application/json ContentType.
+type SeenWidgetChatJSONRequestBody SeenWidgetChatJSONBody
+
+// TypingWidgetChatJSONRequestBody defines body for TypingWidgetChat for application/json ContentType.
+type TypingWidgetChatJSONRequestBody TypingWidgetChatJSONBody
+
 // BeginVisitorJSONRequestBody defines body for BeginVisitor for application/json ContentType.
 type BeginVisitorJSONRequestBody BeginVisitorJSONBody
+
+// SetWidgetEmailJSONRequestBody defines body for SetWidgetEmail for application/json ContentType.
+type SetWidgetEmailJSONRequestBody SetWidgetEmailJSONBody
 
 // AsAttachContactToConversationRequestCustomer0 returns the union data inside the AttachContactToConversationRequest_Customer as a AttachContactToConversationRequestCustomer0
 func (t AttachContactToConversationRequest_Customer) AsAttachContactToConversationRequestCustomer0() (AttachContactToConversationRequestCustomer0, error) {

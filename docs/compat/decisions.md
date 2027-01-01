@@ -86,3 +86,9 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 80 | 2026-12-31 | W2 | Check the signed token on every request. Never exchange it for a session. | A widget session could outlive sign-out on the site. |
 | 81 | 2026-12-31 | W2 | Never join contacts by a token's email or copy a visitor's contact details to a user at sign-in. | A site may accept an address without checking it. The previous visitor on a shared computer may be someone else. |
 | 82 | 2026-12-31 | W2 | Show only public parts of the contact's conversations that began in the widget. | A visitor could give someone else's address and then see incoming mail filed under that contact. |
+| 83 | 2026-12-31 | W3 | Visitors can reopen past chats for 90 days after last use and forget a device. | People can return for an answer and clear access on a shared computer. |
+| 84 | 2026-12-31 | W3 | The widget has its own stream for typing and public changes. | Even the timing of a private note must stay private. |
+| 85 | 2026-12-31 | W3 | Email messages and answers to them stay on the email side. | Someone who typed another person's address must never see that person's replies or files. |
+| 86 | 2026-12-31 | W3 | A typed address receives chat answers only. New email and address lookups skip it. | An unverified address proves no identity, even if this leaves one person with two contacts. |
+| 87 | 2026-12-31 | W3 | Seeing an answer cancels pending chat emails through it for that contact. | Writing another message doesn't mean the customer saw the answer. |
+| 88 | 2026-12-31 | W3 | Neither unread checks nor the stream renew the 90 days. | Visiting the site alone shouldn't prolong access. |

@@ -5,6 +5,9 @@
 ;(function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
   const w = window as Window & {
+    trustedTypes?: {
+      createPolicy(name: string, rules: { createScriptURL(value: string): string }): { createScriptURL(value: string): unknown }
+    }
     __greetwellWidgetLoaded?: boolean
     __greetwellScriptOrigin?: string
     __greetwellScriptCompat?: string
@@ -43,7 +46,19 @@
     if (injected) return
     injected = true
     const s = document.createElement('script')
-    s.src = `${origin}/widget/widget.js`
+    const url = `${origin}/widget/widget.js`
+    let policy
+    try {
+      policy = w.trustedTypes?.createPolicy('greetwell', {
+        createScriptURL(value) {
+          if (value !== url) throw new TypeError()
+          return value
+        },
+      })
+    } catch {
+      // A site can restrict policy names while still accepting ordinary URLs.
+    }
+    s.src = policy ? policy.createScriptURL(url) as string : url
     s.async = true
     s.defer = true
     ;(document.head || document.documentElement).appendChild(s)

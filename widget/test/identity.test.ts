@@ -22,8 +22,10 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-afterEach(() => {
+afterEach(async () => {
+  send.mockResolvedValue(new Response(null, { status: 204 }))
   w.Greetwell?.('shutdown')
+  await Promise.resolve()
   delete w.Greetwell
   delete w.greetwellSettings
   vi.useRealTimers()
@@ -41,26 +43,38 @@ it('takes only the token from identity settings and requires opt-in for compatib
   expect(resolveSettings({ server, intercomSettings, greetwellSettings: { userJwt: other } }).userJwt).toBe(other)
 })
 
-it('checks a token only on first opening and starts over on update and boot', async () => {
+async function opening(url: RequestInfo | URL) {
+  if (String(url).endsWith('/visitor')) return user()
+  if (String(url).endsWith('/live')) return new Response(new ReadableStream())
+  if (String(url).endsWith('/chats')) return Response.json({ chats: [], address: { ask: false }, more: false })
+  return Response.json({ chats: false, unread: false, away: false, email: false })
+}
+
+it('checks unread once per user and reuses that token until update and boot', async () => {
+  vi.useFakeTimers()
+  send.mockImplementation(opening)
   w.greetwellSettings = { baseUrl }
   await bootFromBrowser()
   w.Greetwell!('show')
-  expect(send).not.toHaveBeenCalled()
+  expect(send.mock.calls.map(([url]) => url)).toEqual([baseUrl + '/widget/away'])
   expect(localStorage.length).toBe(0)
-  send.mockImplementation(async () => user())
-  for (const [cmd, userJwt] of [['update', token], ['boot', other]]) {
+  for (const [cmd, value] of [['update', token], ['boot', other]]) {
+    send.mockClear()
+    const userJwt = vi.fn(() => value)
     w.Greetwell!(cmd!, { userJwt })
-    expect(send).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(send).toHaveBeenCalledOnce()
+    expect(send.mock.calls[0]![0]).toBe(baseUrl + '/widget/unread')
+    expect(auth(0)).toBe('Bearer ' + value)
     w.Greetwell!('show')
-    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
-    const [url, init] = send.mock.calls[0]!
-    expect(String(url)).toBe(baseUrl + '/widget/visitor')
-    expect(init?.method ?? 'GET').toBe('GET')
-    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + userJwt)
     w.Greetwell!('hide')
     w.Greetwell!('show')
-    expect(send).toHaveBeenCalledOnce()
-    send.mockClear()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(userJwt).toHaveBeenCalledOnce()
+    const checks = send.mock.calls.filter(([url]) => url === baseUrl + '/widget/visitor')
+    expect(checks).toHaveLength(1)
+    expect(checks[0]![1]?.method ?? 'GET').toBe('GET')
+    expect(new Headers(checks[0]![1]?.headers).get('Authorization')).toBe('Bearer ' + value)
   }
   expect(localStorage.length).toBe(0)
 })
@@ -203,11 +217,10 @@ it('discards a late creation after shutdown', async () => {
 it.each(['boot', 'update', 'shutdown'])('ignores late visitor_unknown after %s', async cmd => {
   await visitor()
   w.greetwellSettings = { baseUrl }
-  await bootFromBrowser()
   const reply = Promise.withResolvers<Response>()
-  send.mockReturnValueOnce(reply.promise)
-  w.Greetwell!('show')
-  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+  send.mockReturnValueOnce(reply.promise).mockImplementation(opening)
+  await bootFromBrowser()
+  expect(send).toHaveBeenCalledTimes(2)
   expect(auth(1)).toBe('Bearer ' + secret)
   const key = localStorage.key(0)!
   send.mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -222,16 +235,18 @@ it.each(['boot', 'update', 'shutdown'])('ignores late visitor_unknown after %s',
 })
 
 it('shows the failure and retries on reopening', async () => {
-  w.greetwellSettings = { baseUrl, userJwt: vi.fn().mockReturnValueOnce('').mockReturnValue(token) }
+  const userJwt = vi.fn(() => '')
+  send.mockImplementation(opening)
+  w.greetwellSettings = { baseUrl, userJwt }
   await bootFromBrowser()
   w.Greetwell!('show')
   const card = document.querySelector('#greetwell-widget-root')!.shadowRoot!.querySelector('.gw-card')!
   await vi.waitFor(() => expect(card.textContent).toContain(MESSAGES.en.unknown))
   w.Greetwell!('hide')
-  send.mockResolvedValueOnce(user())
+  userJwt.mockReturnValue(token)
   w.Greetwell!('show')
   await vi.waitFor(() => expect(card.textContent).not.toContain(MESSAGES.en.unknown))
-  expect(auth(0)).toBe('Bearer ' + token)
+  expect(send.mock.calls.map((_, i) => auth(i))).toContain('Bearer ' + token)
 })
 
 it('does not reuse the page token when shown again after shutdown', async () => {
@@ -239,6 +254,7 @@ it('does not reuse the page token when shown again after shutdown', async () => 
   w.greetwellSettings = { baseUrl, userJwt }
   await bootFromBrowser()
   w.Greetwell!('shutdown')
+  userJwt.mockClear()
   w.Greetwell!('show')
   await Promise.resolve()
   expect(userJwt).not.toHaveBeenCalled()
@@ -317,11 +333,15 @@ it('handles shutdown queued while the configuration is loading', async () => {
 
 async function expectOpening(jwt?: string) {
   vi.useFakeTimers()
-  send.mockClear().mockImplementation(async () => user())
+  send.mockClear().mockImplementation(opening)
   w.Greetwell!('show')
   await vi.advanceTimersByTimeAsync(0)
-  expect(send).toHaveBeenCalledTimes(jwt ? 1 : 0)
-  if (jwt) expect(auth(0)).toBe('Bearer ' + jwt)
+  const requests = send.mock.calls.filter(([url]) => !String(url).endsWith('/away'))
+  if (!jwt) expect(requests).toHaveLength(0)
+  else {
+    expect(requests.some(([url]) => String(url).endsWith('/chats'))).toBe(true)
+    for (const [, init] of requests) expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + jwt)
+  }
   expect(console.warn).not.toHaveBeenCalled()
 }
 

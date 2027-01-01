@@ -125,25 +125,13 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 			msg.BodyHTML = richtext.FromText(msg.BodyText)
 		}
 
+		sender := strings.ToLower(strings.TrimSpace(msg.FromAddress))
 		// Serialize contact lookup/creation per normalized sender email so
 		// concurrent first-time emails never create duplicate lead rows.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('mailbox_contact'), hashtext($1))`,
-			strings.ToLower(strings.TrimSpace(msg.FromAddress))); err != nil {
+			sender); err != nil {
 			return err
 		}
-		contactID, blocked, err := findOrCreateContact(ctx, tx, msg.FromAddress, msg.FromName)
-		if err != nil {
-			return err
-		}
-		if blocked {
-			ignoredID, err := recordIgnored(ctx, tx, mb.id, msg, ReasonBlockedContact, "contact "+msg.FromAddress+" is blocked")
-			if err != nil {
-				return err
-			}
-			result = IngestResult{Status: "ignored", Reason: ReasonBlockedContact, IgnoredID: strconv.FormatInt(ignoredID, 10)}
-			return nil
-		}
-
 		// Strict 2-tier sender-verified threading:
 		// 1. Signed reply-address (128-bit HMAC) + a non-blocked contact with
 		//    sender's email is in conversation_contacts.
@@ -151,9 +139,41 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 		//    sender's email is in conversation_contacts.
 		// Never falls back to sender+subject; a non-participant stranger always
 		// starts a fresh conversation.
-		convID, participantID, err := matchParticipantConversation(ctx, tx, mb, msg, msg.FromAddress)
+		convID, err := matchParticipantConversation(ctx, tx, mb, msg, sender)
 		if err != nil {
 			return err
+		}
+
+		// A merge may have changed the participants since the first lookup.
+		// Take the same locks in the same order, then use the current writer.
+		var contactID string
+		if convID != 0 {
+			if _, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id = $1 FOR UPDATE", convID); err != nil {
+				return err
+			}
+			var found bool
+			contactID, found, err = findParticipantByEmail(ctx, tx, convID, sender, true)
+			if err != nil {
+				return err
+			}
+			if !found {
+				convID = 0
+			}
+		}
+		if convID == 0 {
+			var blocked bool
+			contactID, blocked, err = findOrCreateContact(ctx, tx, msg.FromAddress, msg.FromName)
+			if err != nil {
+				return err
+			}
+			if blocked {
+				ignoredID, err := recordIgnored(ctx, tx, mb.id, msg, ReasonBlockedContact, "contact "+msg.FromAddress+" is blocked")
+				if err != nil {
+					return err
+				}
+				result = IngestResult{Status: "ignored", Reason: ReasonBlockedContact, IgnoredID: strconv.FormatInt(ignoredID, 10)}
+				return nil
+			}
 		}
 
 		// Always pass nil for at so created_at and waiting_since use server
@@ -161,7 +181,7 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 		var partID int64
 		status := "created"
 		if convID > 0 {
-			partID, err = conversations.AppendEmail(ctx, tx, convID, participantID, msg.BodyHTML, msg.BodyText, msg.Attachments, nil)
+			partID, err = conversations.AppendEmail(ctx, tx, convID, contactID, msg.BodyHTML, msg.BodyText, msg.Attachments, nil)
 			if err != nil {
 				return err
 			}
@@ -251,7 +271,7 @@ func recordIgnored(ctx context.Context, tx pgx.Tx, mailboxID int64, msg ParsedMe
 func findOrCreateContact(ctx context.Context, tx pgx.Tx, email, name string) (id string, blocked bool, err error) {
 	lower := strings.ToLower(strings.TrimSpace(email))
 	err = tx.QueryRow(ctx,
-		`SELECT id, blocked FROM contacts WHERE email = $1 ORDER BY role = 'user' DESC, seq DESC LIMIT 1 FOR KEY SHARE`,
+		`SELECT id, blocked FROM contacts WHERE email = $1 AND NOT email_typed ORDER BY role = 'user' DESC, seq DESC LIMIT 1 FOR SHARE`,
 		lower).Scan(&id, &blocked)
 	if err == nil {
 		return id, blocked, nil
@@ -273,8 +293,7 @@ func findOrCreateContact(ctx context.Context, tx pgx.Tx, email, name string) (id
 	return id, false, nil
 }
 
-func matchParticipantConversation(ctx context.Context, tx pgx.Tx, mb mailboxRow, msg ParsedMessage, fromEmail string) (int64, string, error) {
-	lower := strings.ToLower(strings.TrimSpace(fromEmail))
+func matchParticipantConversation(ctx context.Context, tx pgx.Tx, mb mailboxRow, msg ParsedMessage, lower string) (int64, error) {
 	// Tier 1: Signed reply-address verified against mailbox's 128-bit HMAC secret
 	// AND a non-blocked contact with the sender's email already participates.
 	for _, recipient := range msg.EnvelopeTo {
@@ -282,12 +301,12 @@ func matchParticipantConversation(ctx context.Context, tx pgx.Tx, mb mailboxRow,
 		if !ok {
 			continue
 		}
-		participantID, found, err := findParticipantByEmail(ctx, tx, convID, lower)
+		_, found, err := findParticipantByEmail(ctx, tx, convID, lower, false)
 		if err != nil {
-			return 0, "", err
+			return 0, err
 		}
 		if found {
-			return convID, participantID, nil
+			return convID, nil
 		}
 	}
 
@@ -296,33 +315,35 @@ func matchParticipantConversation(ctx context.Context, tx pgx.Tx, mb mailboxRow,
 	candidates := candidateMessageIDs(msg)
 	for _, refID := range candidates {
 		var convID int64
-		var participantID string
-		err := tx.QueryRow(ctx, `SELECT em.conversation_id, c.id
+		err := tx.QueryRow(ctx, `SELECT em.conversation_id
 			FROM email_messages em
 			JOIN conversation_contacts cc ON cc.conversation_id = em.conversation_id
 			JOIN contacts c ON c.id = cc.contact_id
 			WHERE em.message_id = $1 AND c.email = $2 AND NOT c.blocked
 			ORDER BY c.role = 'user' DESC, em.id DESC LIMIT 1`,
-			refID, lower).Scan(&convID, &participantID)
+			refID, lower).Scan(&convID)
 		if err == nil {
-			return convID, participantID, nil
+			return convID, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
-			return 0, "", err
+			return 0, err
 		}
 	}
 
-	return 0, "", nil
+	return 0, nil
 }
 
-func findParticipantByEmail(ctx context.Context, tx pgx.Tx, convID int64, lowerEmail string) (string, bool, error) {
+func findParticipantByEmail(ctx context.Context, tx pgx.Tx, convID int64, lowerEmail string, lock bool) (string, bool, error) {
 	var id string
-	err := tx.QueryRow(ctx, `SELECT c.id
+	query := `SELECT c.id
 		FROM conversation_contacts cc
 		JOIN contacts c ON c.id = cc.contact_id
 		WHERE cc.conversation_id = $1 AND c.email = $2 AND NOT c.blocked
-		ORDER BY c.role = 'user' DESC, c.seq DESC LIMIT 1`,
-		convID, lowerEmail).Scan(&id)
+		ORDER BY c.role = 'user' DESC, c.seq DESC LIMIT 1`
+	if lock {
+		query += " FOR SHARE OF c"
+	}
+	err := tx.QueryRow(ctx, query, convID, lowerEmail).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}

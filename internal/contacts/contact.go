@@ -26,7 +26,7 @@ type person struct {
 	unsubscribed, spam, bounced            bool
 	signedUp, lastSeen                     *time.Time
 	created, updated                       time.Time
-	archived, blocked                      bool
+	archived, blocked, emailTyped          bool
 	customAttrs                            map[string]any
 	companies, notes, tags                 int
 	firstCompanies                         []string
@@ -35,7 +35,7 @@ type person struct {
 
 const personColumns = `c.id, c.seq, c.role, c.external_id, c.email, c.phone, c.name, c.avatar_url, c.owner,
 	c.unsubscribed_from_emails, c.marked_email_as_spam, c.has_hard_bounced, c.signed_up_at, c.last_seen_at,
-	c.created_at, c.updated_at, c.archived, c.blocked, c.custom_attributes,
+	c.created_at, c.updated_at, c.archived, c.blocked, c.email_typed, c.custom_attributes,
 	(SELECT count(*) FROM contact_companies l WHERE l.contact_id = c.id),
 	(SELECT count(*) FROM contact_notes n WHERE n.contact_id = c.id),
 	(SELECT count(*) FROM contact_tags t WHERE t.contact_id = c.id),
@@ -47,7 +47,7 @@ func scanPerson(row pgx.CollectableRow) (person, error) {
 	var p person
 	var rawAttrs []byte
 	err := row.Scan(&p.id, &p.seq, &p.role, &p.externalID, &p.email, &p.phone, &p.name, &p.avatar, &p.owner,
-		&p.unsubscribed, &p.spam, &p.bounced, &p.signedUp, &p.lastSeen, &p.created, &p.updated, &p.archived, &p.blocked, &rawAttrs,
+		&p.unsubscribed, &p.spam, &p.bounced, &p.signedUp, &p.lastSeen, &p.created, &p.updated, &p.archived, &p.blocked, &p.emailTyped, &rawAttrs,
 		&p.companies, &p.notes, &p.tags, &p.firstCompanies, &p.firstNotes, &p.firstTags)
 	p.customAttrs = ParseStoredAttributes(rawAttrs)
 	return p, err
@@ -276,7 +276,11 @@ func (c contactRequest) apply(ctx context.Context, tx pgx.Tx, p *person) error {
 		}
 	}
 	wrong.Text("external_id", c.ExternalID, compat.ShortText, &p.externalID)
+	old := p.email
 	wrong.Email("email", c.Email, &p.email)
+	if old != nil && (p.email == nil || *old != *p.email) {
+		p.emailTyped = false
+	}
 	wrong.Text("phone", c.Phone, compat.ShortText, &p.phone)
 	wrong.Text("name", c.Name, compat.ShortText, &p.name)
 	wrong.Link("avatar", c.Avatar, &p.avatar)
@@ -350,8 +354,8 @@ func store(ctx context.Context, tx pgx.Tx, p *person) error {
 	_, err = tx.Exec(ctx, `INSERT INTO contacts (id, role, external_id, email, phone, name, avatar_url, owner, unsubscribed_from_emails, signed_up_at, last_seen_at, custom_attributes)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (id) DO UPDATE SET role = $2, external_id = $3, email = $4, phone = $5, name = $6, avatar_url = $7, owner = $8,
-			unsubscribed_from_emails = $9, signed_up_at = $10, last_seen_at = $11, custom_attributes = $12, updated_at = now()`,
-		p.id, p.role, p.externalID, p.email, p.phone, p.name, p.avatar, p.owner, p.unsubscribed, p.signedUp, p.lastSeen, rawAttrs)
+			unsubscribed_from_emails = $9, signed_up_at = $10, last_seen_at = $11, custom_attributes = $12, email_typed = $13, updated_at = now()`,
+		p.id, p.role, p.externalID, p.email, p.phone, p.name, p.avatar, p.owner, p.unsubscribed, p.signedUp, p.lastSeen, rawAttrs, p.emailTyped)
 	if err != nil {
 		return err
 	}
@@ -410,6 +414,33 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, p *person, do f
 	return nil
 }
 
+// TypeAddress records a delivery address without making it proof of identity.
+func TypeAddress(ctx context.Context, tx pgx.Tx, contact, email string) error {
+	wrong := compat.Problems{}
+	var address *string
+	wrong.Email("email", compat.Field[string]{Sent: true, Value: &email}, &address)
+	if address == nil {
+		wrong["email"] = "Send an email address."
+	}
+	if err := wrong.Err(); err != nil {
+		return err
+	}
+	if err := lockConversations(ctx, tx, contact); err != nil {
+		return err
+	}
+	p, err := getPerson(ctx, tx, "c.id = $1 FOR UPDATE", contact)
+	if err != nil {
+		return err
+	}
+	if p.role != "lead" || (p.email != nil && !p.emailTyped) {
+		return &httpapi.Error{Status: http.StatusConflict, Code: "address_set", Message: "The address is already set."}
+	}
+	if _, err = tx.Exec(ctx, `UPDATE contacts SET email = $2, email_typed = true, has_hard_bounced = false, updated_at = now() WHERE id = $1`, contact, address); err != nil {
+		return err
+	}
+	return invalidateSegmentCounts(ctx, tx, "contact")
+}
+
 func NewVisitor(ctx context.Context, tx pgx.Tx) (string, error) {
 	p := person{id: compat.NewID(), role: "lead"}
 	return p.id, store(ctx, tx, &p)
@@ -439,8 +470,8 @@ func SignedIn(ctx context.Context, tx pgx.Tx, externalID string, email, name *st
 	}
 	changed := p.role != "user"
 	p.role = "user"
-	if email != nil && (p.email == nil || *email != *p.email) {
-		p.email, changed = email, true
+	if email != nil && (p.emailTyped || p.email == nil || *email != *p.email) {
+		p.email, p.emailTyped, changed = email, false, true
 	}
 	if name != nil && (p.name == nil || *name != *p.name) {
 		p.name, changed = name, true
@@ -521,7 +552,12 @@ func Merge(ctx context.Context, tx pgx.Tx, fromID, intoID string, fillDetails bo
 	batch.Queue("INSERT INTO contact_companies SELECT $2, company_id FROM contact_companies WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
 	batch.Queue("INSERT INTO contact_tags (contact_id, tag_id, applied_at, applied_by) SELECT $2, tag_id, applied_at, applied_by FROM contact_tags WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
 	batch.Queue("UPDATE conversation_parts SET contact_id = $2 WHERE contact_id = $1", from.id, into.id)
-	batch.Queue("INSERT INTO conversation_contacts (conversation_id, contact_id, added_at) SELECT conversation_id, $2, added_at FROM conversation_contacts WHERE contact_id = $1 ON CONFLICT DO NOTHING", from.id, into.id)
+	batch.Queue(`INSERT INTO conversation_contacts (conversation_id, contact_id, added_at, seen_part, seen_at)
+		SELECT conversation_id, $2, added_at, seen_part, seen_at FROM conversation_contacts WHERE contact_id = $1
+		ON CONFLICT (conversation_id, contact_id) DO UPDATE SET seen_part = excluded.seen_part, seen_at = excluded.seen_at
+		WHERE excluded.seen_part > coalesce(conversation_contacts.seen_part, 0)`, from.id, into.id)
+	batch.Queue(`INSERT INTO widget_messages (contact_id, sent_id, part_id)
+		SELECT $2, sent_id, part_id FROM widget_messages WHERE contact_id = $1 ON CONFLICT DO NOTHING`, from.id, into.id)
 	batch.Queue("DELETE FROM conversation_contacts WHERE contact_id = $1", from.id)
 	batch.Queue("UPDATE merged_contacts SET into_id = $2 WHERE into_id = $1", from.id, into.id)
 	batch.Queue("INSERT INTO merged_contacts (id, into_id) VALUES ($1, $2)", from.id, into.id)
@@ -531,7 +567,9 @@ func Merge(ctx context.Context, tx pgx.Tx, fromID, intoID string, fillDetails bo
 	}
 	if fillDetails {
 		fill(&into.externalID, from.externalID)
-		fill(&into.email, from.email)
+		if into.email == nil {
+			into.email, into.emailTyped = from.email, from.emailTyped
+		}
 		fill(&into.phone, from.phone)
 		fill(&into.name, from.name)
 		fill(&into.avatar, from.avatar)

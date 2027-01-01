@@ -162,3 +162,51 @@ func TestInboxViews(t *testing.T) {
 	ada.want(204, "DELETE", viewsPath+"/"+id, "")
 	ada.want(404, "DELETE", viewsPath+"/"+id, "")
 }
+
+func TestInboxReply(t *testing.T) {
+	c := newEmailChat(t)
+	path := inboxPath + "/" + c.id
+	goes := func(want any) {
+		t.Helper()
+		equal(t, "destination", c.ada.want(200, "GET", path, "").at("goes"), want)
+	}
+	plain := inboxPath + "/" + c.ada.begin(c.lead, "Other")
+	equal(t, "ordinary", c.ada.want(200, "GET", plain, "").at("goes"), nil)
+	c.ada.want(201, "POST", plain+"/replies", `{"text":"Hi","goes":null}`)
+	goes("chat")
+	c.exec("UPDATE contacts SET email='stranger@example.com'")
+	c.incoming()
+	goes("email")
+	const email = `{"text":"Email only","goes":"email","files":[{"name":"a.txt","content_type":"text/plain","data":"eA=="}]}`
+	send := func(status int, body string) {
+		t.Helper()
+		r := c.ada.want(status, "POST", path+"/replies", body)
+		if status == 409 {
+			equal(t, "conflict", r.at("error", "code"), "goes_elsewhere")
+		}
+	}
+	send(400, `{"text":"No destination"}`)
+	send(400, `{"text":"Hi","goes":"other"}`)
+	send(409, `{"text":"Hi","goes":"chat"}`)
+	send(201, email)
+	c.check("p.by_email AND e.kind='reply' AND e.send_at=e.created_at FROM email_outbox e JOIN customer_parts p ON p.id=e.part_id JOIN conversation_files f ON f.part_id=p.id WHERE p.conversation_id=$1", c.conversation)
+	c.write()
+	goes("chat")
+	send(409, email)
+	c.check("count(*)=1 FROM conversation_parts WHERE conversation_id=$1 AND author_type='admin'", c.conversation)
+	send(201, `{"text":"Hello","goes":"chat"}`)
+	c.check("NOT p.by_email AND e.kind='handoff' AND e.send_at>e.created_at FROM email_outbox e JOIN customer_parts p ON p.id=e.part_id WHERE p.body_text='Hello' AND p.author_type='admin'")
+	c.check("read AND waiting_since IS NULL FROM conversations WHERE id=$1", c.conversation)
+	mei := c.signIn("mei@example.com")
+	c.role(c.ada, "own", "write_conversations")
+	c.ada.assign(c.id, "admin", "1")
+	mei.want(404, "POST", path+"/replies", email)
+
+	incoming, err := c.ingest("support@example.com")
+	if err != nil || incoming.Status != "created" {
+		t.Fatalf("new mail: %+v %v", incoming, err)
+	}
+	mail := inboxPath + "/" + incoming.ConversationID
+	equal(t, "started by email", c.ada.want(200, "GET", mail, "").at("goes"), "email")
+	c.ada.want(201, "POST", mail+"/replies", email)
+}

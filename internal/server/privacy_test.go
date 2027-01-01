@@ -72,7 +72,7 @@ var unlogged = []string{
 	"POST /conversations", "POST /conversations/search", "PUT /conversations/{conversation_id}", "POST /conversations/{conversation_id}/reply",
 	"POST /conversations/{conversation_id}/parts", "POST /conversations/{conversation_id}/customers", "DELETE /conversations/{conversation_id}/customers/{contact_id}", "POST /messages",
 	"POST /api/greetwell/1/inbox-views", "PUT /api/greetwell/1/inbox-views/{id}", "DELETE /api/greetwell/1/inbox-views/{id}",
-	"POST /api/greetwell/1/inbox/{id}/notes", "PUT /api/greetwell/1/inbox/{id}/seen",
+	"POST /api/greetwell/1/inbox/{id}/notes", "POST /api/greetwell/1/inbox/{id}/replies", "PUT /api/greetwell/1/inbox/{id}/seen",
 	"PUT /api/greetwell/1/notifications/{id}", "POST /api/greetwell/1/notifications/read", "PUT /api/greetwell/1/notification-settings",
 	"PUT /api/greetwell/1/response-times/{team}", "DELETE /api/greetwell/1/response-times/{team}", "POST /api/greetwell/1/response-times/example",
 	"POST /api/greetwell/1/saved-replies", "PUT /api/greetwell/1/saved-replies/{id}", "DELETE /api/greetwell/1/saved-replies/{id}",
@@ -175,6 +175,24 @@ func TestLog(t *testing.T) {
 	visitor := s.visit(201, "POST", "", "").at("secret").(string)
 	s.visit(204, "DELETE", visitor, "")
 	visitor = s.visit(201, "POST", "", "").at("secret").(string)
+	v := s.chatter(visitor)
+	for _, route := range []string{awayPath, addressPath, unreadPath, visitorLive, chatsPath + "/{id}/typing", chatsPath, chatsPath + "/{id}", chatsPath + "/{id}/messages", chatsPath + "/{id}/seen", filePath + "{id}"} {
+		equal(t, "preflight", v.ask("OPTIONS", strings.Replace(route, "{id}", "1", 1), "").Code, 204)
+		done["OPTIONS "+route] = true
+	}
+	s.chatter("").chat(200, awayPath, "")
+	v.chat(204, addressPath, typedBody)
+	done["POST "+addressPath] = true
+	chatPath := chatsPath + "/" + v.startChat()
+	message := v.chat(201, chatPath+"/messages", firstBody).at("message", "id")
+	v.chat(204, chatPath+"/seen", fmt.Sprintf(`{"message":%q}`, message))
+	v.chat(204, chatPath+"/typing", `{"typing":true}`)
+	v.listenVisitor()
+	done["GET "+visitorLive] = true
+	done["POST "+chatsPath+"/{id}/typing"] = true
+	done["POST "+chatsPath] = true
+	done["POST "+chatsPath+"/{id}/messages"] = true
+	done["POST "+chatsPath+"/{id}/seen"] = true
 	jwt := s.widgetToken(`"user_id":"log"`)
 	s.visit(200, "POST", jwt, "")
 	equal(t, "visitors, entries", s.entries(), quiet)

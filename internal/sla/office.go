@@ -3,6 +3,7 @@ package sla
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
 
 // Office knows the office hours for reports: those that were kept with a clock, or else
@@ -18,7 +19,20 @@ type Office struct {
 
 // ReadOffice gets today's hours.
 func ReadOffice(ctx context.Context, db querier) (*Office, error) {
-	rows, err := db.Query(ctx, "SELECT team, zone, hours, holidays FROM response_times")
+	return readOffice(ctx, db, "")
+}
+
+// Opens returns the next opening for a team, or nil during office hours.
+func Opens(ctx context.Context, db querier, team *int64, now time.Time) (*time.Time, error) {
+	office, err := readOffice(ctx, db, " WHERE team IS NULL OR team=$1", team)
+	if err != nil {
+		return nil, err
+	}
+	return office.Hours(nil, team).Opens(now), nil
+}
+
+func readOffice(ctx context.Context, db querier, filter string, args ...any) (*Office, error) {
+	rows, err := db.Query(ctx, "SELECT team, zone, hours, holidays FROM response_times"+filter, args...)
 	if err != nil {
 		return nil, err
 	}

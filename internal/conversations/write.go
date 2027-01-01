@@ -122,7 +122,7 @@ func (i identity) find(ctx context.Context, tx pgx.Tx, in int64) (writer, error)
 	var c writer
 	// The lock keeps the contact from being deleted meanwhile.
 	err := tx.QueryRow(ctx, `SELECT c.id, c.role, c.blocked FROM contacts c
-		WHERE CASE WHEN $1 <> '' THEN c.id = $1 WHEN $2 <> '' THEN c.external_id = $2 ELSE c.email = lower($3) END
+		WHERE CASE WHEN $1 <> '' THEN c.id = $1 WHEN $2 <> '' THEN c.external_id = $2 ELSE NOT c.email_typed AND c.email = lower($3) END
 			AND ($4 = 0 OR EXISTS (SELECT FROM conversation_contacts l WHERE l.conversation_id = $4 AND l.contact_id = c.id))
 		ORDER BY c.role = 'user' DESC, c.seq DESC LIMIT 1 FOR KEY SHARE`, i.ID, i.ExternalID, i.Email, in).Scan(&c.id, &c.role, &c.blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -376,6 +376,17 @@ func pathID(r *http.Request) int64 {
 	return id
 }
 
+func (s *Service) addAnswer(ctx context.Context, tx pgx.Tx, t *talk, p part) (int64, error) {
+	if p.public {
+		t.waitingSince, t.read = nil, true
+	}
+	id, err := t.add(ctx, tx, p)
+	if err == nil && p.public && p.kind != "note" && s.OnPublicReply != nil {
+		err = s.OnPublicReply(ctx, tx, t.id, id)
+	}
+	return id, err
+}
+
 func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnownUpTo[struct {
 		content
@@ -429,17 +440,8 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 		}
 		p.kind, p.author, p.public, p.options = body.MessageType, teammate(number), body.MessageType != "note", body.Options
 		return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
-			if p.public {
-				t.waitingSince, t.read = nil, true
-			}
-			partID, err := t.add(ctx, tx, p)
-			if err != nil {
-				return err
-			}
-			if p.public && p.kind != "note" && s.OnPublicReply != nil {
-				return s.OnPublicReply(ctx, tx, t.id, partID)
-			}
-			return nil
+			_, err := s.addAnswer(ctx, tx, t, p)
+			return err
 		})
 	}
 
@@ -522,7 +524,7 @@ func checkOptions(messageType string, options []option, wrong compat.Problems) {
 func offered(ctx context.Context, tx pgx.Tx, id int64, uuid string) (option, error) {
 	o := option{UUID: uuid}
 	err := tx.QueryRow(ctx, `SELECT o ->> 'text' FROM conversation_parts p, jsonb_array_elements(p.options) o
-		WHERE p.conversation_id = $1 AND p.kind = 'quick_reply' AND o ->> 'uuid' = $2 ORDER BY p.id DESC LIMIT 1`, id, uuid).Scan(&o.Text)
+		WHERE p.conversation_id = $1 AND p.kind = 'quick_reply' AND NOT p.by_email AND o ->> 'uuid' = $2 ORDER BY p.id DESC LIMIT 1`, id, uuid).Scan(&o.Text)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return o, httpapi.Invalid(map[string]string{"reply_options": "Nobody offered this one."})
 	}

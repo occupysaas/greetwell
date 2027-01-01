@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { end, listen, start, type Change } from './connection'
 import { useLive } from './useLive'
 
@@ -85,4 +85,28 @@ it('asks again soon, but not all the time', () => {
   scope.stop()
   vi.advanceTimersByTime(60_000)
   expect(then).toHaveBeenCalledTimes(3)
+})
+
+it('shows typing only here until stopped, a message arrives or eight seconds pass', async () => {
+  const { useVisitorTyping } = await import('./usePresence')
+  const scope = effectScope()
+  const message = ref('1')
+  const typing = scope.run(() => useVisitorTyping('12', () => message.value))!
+  const signal = (id: string) => FakeSource.all[0]!.send({ kind: 'typing', id })
+  signal('13:1')
+  expect(typing.value).toBe(false)
+  signal('12:1')
+  expect(typing.value).toBe(true)
+  signal('12:0')
+  expect(typing.value).toBe(false)
+  signal('12:1')
+  vi.advanceTimersByTime(7999)
+  expect(typing.value).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(typing.value).toBe(false)
+  signal('12:1')
+  message.value = '2'
+  await nextTick()
+  expect(typing.value).toBe(false)
+  scope.stop()
 })

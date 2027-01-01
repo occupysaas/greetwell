@@ -78,16 +78,20 @@ func (s *Service) try(w http.ResponseWriter, r *http.Request, email string) (*tr
 		}
 		t.counters = append(t.counters, count(maxAccount, "account", folded))
 	}
-	return t, s.take(w, r, t.counters, account, network)
+	return t, take(s.DB, w, r, t.counters, account, network)
+}
+
+type beginner interface {
+	Begin(context.Context) (pgx.Tx, error)
 }
 
 // take adds one to each counter, and stops at the first one that is full. Then
 // the ones after it stay as they are: one network can't use up the attempts of
 // all others for an account.
-func (s *Service) take(w http.ResponseWriter, r *http.Request, counters []counter, account, network string) error {
+func take(db beginner, w http.ResponseWriter, r *http.Request, counters []counter, account, network string) error {
 	ctx := r.Context()
 	wait := 0
-	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		wait = 0
 		// Look before counting. Otherwise each refused request, with an address
 		// that nobody tried before, would add a row.
@@ -117,7 +121,7 @@ func (s *Service) take(w http.ResponseWriter, r *http.Request, counters []counte
 				continue
 			}
 			wait = left
-			if failures == c.max+1 { // once, not for each attempt
+			if failures == c.max+1 && (account != "" || network != "") { // once, not for each attempt
 				slog.Warn("too many attempts", "account", account, "network", network)
 			}
 			return nil
@@ -169,7 +173,7 @@ func (s *Service) Limit(w http.ResponseWriter, r *http.Request, kind string, mos
 	if network == "" {
 		return nil
 	}
-	return s.take(w, r, []counter{count(most, kind, network)}, "", network)
+	return take(s.DB, w, r, []counter{count(most, kind, network)}, "", network)
 }
 
 func (s *Service) knownBrowser(r *http.Request, account string) (string, error) {
@@ -266,4 +270,28 @@ func networkOf(ip netip.Addr) string {
 	}
 	p, _ := ip.Prefix(64)
 	return p.String()
+}
+
+// Network gives callers the same grouping and proxy rules as sign-in.
+func (s *Service) Network(r *http.Request) string { return s.network(r) }
+
+// LimitFor counts attempts for one visitor, even behind a shared proxy.
+func (s *Service) LimitFor(w http.ResponseWriter, r *http.Request, kind, who string, most int) error {
+	return take(s.DB, w, r, []counter{count(most, kind, who)}, "", "")
+}
+
+// LimitMessage shares the write transaction so a retry spends no second
+// slot and a writer holding locks never needs another pool connection.
+func (s *Service) LimitMessage(w http.ResponseWriter, r *http.Request, tx pgx.Tx, who string, withFiles bool) error {
+	counters := []counter{count(60, "visitor-send", who)}
+	if withFiles {
+		counters = append(counters, count(5, "visitor-files", who))
+	}
+	if network := s.Network(r); network != "" {
+		counters = append(counters, count(300, "widget-send", network))
+		if withFiles {
+			counters = append(counters, count(20, "widget-files", network))
+		}
+	}
+	return take(tx, w, r, counters, "", "")
 }

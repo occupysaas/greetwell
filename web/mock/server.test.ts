@@ -20,6 +20,8 @@ const own = '/api/greetwell/1'
 /** Requests that the contract alone can't make up. */
 const examples: Partial<Record<OperationId, { path?: Record<string, string>; body?: unknown; before?: [string, string, unknown] }>> = {
   signIn: { body: { email: ada.email, password: 'correct horse' } },
+  startWidgetChat: { body: { sentId: 'first-message-01', text: 'Hello' } },
+  replyWidgetChat: { path: { id: '101' }, body: { sentId: 'reply-message-02', text: 'Thanks' } },
   deleteWidgetSecret: { path: { id: '1000' }, before: ['POST', `${own}/widget/secrets`, undefined] },
   listTokens: { before: ['POST', `${own}/tokens`, { name: 'Script' }] },
   deleteToken: { path: { id: '1000' }, before: ['POST', `${own}/tokens`, { name: 'Script' }] },
@@ -83,6 +85,7 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   changeInboxView: { path: { id: '21' }, body: { name: 'Later', state: 'snoozed', assignee: 'me', team: 'any', sort: 'newest' } },
   deleteInboxView: { path: { id: '21' } },
   listColleagues: { path: { id: '101' } },
+  addInboxReply: { path: { id: '101' }, body: { text: 'Hello', goes: null } },
   addInboxNote: { path: { id: '101' }, body: { text: '@Mei Tanaka look', mentions: ['2'] } },
   seeConversation: { path: { id: '101' } },
   markNotification: { path: { id: '42' }, body: { read: true } },
@@ -230,4 +233,15 @@ it('lists widget signing secrets without their values and allows two at a time',
   for (const row of secrets) expect(row).not.toHaveProperty('secret')
   expect((await call('DELETE', `${path}/${first.body.id}`)).status).toBe(204)
   expect((await call('POST', path)).status).toBe(201)
+})
+
+it('refuses a stale inbox destination without adding a reply', async () => {
+  const path = own + '/inbox/101'
+  const before = (await call('GET', path)).body
+  const refused = await call('POST', path + '/replies', { text: 'Draft', goes: 'email' })
+  expect(refused.status).toBe(409)
+  expect(refused.body.error.code).toBe('goes_elsewhere')
+  expect((await call('GET', path)).body.last).toEqual(before.last)
+  expect((await call('POST', path + '/replies', { text: 'Sent', goes: null })).status).toBe(201)
+  expect((await call('GET', path)).body.last.text).toBe('Sent')
 })

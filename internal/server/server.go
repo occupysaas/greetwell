@@ -61,6 +61,11 @@ func New(c Config) (http.Handler, error) {
 	crossOrigin := http.NewCrossOriginProtection()
 	// The widget uses only credentials supplied by the page.
 	crossOrigin.AddInsecureBypassPattern("/widget/visitor")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/visitor/email")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats/{id}/messages")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats/{id}/seen")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats/{id}/typing")
 	if c.URL != "" {
 		if err := crossOrigin.AddTrustedOrigin(c.URL); err != nil {
 			return nil, err
@@ -103,6 +108,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	people.Routes(mux)
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	talks := &conversations.Service{
+		Email:    c.Email,
 		DB:       c.DB,
 		Auth:     accounts,
 		Pictures: files.NewFetcher(files.Public),
@@ -110,6 +116,8 @@ func routes(c Config) (*http.ServeMux, error) {
 	if c.Email {
 		talks.OnPublicReply = mailbox.EnqueueReply
 		talks.OnCustomerActivity = mailbox.CancelHandoff
+		talks.OnSeen = mailbox.SawAnswers
+		talks.OnAddress = mailbox.AddressTyped
 	}
 	talks.Routes(mux)
 	var siteHost string
@@ -123,12 +131,15 @@ func routes(c Config) (*http.ServeMux, error) {
 	identity := &widgetauth.Service{DB: c.DB, Auth: accounts}
 	identity.Routes(mux)
 	identity.VisitorRoutes(mux)
+	talks.VisitorRoutes(mux, identity)
+	mux.HandleFunc("OPTIONS /widget/chats/{id}/typing", identity.Preflight())
+	mux.HandleFunc("POST /widget/chats/{id}/typing", identity.Require(talks.Typing))
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&articles.Service{DB: c.DB, Auth: accounts, Origin: accounts.Origin}).Routes(mux)
 	(&reports.Service{DB: c.DB, Auth: accounts, Conversations: talks}).Routes(mux)
 	(&notifications.Service{DB: c.DB, Auth: accounts, Email: c.Email}).Routes(mux)
-	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Subjects: map[string]func(context.Context, auth.User, string) error{
+	(&live.Service{DB: c.DB, Auth: accounts, Hub: c.Live, Visitors: identity, Subjects: map[string]func(context.Context, auth.User, string) error{
 		"contact":      people.CanSee,
 		"conversation": talks.CanSee,
 	}}).Routes(mux)

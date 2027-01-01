@@ -67,6 +67,81 @@ func (s *Service) listColleagues(w http.ResponseWriter, r *http.Request, u auth.
 	return nil
 }
 
+func (s *Service) inboxPart(ctx context.Context, text string, files []attachedFile, wrong compat.Problems) (part, error) {
+	c := content{AttachmentFiles: files}
+	if strings.TrimSpace(text) != "" {
+		escaped := html.EscapeString(text)
+		c.Body = compat.Field[string]{Sent: true, Value: &escaped}
+	}
+	p, err := s.read(ctx, c, wrong)
+	var refused *httpapi.Error
+	if errors.As(err, &refused) {
+		for from, to := range map[string]string{"body": "text", "attachment_files": "files"} {
+			if message, ok := refused.Fields[from]; ok {
+				delete(refused.Fields, from)
+				refused.Fields[to] = message
+			}
+		}
+	}
+	if err != nil {
+		return p, err
+	}
+	if p.body == nil && p.files == nil {
+		return p, httpapi.Invalid(map[string]string{"text": "It is missing."})
+	}
+	return p, nil
+}
+
+func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	body, err := httpapi.ReadKnownUpTo[struct {
+		Text  string               `json:"text"`
+		Files []attachedFile       `json:"files"`
+		Goes  compat.Field[string] `json:"goes"`
+	}](w, r, largestReply)
+	if err != nil {
+		return err
+	}
+	if !body.Goes.Sent || (body.Goes.Value != nil && *body.Goes.Value != "chat" && *body.Goes.Value != "email") {
+		return httpapi.Invalid(map[string]string{"goes": "Send chat, email or null."})
+	}
+	p, err := s.inboxPart(r.Context(), body.Text, body.Files, compat.Problems{})
+	if err != nil {
+		return err
+	}
+	p.kind, p.author, p.public = "comment", teammate(u.Number), true
+	id, _ := httpapi.ParseID(r.PathValue("id"))
+	ctx := r.Context()
+	var written int64
+	changed := errors.New("destination changed")
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		t, err := open(ctx, tx, id, u.Access.ConversationsSQL("c", u.Number))
+		if err != nil {
+			return err
+		}
+		// Read after taking the lock so no customer message can slip in before the answer.
+		var same bool
+		if err = tx.QueryRow(ctx, "SELECT ("+destination+") IS NOT DISTINCT FROM $2::text FROM conversations c WHERE c.id=$1", id, body.Goes.Value).Scan(&same); err != nil {
+			return err
+		}
+		if !same {
+			return changed
+		}
+		if written, err = s.addAnswer(ctx, tx, t, p); err != nil {
+			return err
+		}
+		return t.store(ctx, tx)
+	})
+	if errors.Is(err, changed) {
+		httpapi.JSON(w, http.StatusConflict, map[string]any{"error": map[string]string{"code": "goes_elsewhere", "message": "The reply destination changed."}})
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusCreated, map[string]any{"id": strconv.FormatInt(written, 10)})
+	return nil
+}
+
 // note writes a note and who is mentioned in it, both or neither.
 func (s *Service) note(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnownUpTo[struct {
@@ -81,26 +156,9 @@ func (s *Service) note(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	if len(body.Mentions) > mostMentions {
 		wrong["mentions"] = fmt.Sprintf("There can be at most %d.", mostMentions)
 	}
-	c := content{AttachmentFiles: body.Files}
-	if strings.TrimSpace(body.Text) != "" {
-		escaped := html.EscapeString(body.Text)
-		c.Body = compat.Field[string]{Sent: true, Value: &escaped}
-	}
-	p, err := s.read(r.Context(), c, wrong)
-	var refused *httpapi.Error
-	if errors.As(err, &refused) {
-		for from, to := range map[string]string{"body": "text", "attachment_files": "files"} {
-			if message, ok := refused.Fields[from]; ok {
-				delete(refused.Fields, from)
-				refused.Fields[to] = message
-			}
-		}
-	}
+	p, err := s.inboxPart(r.Context(), body.Text, body.Files, wrong)
 	if err != nil {
 		return err
-	}
-	if p.body == nil && p.files == nil {
-		return httpapi.Invalid(map[string]string{"text": "It is missing."})
 	}
 	p.kind, p.author = "note", teammate(u.Number)
 	id, _ := httpapi.ParseID(r.PathValue("id"))
