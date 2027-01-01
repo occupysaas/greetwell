@@ -14938,6 +14938,9 @@
                 "type": "null"
               }
             ]
+          },
+          "ticketState": {
+            "type": "string"
           }
         }
       },
@@ -16939,6 +16942,9 @@
           },
           "closed": {
             "type": "boolean"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/WidgetTicket"
           }
         }
       },
@@ -17023,7 +17029,8 @@
             "enum": [
               "text",
               "email",
-              "removed"
+              "removed",
+              "state"
             ]
           },
           "html": {
@@ -17046,6 +17053,9 @@
           },
           "choice": {
             "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WidgetState"
           }
         }
       },
@@ -17661,6 +17671,49 @@
           "links",
           "changes"
         ]
+      },
+      "WidgetState": {
+        "type": "object",
+        "required": [
+          "category",
+          "name"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "in_progress",
+              "waiting_on_customer",
+              "resolved"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WidgetTicket": {
+        "type": "object",
+        "required": [
+          "name",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WidgetState"
+          }
+        }
       },
       "addressable_list": {
         "type": "object",

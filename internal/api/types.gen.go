@@ -920,6 +920,7 @@ func (e WidgetMessageFrom) Valid() bool {
 const (
 	WidgetMessageKindEmail   WidgetMessageKind = "email"
 	WidgetMessageKindRemoved WidgetMessageKind = "removed"
+	WidgetMessageKindState   WidgetMessageKind = "state"
 	WidgetMessageKindText    WidgetMessageKind = "text"
 )
 
@@ -929,6 +930,8 @@ func (e WidgetMessageKind) Valid() bool {
 	case WidgetMessageKindEmail:
 		return true
 	case WidgetMessageKindRemoved:
+		return true
+	case WidgetMessageKindState:
 		return true
 	case WidgetMessageKindText:
 		return true
@@ -1147,6 +1150,30 @@ func (e WidgetSettingsInputPosition) Valid() bool {
 	case WidgetSettingsInputPositionLeft:
 		return true
 	case WidgetSettingsInputPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetStateCategory.
+const (
+	WidgetStateCategoryInProgress        WidgetStateCategory = "in_progress"
+	WidgetStateCategoryResolved          WidgetStateCategory = "resolved"
+	WidgetStateCategorySubmitted         WidgetStateCategory = "submitted"
+	WidgetStateCategoryWaitingOnCustomer WidgetStateCategory = "waiting_on_customer"
+)
+
+// Valid indicates whether the value is a known member of the WidgetStateCategory enum.
+func (e WidgetStateCategory) Valid() bool {
+	switch e {
+	case WidgetStateCategoryInProgress:
+		return true
+	case WidgetStateCategoryResolved:
+		return true
+	case WidgetStateCategorySubmitted:
+		return true
+	case WidgetStateCategoryWaitingOnCustomer:
 		return true
 	default:
 		return false
@@ -4297,7 +4324,8 @@ type NewInboxReply struct {
 	Goes *ReplyDestination `json:"goes"`
 
 	// Text Plain text.
-	Text string `json:"text"`
+	Text        string  `json:"text"`
+	TicketState *string `json:"ticketState,omitempty"`
 }
 
 // NewNote defines model for NewNote.
@@ -4961,11 +4989,12 @@ type WidgetAway struct {
 // WidgetChat defines model for WidgetChat.
 type WidgetChat struct {
 	// At Seconds since 1970.
-	At      int64  `json:"at"`
-	Closed  bool   `json:"closed"`
-	Id      string `json:"id"`
-	Preview string `json:"preview"`
-	Unread  bool   `json:"unread"`
+	At      int64         `json:"at"`
+	Closed  bool          `json:"closed"`
+	Id      string        `json:"id"`
+	Preview string        `json:"preview"`
+	Ticket  *WidgetTicket `json:"ticket,omitempty"`
+	Unread  bool          `json:"unread"`
 }
 
 // WidgetFile defines model for WidgetFile.
@@ -5002,6 +5031,7 @@ type WidgetMessage struct {
 	Name    *string           `json:"name,omitempty"`
 	Options *[]WidgetOption   `json:"options,omitempty"`
 	SentId  *string           `json:"sentId,omitempty"`
+	State   *WidgetState      `json:"state,omitempty"`
 	Text    *string           `json:"text,omitempty"`
 }
 
@@ -5155,6 +5185,21 @@ type WidgetStart struct {
 	Files  *[]WidgetUpload `json:"files,omitempty"`
 	SentId string          `json:"sentId"`
 	Text   *string         `json:"text,omitempty"`
+}
+
+// WidgetState defines model for WidgetState.
+type WidgetState struct {
+	Category WidgetStateCategory `json:"category"`
+	Name     *string             `json:"name"`
+}
+
+// WidgetStateCategory defines model for WidgetState.Category.
+type WidgetStateCategory string
+
+// WidgetTicket defines model for WidgetTicket.
+type WidgetTicket struct {
+	Name  string      `json:"name"`
+	State WidgetState `json:"state"`
 }
 
 // WidgetUpload defines model for WidgetUpload.

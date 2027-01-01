@@ -117,6 +117,7 @@ func routes(c Config, accounts *auth.Service) (*http.ServeMux, error) {
 	}
 	if c.Email {
 		talks.OnPublicReply = mailbox.EnqueueReply
+		talks.OnTicketState = mailbox.EnqueueState
 		talks.OnCustomerActivity = mailbox.CancelHandoff
 		talks.OnSeen = mailbox.SawAnswers
 		talks.OnAddress = mailbox.AddressTyped

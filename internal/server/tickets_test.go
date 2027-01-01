@@ -119,8 +119,8 @@ func TestTicketVisitor(t *testing.T) {
 	c.convertRepair()
 	c.ticketState(3)
 	equal(t, "preview", v.chat(200, chatsPath, "").at("chats", 0, "preview"), "Hello")
-	equal(t, "messages", len(v.chat(200, path, "").at("messages").([]any)), 1)
-	equal(t, "unread", v.chat(200, unreadPath, "").at("unread"), false)
+	equal(t, "messages", len(v.chat(200, path, "").at("messages").([]any)), 3)
+	equal(t, "unread", v.chat(200, unreadPath, "").at("unread"), true)
 	v.chat(204, addressPath, typedBody)
 	c.check("count(*)=0 FROM email_outbox")
 	send := func() { v.chat(201, path+"/messages", fmt.Sprintf(`{"sentId":%q,"text":"Back"}`, rand.Text())) }
@@ -134,7 +134,7 @@ func TestTicketVisitor(t *testing.T) {
 		c.check("(k.state=2 AND c.state='open' AND NOT read AND waiting_since IS NOT NULL OR k.state=4 AND c.state='closed' AND waiting_since IS NULL) FROM tickets k JOIN conversations c ON c.id=k.conversation_id")
 		c.check("count(*)=$1 FROM conversation_parts WHERE contact_id IS NOT NULL", i+3)
 	}
-	c.check("count(*)=0 FROM email_outbox")
+	c.check("count(*)=0 FROM email_outbox WHERE kind <> 'state'")
 }
 
 func TestConvertTicket(t *testing.T) {
@@ -297,9 +297,9 @@ func TestTicketEmptyChat(t *testing.T) {
 	id := c.ada.want(200, "POST", "/tickets", `{"ticket_type_id":"1","contacts":[{"id":"`+c.lead+`"}],"ticket_attributes":{"_default_title_":"Private"}}`).at("id").(string)
 	v := c.chatter(c.visitor(c.lead))
 	page := v.chat(200, chatsPath+"/"+id, "")
-	equal(t, "empty", len(page.at("messages").([]any)), 0)
-	equal(t, "preview", page.at("chat", "preview"), "")
-	equal(t, "unread", page.at("chat", "unread"), false)
+	equal(t, "initial", len(page.at("messages").([]any)), 1)
+	equal(t, "preview", page.at("chat", "preview"), "Submitted")
+	equal(t, "unread", page.at("chat", "unread"), true)
 	c.chatter(c.visitor(c.ada.contact(`{"role":"lead"}`))).chat(404, chatsPath+"/"+id, "")
 }
 

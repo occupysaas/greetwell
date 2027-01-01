@@ -158,6 +158,7 @@ type emailPart struct {
 
 // Widget chats follow the last customer message. Older email sources predate by_email.
 const destination = `CASE WHEN c.from_widget THEN CASE WHEN goes_by_email(c.id) THEN 'email' ELSE 'chat' END
+	WHEN EXISTS (SELECT FROM tickets WHERE conversation_id=c.id AND channel='email') THEN 'email'
 	WHEN EXISTS (SELECT FROM conversation_parts p WHERE p.conversation_id = c.id AND p.kind = 'source'
 		AND (p.by_email OR EXISTS (SELECT FROM email_messages e WHERE e.part_id = p.id AND e.direction = 'inbound'))) THEN 'email' END`
 
@@ -311,7 +312,16 @@ func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) 
 			UNION ALL
 			SELECT part_id, jsonb_build_object('part', part_id::text, 'sendError', last_error)
 			FROM email_outbox WHERE conversation_id = $1 AND sent_at IS NULL AND cancelled_at IS NOT NULL
-				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')) parts`, id).Scan(&found[0].EmailParts); err != nil {
+				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')
+			UNION ALL
+			-- A deleted mailbox takes its outbox with it. Keep failed answers visible.
+			SELECT p.id, jsonb_build_object('part',p.id::text,'sendError','mailbox is disabled or deleted')
+			FROM emailable_parts p JOIN tickets k ON k.conversation_id=p.conversation_id
+			JOIN conversations c ON c.id=k.conversation_id
+			WHERE c.id=$1 AND k.channel='email' AND p.author_type='admin' AND p.kind<>'ticket_state' AND NOT p.redacted
+			  AND NOT EXISTS (SELECT FROM mailboxes WHERE id=c.mailbox_id AND enabled)
+			  AND NOT EXISTS (SELECT FROM email_messages WHERE part_id=p.id)
+			  AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id=p.id)) parts`, id).Scan(&found[0].EmailParts); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, found[0])

@@ -3017,6 +3017,7 @@ export interface components {
                 data: string;
             }[];
             goes: components["schemas"]["ReplyDestination"] | null;
+            ticketState?: string;
         };
         /** @enum {string} */
         ReplyDestination: "chat" | "email";
@@ -3523,6 +3524,7 @@ export interface components {
             at: number;
             unread: boolean;
             closed: boolean;
+            ticket?: components["schemas"]["WidgetTicket"];
         };
         WidgetFile: {
             id: string;
@@ -3548,12 +3550,13 @@ export interface components {
              */
             at: number;
             /** @enum {string} */
-            kind: "text" | "email" | "removed";
+            kind: "text" | "email" | "removed" | "state";
             html?: string;
             text?: string;
             files: components["schemas"]["WidgetFile"][];
             options?: components["schemas"]["WidgetOption"][];
             choice?: string;
+            state?: components["schemas"]["WidgetState"];
         };
         WidgetSent: {
             chat: components["schemas"]["WidgetChat"];
@@ -3698,6 +3701,15 @@ export interface components {
                     to: string | number | boolean | null;
                 };
             }[];
+        };
+        WidgetState: {
+            /** @enum {string} */
+            category: "submitted" | "in_progress" | "waiting_on_customer" | "resolved";
+            name: string | null;
+        };
+        WidgetTicket: {
+            name: string;
+            state: components["schemas"]["WidgetState"];
         };
         addressable_list: {
             type?: string;

@@ -299,6 +299,19 @@ func (s *Service) getTicket(w http.ResponseWriter, r *http.Request, u auth.User)
 	return s.ticketRequest(w, r, u, id, nil)
 }
 
+func chosenState(typ tickets.Type, raw *string) (*tickets.State, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	id, _ := httpapi.ParseID(*raw)
+	for _, option := range typ.States {
+		if option.ID == id && !option.Archived {
+			return &option, nil
+		}
+	}
+	return nil, httpapi.Fail(400, "Choose a state of this type.")
+}
+
 func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	type request struct {
 		Fields   ticketFields         `json:"ticket_attributes"`
@@ -348,18 +361,9 @@ func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		if err != nil {
 			return err
 		}
-		var to *tickets.State
-		if body.State != nil {
-			state, _ := httpapi.ParseID(*body.State)
-			for _, option := range typ.States {
-				if option.ID == state && !option.Archived {
-					to = &option
-					break
-				}
-			}
-			if to == nil {
-				return httpapi.Fail(400, "Choose a state of this type.")
-			}
+		to, err := chosenState(typ, body.State)
+		if err != nil {
+			return err
 		}
 		if err = t.company(ctx, tx, body.Company); err != nil {
 			return err

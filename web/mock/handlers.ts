@@ -729,6 +729,11 @@ export const handlers: Handlers = {
     if (internal(state, conversation.id)) throw new ApiError(400, 'Only notes are allowed.')
     const item = inboxItem(conversation, state.contacts, state.teams, state.mentions, state.notices, ticketSummary(state, params.id!))
     if (body.goes !== item.goes) return Response.json({ error: { code: 'goes_elsewhere', message: 'The reply destination changed.' } }, { status: 409 })
+    if (!body.text.trim() && !body.files?.length) throw new ApiError(400, 'Write a reply or attach a file.')
+    if (body.ticketState !== undefined) {
+      if (!body.ticketState || !item.ticket) throw new ApiError(400, 'Choose a state of this type.')
+      updateTicket(state, conversation.id, { ticket_state_id: body.ticketState })
+    }
     Object.assign(conversation, { waiting_since: null, read: true })
     const text = body.text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`).replaceAll('\n\n', '</p><p>').replaceAll('\n', '<br>')
     const { id } = happened(state, conversation, 'comment', `<p>${text}</p>`, fromAdmin('1')).conversation_parts.conversation_parts.at(-1)!

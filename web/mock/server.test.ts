@@ -363,3 +363,17 @@ it('reports every missing required ticket field by id', async () => {
   check(await call('PUT', path, { fields: { _default_title_: null, Size: '' } }))
   expect((await call('GET', path)).body.fields.Size).toBe('Small')
 })
+
+it('checks the reply destination before changing the ticket state', async () => {
+  await call('POST', '/ticket_types', { name: 'Repair' })
+  await call('POST', '/conversations/101/convert', { ticket_type_id: '1000' })
+  const path = `${own}/inbox/101`
+  const reply = (goes: string | null, ticketState: string, text = 'Fixed') =>
+    call('POST', path + '/replies', { text, goes, ticketState })
+  expect((await reply('email', '4')).status).toBe(409)
+  expect((await reply(null, '99')).status).toBe(400)
+  expect((await reply(null, '4', '')).status).toBe(400)
+  expect((await call('GET', path)).body.ticket.state).toBe('1')
+  expect((await reply(null, '4')).status).toBe(201)
+  expect((await call('GET', path)).body).toMatchObject({ ticket: { state: '4' }, state: 'closed', last: { text: 'Fixed' } })
+})

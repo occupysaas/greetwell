@@ -14,6 +14,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/notifications"
+	"github.com/occupysaas/greetwell/internal/tickets"
 )
 
 type colleague struct {
@@ -94,9 +95,10 @@ func (s *Service) inboxPart(ctx context.Context, text string, files []attachedFi
 
 func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnownUpTo[struct {
-		Text  string               `json:"text"`
-		Files []attachedFile       `json:"files"`
-		Goes  compat.Field[string] `json:"goes"`
+		Text        string               `json:"text"`
+		Files       []attachedFile       `json:"files"`
+		TicketState compat.Field[string] `json:"ticketState"`
+		Goes        compat.Field[string] `json:"goes"`
 	}](w, r, largestReply)
 	if err != nil {
 		return err
@@ -128,6 +130,29 @@ func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User
 		}
 		if !same {
 			return changed
+		}
+		if body.TicketState.Sent {
+			if t.ticket == nil || body.TicketState.Value == nil {
+				return httpapi.Fail(400, "Choose a state of this type.")
+			}
+			typ, err := tickets.Load(ctx, tx, t.ticket.kind)
+			if err != nil {
+				return err
+			}
+			to, err := chosenState(typ, body.TicketState.Value)
+			if err != nil {
+				return err
+			}
+			t.onState = s.OnTicketState
+			change := part{author: p.author}
+			if err = t.transition(ctx, tx, &change, to, nil, nil); err != nil {
+				return err
+			}
+			if change.kind != "" {
+				if _, err = t.add(ctx, tx, change); err != nil {
+					return err
+				}
+			}
 		}
 		if written, err = s.addAnswer(ctx, tx, t, p); err != nil {
 			return err
