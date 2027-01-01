@@ -214,6 +214,18 @@ export const handlers: Handlers = {
     state.retention = body.days
     return { days: body.days, starts: body.days === null ? null : now() + 86400 }
   },
+  listWidgetSecrets: ({ state }) => ({ secrets: state.widgetSecrets }),
+  createWidgetSecret: ({ state }) => {
+    if (state.widgetSecrets.length >= 2) throw new ApiError(409, 'There are already two signing secrets.')
+    const id = String(state.nextId++)
+    state.widgetSecrets.push({ id, createdAt: new Date().toISOString(), createdBy: ada.id, usedAt: null })
+    return { id, secret: `mock_widget_secret_${id}` }
+  },
+  deleteWidgetSecret: ({ state, params }) => {
+    find(state.widgetSecrets, params.id)
+    state.widgetSecrets = state.widgetSecrets.filter((s) => s.id !== params.id)
+    return undefined
+  },
   getWidgetSettings: ({ state }) => state.widget,
   changeWidgetSettings: ({ state, body }) => {
     state.widget = { ...body }

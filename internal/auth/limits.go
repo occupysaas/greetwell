@@ -118,7 +118,7 @@ func (s *Service) take(w http.ResponseWriter, r *http.Request, counters []counte
 			}
 			wait = left
 			if failures == c.max+1 { // once, not for each attempt
-				slog.Warn("too many failed sign-ins", "account", account, "network", network)
+				slog.Warn("too many attempts", "account", account, "network", network)
 			}
 			return nil
 		}
@@ -157,14 +157,19 @@ func forgetAttempts(ctx context.Context, tx pgx.Tx) error {
 // wrongSecret answers a token or link that doesn't work: with refusal, or with
 // 429 if there were many from this network.
 func (s *Service) wrongSecret(w http.ResponseWriter, r *http.Request, refusal error) error {
-	network := s.network(r)
-	if network == "" {
-		return refusal
-	}
-	if err := s.take(w, r, []counter{count(maxSecrets, "secret", network)}, "", network); err != nil {
+	if err := s.Limit(w, r, "secret", maxSecrets); err != nil {
 		return err
 	}
 	return refusal
+}
+
+// Limit counts one attempt of this kind from this network.
+func (s *Service) Limit(w http.ResponseWriter, r *http.Request, kind string, most int) error {
+	network := s.network(r)
+	if network == "" {
+		return nil
+	}
+	return s.take(w, r, []counter{count(most, kind, network)}, "", network)
 }
 
 func (s *Service) knownBrowser(r *http.Request, account string) (string, error) {

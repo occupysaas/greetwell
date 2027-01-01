@@ -265,6 +265,8 @@ const (
 	LogActionTokenCreated         LogAction = "token_created"
 	LogActionTokenDeleted         LogAction = "token_deleted"
 	LogActionWidgetChanged        LogAction = "widget_changed"
+	LogActionWidgetSecretCreated  LogAction = "widget_secret_created"
+	LogActionWidgetSecretDeleted  LogAction = "widget_secret_deleted"
 )
 
 // Valid indicates whether the value is a known member of the LogAction enum.
@@ -313,6 +315,10 @@ func (e LogAction) Valid() bool {
 	case LogActionTokenDeleted:
 		return true
 	case LogActionWidgetChanged:
+		return true
+	case LogActionWidgetSecretCreated:
+		return true
+	case LogActionWidgetSecretDeleted:
 		return true
 	default:
 		return false
@@ -856,6 +862,24 @@ func (e WidgetSettingsInputPosition) Valid() bool {
 	case WidgetSettingsInputPositionLeft:
 		return true
 	case WidgetSettingsInputPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetVisitorKind.
+const (
+	WidgetVisitorKindAnonymous WidgetVisitorKind = "anonymous"
+	WidgetVisitorKindUser      WidgetVisitorKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the WidgetVisitorKind enum.
+func (e WidgetVisitorKind) Valid() bool {
+	switch e {
+	case WidgetVisitorKindAnonymous:
+		return true
+	case WidgetVisitorKindUser:
 		return true
 	default:
 		return false
@@ -3363,6 +3387,12 @@ type ContactSummaryRole string
 // Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 type Conversations string
 
+// CreatedWidgetSecret defines model for CreatedWidgetSecret.
+type CreatedWidgetSecret struct {
+	Id     string `json:"id"`
+	Secret string `json:"secret"`
+}
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	Email    string `json:"email"`
@@ -4408,6 +4438,19 @@ type WidgetPublicConfigLanguages string
 // WidgetPublicConfigPosition defines model for WidgetPublicConfig.Position.
 type WidgetPublicConfigPosition string
 
+// WidgetSecret defines model for WidgetSecret.
+type WidgetSecret struct {
+	CreatedAt time.Time  `json:"createdAt"`
+	CreatedBy *string    `json:"createdBy"`
+	Id        string     `json:"id"`
+	UsedAt    *time.Time `json:"usedAt"`
+}
+
+// WidgetSecrets defines model for WidgetSecrets.
+type WidgetSecrets struct {
+	Secrets []WidgetSecret `json:"secrets"`
+}
+
 // WidgetSettings defines model for WidgetSettings.
 type WidgetSettings struct {
 	AccentColor       string                        `json:"accent_color"`
@@ -4457,6 +4500,17 @@ type WidgetSettingsInputLanguages string
 
 // WidgetSettingsInputPosition defines model for WidgetSettingsInput.Position.
 type WidgetSettingsInputPosition string
+
+// WidgetVisitor defines model for WidgetVisitor.
+type WidgetVisitor struct {
+	// Contact For a signed-in user, whether the contact exists.
+	Contact *bool             `json:"contact,omitempty"`
+	Kind    WidgetVisitorKind `json:"kind"`
+	Name    *string           `json:"name,omitempty"`
+}
+
+// WidgetVisitorKind defines model for WidgetVisitor.Kind.
+type WidgetVisitorKind string
 
 // AddressableList defines model for addressable_list.
 type AddressableList struct {
@@ -7329,6 +7383,11 @@ type WidgetSearchHelpParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// BeginVisitorJSONBody defines body for BeginVisitor for application/json ContentType.
+type BeginVisitorJSONBody struct {
+	Visitor *string `json:"visitor,omitempty"`
+}
+
 // SetAwayAdminJSONRequestBody defines body for SetAwayAdmin for application/json ContentType.
 type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
@@ -7579,6 +7638,9 @@ type AttachTagToTicketJSONRequestBody AttachTagToTicketJSONBody
 
 // DetachTagFromTicketJSONRequestBody defines body for DetachTagFromTicket for application/json ContentType.
 type DetachTagFromTicketJSONRequestBody DetachTagFromTicketJSONBody
+
+// BeginVisitorJSONRequestBody defines body for BeginVisitor for application/json ContentType.
+type BeginVisitorJSONRequestBody BeginVisitorJSONBody
 
 // AsAttachContactToConversationRequestCustomer0 returns the union data inside the AttachContactToConversationRequest_Customer as a AttachContactToConversationRequestCustomer0
 func (t AttachContactToConversationRequest_Customer) AsAttachContactToConversationRequestCustomer0() (AttachContactToConversationRequestCustomer0, error) {

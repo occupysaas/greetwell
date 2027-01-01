@@ -1,7 +1,8 @@
 // Vanilla TypeScript Shadow-DOM widget shell (W1: zero dependencies, <= 25 KiB gzip).
 
 import { LOCALE_NAMES, MESSAGES, resolveLocale, type LocaleCode } from './i18n'
-import { DEFAULT_PUBLIC_CONFIG, resolveSettings, type PublicWidgetConfig, type ResolvedWidgetSettings } from './settings'
+import { asRecord, DEFAULT_PUBLIC_CONFIG, resolveSettings, type PublicWidgetConfig, type ResolvedWidgetSettings } from './settings'
+import { createIdentity } from './identity'
 import { buildStyles } from './styles'
 
 export interface WidgetInstance {
@@ -12,7 +13,7 @@ export interface WidgetInstance {
   toggle(): void
   isOpen(): boolean
   setLanguage(code: LocaleCode): void
-  destroy(): void
+  destroy(forget?: boolean): void
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -149,6 +150,14 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
   shadow.appendChild(root)
   container.appendChild(host)
 
+  cardText.setAttribute('role', 'status')
+  const identity = createIdentity(settings, showNotice)
+
+  function showNotice() {
+    const m = MESSAGES[activeLocale]
+    cardText.textContent = identity.state === 'unknown' ? m.unknown : m.noticeBody
+  }
+
   function applyLocale(code: LocaleCode) {
     activeLocale = code
     const m = MESSAGES[code] ?? MESSAGES.en
@@ -160,7 +169,7 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
     closeBtn.setAttribute('aria-label', m.closeLabel)
     launcher.setAttribute('aria-label', openState ? m.closeLabel : m.openLabel)
     cardTitle.textContent = m.noticeHeading
-    cardText.textContent = m.noticeBody
+    showNotice()
     hintEl.textContent = m.keyboardHint
     langText.textContent = m.languageLabel
     langSelect.setAttribute('aria-label', m.languageLabel)
@@ -177,6 +186,7 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
     launcher.setAttribute('aria-label', m.closeLabel)
     liveRegion.textContent = m.openedStatus
     closeBtn.focus()
+    void identity.check()
   }
 
   function close() {
@@ -269,7 +279,9 @@ export function mountWidget(settings: ResolvedWidgetSettings, container: HTMLEle
     setLanguage: (code) => {
       if (settings.languages.includes(code)) applyLocale(code)
     },
-    destroy() {
+    destroy(forget = false) {
+      if (forget) void identity.forget()
+      else identity.dispose()
       launcher.removeEventListener('click', onLauncherClick)
       closeBtn.removeEventListener('click', onCloseClick)
       langSelect.removeEventListener('change', onLangChange)
@@ -295,7 +307,6 @@ export async function bootFromBrowser() {
   const w = window as GreetwellWindow
   const scriptOrigin = w.__greetwellScriptOrigin || ''
   const scriptCompat = w.__greetwellScriptCompat || ''
-  const queued = Array.isArray(w.Greetwell?.q) ? [...w.Greetwell.q] : []
 
   let serverCfg: Partial<PublicWidgetConfig> = DEFAULT_PUBLIC_CONFIG
   if (scriptOrigin) {
@@ -315,6 +326,9 @@ export async function bootFromBrowser() {
   if (serverCfg.enabled === false) return
 
   let currentServer = serverCfg
+  const absent = Symbol()
+  let given: { userJwt: unknown; pageJwt: unknown } | undefined
+  let signedOut = false
   let instance: WidgetInstance | null = null
 
   const start = (override?: Record<string, unknown>) => {
@@ -322,7 +336,13 @@ export async function bootFromBrowser() {
       instance.destroy()
       instance = null
     }
-    const mergedGw = override ? { ...(w.greetwellSettings ?? {}), ...override } : w.greetwellSettings
+    // Keep a supplied token across updates until the page changes users.
+    const page = asRecord(w.greetwellSettings)
+    const pageJwt = 'userJwt' in page ? page.userJwt : absent
+    if (override && 'userJwt' in override) given = { userJwt: override.userJwt, pageJwt }
+    else if (given && given.pageJwt !== pageJwt) given = undefined
+    const mergedGw = { ...page, ...override }
+    if (given) mergedGw.userJwt = given.userJwt
     const resolved = resolveSettings({
       server: currentServer,
       greetwellSettings: mergedGw,
@@ -331,6 +351,8 @@ export async function bootFromBrowser() {
       scriptCompat,
     })
     if (!resolved.enabled) return
+    // Showing the widget after shutdown must not sign the previous user back in.
+    if (signedOut) resolved.userJwt = undefined
     instance = mountWidget(resolved)
   }
 
@@ -349,15 +371,20 @@ export async function bootFromBrowser() {
         break
       case 'update':
       case 'boot':
+        if (cmd === 'boot') given = undefined
+        signedOut = false
         start(arg && typeof arg === 'object' ? (arg as Record<string, unknown>) : undefined)
         break
       case 'shutdown':
-        instance?.destroy()
+        given = undefined
+        signedOut = true
+        instance?.destroy(true)
         instance = null
         break
     }
   }
 
+  const queued = Array.isArray(w.Greetwell?.q) ? [...w.Greetwell.q] : []
   w.Greetwell = dispatch
   start()
   for (const [cmd, arg] of queued) {

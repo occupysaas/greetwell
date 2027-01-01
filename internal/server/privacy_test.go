@@ -101,7 +101,7 @@ func TestLog(t *testing.T) {
 	firm, talk, other := ada.company("lake"), ada.begin(rosa, "Hello"), ada.begin(rosa, "Bye")
 	role := as[api.Role](ada.want(201, "POST", rolesPath, `{"name":"Reader","conversations":"own","permissions":["see_contacts"]}`)).at("id").(string)
 	equal(t, "role", ada.newest(), "role_added Reader; conversations: - > own; permissions: - > see_contacts")
-	var team, token, mb string
+	var team, token, mb, signingKey string
 	done := map[string]bool{"POST " + own + "/roles": true}
 	source := ada.want(200, "GET", "/conversations/"+talk, "").at("source", "id").(string)
 	for _, c := range []struct {
@@ -137,6 +137,12 @@ func TestLog(t *testing.T) {
 		{"PUT " + own + "/widget/settings", func() {
 			ada.want(200, "PUT", widgetPath, `{"enabled":true,"accent_color":"#0055aa","background_color":"#ffffff","position":"left","horizontal_padding":20,"vertical_padding":20,"title":"Support","greeting":"Hi! How can we help?","default_language":"en","languages":["en","de","fr","pt-BR","he"],"allowed_origins":[],"intercom_compat":false}`)
 		}, "widget_changed; accent_color: #1a56db > #0055aa; position: right > left"},
+		{"POST " + secretsPath, func() {
+			signingKey = ada.want(201, "POST", secretsPath, "").at("id").(string)
+		}, "widget_secret_created"},
+		{"DELETE " + secretsPath + "/{id}", func() {
+			ada.want(204, "DELETE", secretsPath+"/"+signingKey, "")
+		}, "widget_secret_deleted"},
 		{"POST " + own + "/mailboxes", func() {
 			mb = ada.want(201, "POST", own+"/mailboxes", `{"name":"Support","address":"support@example.com"}`).at("id").(string)
 		}, "mailbox_added support@example.com"},
@@ -163,6 +169,28 @@ func TestLog(t *testing.T) {
 	ada.want(204, "DELETE", rolesPath+"/"+role, "")
 	equal(t, "role deleted", ada.newest(), "role_deleted Helper")
 	done["DELETE "+own+"/roles/{id}"] = true
+	// Visitors come and go without an entry. Only signing in with a visitor's secret writes one, as a merge.
+	quiet := s.entries()
+	s.visit(204, "OPTIONS", "", "")
+	visitor := s.visit(201, "POST", "", "").at("secret").(string)
+	s.visit(204, "DELETE", visitor, "")
+	visitor = s.visit(201, "POST", "", "").at("secret").(string)
+	jwt := s.widgetToken(`"user_id":"log"`)
+	s.visit(200, "POST", jwt, "")
+	equal(t, "visitors, entries", s.entries(), quiet)
+	s.visit(200, "POST", jwt, fmt.Sprintf(`{"visitor":%q}`, visitor))
+	equal(t, "visitor signs in, entries", s.entries(), quiet+1)
+	merge := ada.want(200, "GET", logPath, "")
+	equal(t, "visitor signs in", merge.at("entries", 0, "action"), "contact_merged")
+	equal(t, "visitor signs in, source", merge.at("entries", 0, "source"), "server")
+	for _, secret := range []string{visitor, jwt} {
+		if strings.Contains(fmt.Sprint(merge.body), secret) {
+			t.Error("the log has a visitor's secret or token")
+		}
+	}
+	for _, method := range []string{"OPTIONS", "POST", "DELETE"} {
+		done[method+" "+visitorPath] = true
+	}
 	for _, operation := range declared(t) {
 		if strings.HasPrefix(operation, "GET ") || done[operation] || slices.Contains(unlogged, operation) {
 			continue

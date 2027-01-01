@@ -2,6 +2,12 @@
 
 What is new in each version, for the people who run Greetwell. [Upgrade](docs/upgrade.md) says how to move to one.
 
+## Unreleased
+
+The website widget can check who signed in to your site. Administrators can
+[set up signed tokens](docs/widget-identity.md) under **Team → Widget**. The groundwork for remembering
+visitors is in place. Once chat is available, the widget will remember visitors from their first message.
+
 ## 0.1.0-rc.1
 
 A first preview, to try out. It isn't ready for real customers yet: there is no website widget, no answering by email and

@@ -34,18 +34,20 @@ const (
 	TokenCreated  Action = "token_created"
 	TokenDeleted  Action = "token_deleted"
 
-	RetentionChanged Action = "retention_changed"
-	WidgetChanged    Action = "widget_changed"
-	MailboxAdded     Action = "mailbox_added"
-	MailboxChanged   Action = "mailbox_changed"
-	MailboxDeleted   Action = "mailbox_deleted"
+	RetentionChanged    Action = "retention_changed"
+	WidgetChanged       Action = "widget_changed"
+	WidgetSecretCreated Action = "widget_secret_created"
+	WidgetSecretDeleted Action = "widget_secret_deleted"
+	MailboxAdded        Action = "mailbox_added"
+	MailboxChanged      Action = "mailbox_changed"
+	MailboxDeleted      Action = "mailbox_deleted"
 )
 
 // kinds are what one can narrow the log down to.
 var kinds = map[string][]Action{
 	"data":     {ContactExported, ContactDeleted, ContactMerged, ConversationDeleted, ConversationsExpired, TextRedacted, CompanyDeleted},
 	"access":   {PersonAdded, PersonChanged, RoleAdded, RoleChanged, RoleDeleted, TeamAdded, TeamChanged, TeamDeleted, TokenCreated, TokenDeleted},
-	"settings": {RetentionChanged, MailboxAdded, MailboxChanged, MailboxDeleted, WidgetChanged},
+	"settings": {RetentionChanged, MailboxAdded, MailboxChanged, MailboxDeleted, WidgetChanged, WidgetSecretCreated, WidgetSecretDeleted},
 }
 
 // Actor is who does something.

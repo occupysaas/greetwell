@@ -4,6 +4,10 @@ A backup is one encrypted file with the whole database: customers, conversations
 the log. `backup.sh` and `restore.sh` come with each release, and are in `scripts/` here. Put them
 beside `compose.yaml` and run them there. After downloading them: `chmod +x backup.sh restore.sh`.
 
+The database holds the [widget signing secrets](widget-identity.md) in full. Anyone who can read the database or
+a decrypted backup can sign tokens for any user. Protect the backup key separately. After a restore, check
+**Team → Widget** before reopening the site. Delete any retired or leaked secrets the backup brought back.
+
 ## Once: make a key
 
 ```bash

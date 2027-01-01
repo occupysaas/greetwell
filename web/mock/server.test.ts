@@ -20,6 +20,7 @@ const own = '/api/greetwell/1'
 /** Requests that the contract alone can't make up. */
 const examples: Partial<Record<OperationId, { path?: Record<string, string>; body?: unknown; before?: [string, string, unknown] }>> = {
   signIn: { body: { email: ada.email, password: 'correct horse' } },
+  deleteWidgetSecret: { path: { id: '1000' }, before: ['POST', `${own}/widget/secrets`, undefined] },
   listTokens: { before: ['POST', `${own}/tokens`, { name: 'Script' }] },
   deleteToken: { path: { id: '1000' }, before: ['POST', `${own}/tokens`, { name: 'Script' }] },
   setAwayAdmin: { path: { admin_id: '2' }, body: { away_mode_enabled: false, away_mode_reassign: false } },
@@ -216,4 +217,17 @@ it('needs someone who is signed in', async () => {
   const reply = await call('GET', '/contacts')
   expect([reply.status, reply.body.errors[0].code]).toEqual([401, 'unauthorized'])
   expect((await call('GET', `${own}/session`)).body).toEqual({ user: null })
+})
+
+it('lists widget signing secrets without their values and allows two at a time', async () => {
+  const path = `${own}/widget/secrets`
+  const first = await call('POST', path)
+  expect(first.body.secret).toBeTruthy()
+  expect((await call('POST', path)).status).toBe(201)
+  expect((await call('POST', path)).status).toBe(409)
+  const { secrets } = (await call('GET', path)).body
+  expect(secrets).toHaveLength(2)
+  for (const row of secrets) expect(row).not.toHaveProperty('secret')
+  expect((await call('DELETE', `${path}/${first.body.id}`)).status).toBe(204)
+  expect((await call('POST', path)).status).toBe(201)
 })

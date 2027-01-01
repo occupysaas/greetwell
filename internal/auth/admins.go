@@ -144,7 +144,8 @@ func (s *Service) setAway(w http.ResponseWriter, r *http.Request, u User) error 
 // me answers who the token or session belongs to.
 func (s *Service) me(w http.ResponseWriter, r *http.Request, u User) error {
 	var since time.Time
-	if err := s.DB.QueryRow(r.Context(), "SELECT min(created_at) FROM users").Scan(&since); err != nil {
+	var verification bool
+	if err := s.DB.QueryRow(r.Context(), "SELECT min(created_at), EXISTS (SELECT FROM widget_secrets) FROM users").Scan(&since, &verification); err != nil {
 		return err
 	}
 	admin, err := s.admin(r.Context(), u.Number)
@@ -159,6 +160,6 @@ func (s *Service) me(w http.ResponseWriter, r *http.Request, u User) error {
 		EmailVerified bool           `json:"email_verified"`
 		App           map[string]any `json:"app"`
 	}{admin, map[string]*string{"type": new("avatar"), "image_url": nil}, false,
-		map[string]any{"type": "app", "id_code": compat.Workspace, "name": "Greetwell", "created_at": since.Unix(), "identity_verification": false, "timezone": "UTC"}})
+		map[string]any{"type": "app", "id_code": compat.Workspace, "name": "Greetwell", "created_at": since.Unix(), "identity_verification": verification, "timezone": "UTC"}})
 	return nil
 }

@@ -3,6 +3,21 @@
 This page is for whoever runs Greetwell. It isn't legal advice: which rules apply to you, and what you must keep, is for
 you to find out.
 
+## The website widget
+
+Opening a page or the widget creates no contact and saves nothing new in the browser. On first opening, the widget
+checks any stored visitor secret or signed-in user's token. It uses no cookies. Chat isn't available yet.
+
+When a visitor first writes, the widget saves a random secret in your site's `localStorage`. Each origin has its own
+storage. Scripts on that origin can read the secret. If storage is unavailable, the widget keeps it only on that page.
+The server keeps only a hash. The secret works for 90 days after the last recorded use, updated at most once an hour.
+The browser can forget sooner. Expiry leaves the conversations in the inbox and can leave the old secret in the
+browser until the widget checks it again.
+
+For [signed-in users](widget-identity.md), the widget keeps the token only in memory. When the visitor's conversations
+move to a user, the visitor secret stops working. Call `Greetwell('shutdown')` at sign-out to clear the widget and
+ask the server to forget any visitor secret.
+
 ## "Send me everything you have about me"
 
 Open the contact, then **More actions → Export data**. You get a ZIP file with the contact's details, their conversations
@@ -11,6 +26,7 @@ and files. `conversations.html` is for reading, the `.json` files are for progra
 - **Private notes** are only in it if you tick the box, in the folder `private/`. Read them before you pass the file on:
   they may name other people. Otherwise `contact.json` says how many were left out.
 - **Other customers'** messages are left out, and the file says how many. What your team wrote is in it, and may quote them.
+- The export lists when each visitor session was last used. It leaves out secrets and their hashes.
 - A download that breaks off gives no usable file. Start it again.
 
 This needs the permission "Export contacts". Only administrators have it at first.
@@ -23,6 +39,9 @@ Open the contact, then **More actions → Delete**. It shows what goes before yo
 - In conversations with others, the contact's texts and files are removed. What your team wrote stays, even if it quotes them.
 - The log keeps the contact's id, the ids of those merged into it, who deleted it and when. Nothing else stays in the database.
 - Emails that were sent and files that were downloaded are out of reach.
+
+Deleting a contact ends their visitor sessions. It doesn't delete their account on your site. Delete that account
+there too if they asked you to. If your site still signs tokens for them, writing again creates a new, empty contact.
 
 ## Old conversations
 
