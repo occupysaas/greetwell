@@ -481,6 +481,8 @@
   "logAction.token_deleted": "API token deleted",
   "logAction.widget_changed": "Website widget settings changed",
   "logAction.widget_secret_created": "Widget signing secret created",
+  "logAction.network_blocked": "Network blocked",
+  "logAction.network_unblocked": "Network unblocked",
   "logAction.widget_secret_deleted": "Widget signing secret deleted",
   "logField.accent_color": "Accent color",
   "logField.active": "Can sign in",

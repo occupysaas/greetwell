@@ -66,7 +66,7 @@ var unlogged = []string{
 	"POST /api/greetwell/1/session", "DELETE /api/greetwell/1/session", "PUT /admins/{admin_id}/away",
 	"PUT /api/greetwell/1/presence/{id}", "DELETE /api/greetwell/1/presence/{id}",
 	"POST /contacts", "POST /contacts/search", "PUT /contacts/{contact_id}", "POST /contacts/{contact_id}/archive", "POST /contacts/{contact_id}/unarchive",
-	"POST /contacts/{contact_id}/block", "DELETE /api/greetwell/1/contacts/{id}/block", "POST /contacts/{contact_id}/companies",
+	"POST /contacts/{contact_id}/block", "POST /contacts/{contact_id}/companies",
 	"DELETE /contacts/{contact_id}/companies/{company_id}", "POST /contacts/{contact_id}/notes",
 	"POST /companies", "POST /companies/list", "PUT /companies/{company_id}", "POST /api/greetwell/1/companies",
 	"POST /conversations", "POST /conversations/search", "PUT /conversations/{conversation_id}", "POST /conversations/{conversation_id}/reply",
@@ -101,6 +101,7 @@ func TestLog(t *testing.T) {
 	firm, talk, other := ada.company("lake"), ada.begin(rosa, "Hello"), ada.begin(rosa, "Bye")
 	role := as[api.Role](ada.want(201, "POST", rolesPath, `{"name":"Reader","conversations":"own","permissions":["see_contacts"]}`)).at("id").(string)
 	equal(t, "role", ada.newest(), "role_added Reader; conversations: - > own; permissions: - > see_contacts")
+	visitorID, _ := ada.writer()
 	var team, token, mb, signingKey string
 	done := map[string]bool{"POST " + own + "/roles": true}
 	source := ada.want(200, "GET", "/conversations/"+talk, "").at("source", "id").(string)
@@ -134,6 +135,13 @@ func TestLog(t *testing.T) {
 		}, "text_redacted"},
 		{"DELETE /conversations/{conversation_id}", func() { ada.want(200, "DELETE", "/conversations/"+other, "") }, "conversation_deleted"},
 		{"PUT " + own + "/retention", func() { ada.want(200, "PUT", retentionPath, `{"days":365}`) }, "retention_changed; days: - > 365"},
+		{"POST " + own + "/contacts/{id}/block", func() { ada.blockNetwork(visitorID) }, "network_blocked"},
+		{"DELETE " + own + "/contacts/{id}/block", func() { ada.want(204, "DELETE", blockPath(visitorID), "") }, "network_unblocked"},
+		{"POST " + own + "/contacts/{id}/block", func() { ada.blockNetwork(visitorID) }, "network_blocked"},
+		{"DELETE " + networksPath + "/{id}", func() {
+			id := ada.want(200, "GET", networksPath, "").at("networks", 0, "id").(string)
+			ada.want(204, "DELETE", networksPath+"/"+id, "")
+		}, "network_unblocked"},
 		{"PUT " + own + "/widget/settings", func() {
 			ada.want(200, "PUT", widgetPath, `{"enabled":true,"accent_color":"#0055aa","background_color":"#ffffff","position":"left","horizontal_padding":20,"vertical_padding":20,"title":"Support","greeting":"Hi! How can we help?","default_language":"en","languages":["en","de","fr","pt-BR","he"],"allowed_origins":[],"intercom_compat":false}`)
 		}, "widget_changed; accent_color: #1a56db > #0055aa; position: right > left"},

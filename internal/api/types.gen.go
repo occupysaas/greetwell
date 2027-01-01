@@ -255,6 +255,8 @@ const (
 	LogActionMailboxAdded         LogAction = "mailbox_added"
 	LogActionMailboxChanged       LogAction = "mailbox_changed"
 	LogActionMailboxDeleted       LogAction = "mailbox_deleted"
+	LogActionNetworkBlocked       LogAction = "network_blocked"
+	LogActionNetworkUnblocked     LogAction = "network_unblocked"
 	LogActionPersonAdded          LogAction = "person_added"
 	LogActionPersonChanged        LogAction = "person_changed"
 	LogActionRetentionChanged     LogAction = "retention_changed"
@@ -292,6 +294,10 @@ func (e LogAction) Valid() bool {
 	case LogActionMailboxChanged:
 		return true
 	case LogActionMailboxDeleted:
+		return true
+	case LogActionNetworkBlocked:
+		return true
+	case LogActionNetworkUnblocked:
 		return true
 	case LogActionPersonAdded:
 		return true
@@ -3446,6 +3452,9 @@ type ContactDetails struct {
 
 	// Duplicates At most 20 other contacts with the same email address.
 	Duplicates []ContactSummary `json:"duplicates"`
+
+	// Network Opaque mark for the most recent visitor network, valid for 24 hours after the last message.
+	Network *string `json:"network"`
 }
 
 // ContactSummary defines model for ContactSummary.
@@ -4566,6 +4575,27 @@ type WidgetMessageFrom string
 
 // WidgetMessageKind defines model for WidgetMessage.Kind.
 type WidgetMessageKind string
+
+// WidgetNetworks defines model for WidgetNetworks.
+type WidgetNetworks struct {
+	Hidden   bool `json:"hidden"`
+	Networks []struct {
+		Blocks []struct {
+			By      *string `json:"by"`
+			Contact *struct {
+				Id   string  `json:"id"`
+				Name *string `json:"name,omitempty"`
+			} `json:"contact"`
+
+			// Until Unix time in seconds.
+			Until int64 `json:"until"`
+		} `json:"blocks"`
+		Id string `json:"id"`
+
+		// Until Unix time in seconds.
+		Until int64 `json:"until"`
+	} `json:"networks"`
+}
 
 // WidgetOption defines model for WidgetOption.
 type WidgetOption struct {
@@ -7157,6 +7187,11 @@ type FindContactsParams struct {
 // FindContactsParamsView defines parameters for FindContacts.
 type FindContactsParamsView string
 
+// BlockAppContactJSONBody defines body for BlockAppContact for application/json ContentType.
+type BlockAppContactJSONBody struct {
+	Network *string `json:"network,omitempty"`
+}
+
 // ExportContactParams defines parameters for ExportContact.
 type ExportContactParams struct {
 	Notes    *bool   `form:"notes,omitempty" json:"notes,omitempty"`
@@ -7622,6 +7657,9 @@ type SetAwayAdminJSONRequestBody SetAwayAdminJSONBody
 
 // AddCompanyJSONRequestBody defines body for AddCompany for application/json ContentType.
 type AddCompanyJSONRequestBody = NewCompany
+
+// BlockAppContactJSONRequestBody defines body for BlockAppContact for application/json ContentType.
+type BlockAppContactJSONRequestBody BlockAppContactJSONBody
 
 // AddHelpArticleJSONRequestBody defines body for AddHelpArticle for application/json ContentType.
 type AddHelpArticleJSONRequestBody = SaveHelpArticle

@@ -481,6 +481,8 @@
   "logAction.token_deleted": "Token de API excluído",
   "logAction.widget_changed": "Configurações do widget de site alteradas",
   "logAction.widget_secret_created": "Chave de assinatura do widget criada",
+  "logAction.network_blocked": "Rede bloqueada",
+  "logAction.network_unblocked": "Rede desbloqueada",
   "logAction.widget_secret_deleted": "Chave de assinatura do widget excluída",
   "logField.accent_color": "Cor de destaque",
   "logField.active": "Pode entrar",

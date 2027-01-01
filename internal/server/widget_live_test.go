@@ -290,7 +290,7 @@ func TestVisitorStreamEnds(t *testing.T) {
 		case "merged":
 			s.visit(200, "POST", s.widgetToken(`"user_id":"joined"`), fmt.Sprintf(`{"visitor":%q}`, v.key))
 		case "blocked":
-			s.exec("UPDATE contacts SET blocked=true WHERE id=$1", lead)
+			ada.want(204, "POST", blockPath(lead), `{}`)
 		}
 		select {
 		case <-w.done:

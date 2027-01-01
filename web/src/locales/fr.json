@@ -481,6 +481,8 @@
   "logAction.token_deleted": "Jeton d’API supprimé",
   "logAction.widget_changed": "Réglages du widget web modifiés",
   "logAction.widget_secret_created": "Clé de signature du widget créée",
+  "logAction.network_blocked": "Réseau bloqué",
+  "logAction.network_unblocked": "Réseau débloqué",
   "logAction.widget_secret_deleted": "Clé de signature du widget supprimée",
   "logField.accent_color": "Couleur d’accent",
   "logField.active": "Peut se connecter",

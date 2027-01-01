@@ -186,7 +186,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
+        /** Block a contact and optionally stop new visitors from the same network for 24 hours */
+        post: operations["blockAppContact"];
         /** Let a blocked contact write again */
         delete: operations["unblockContact"];
         options?: never;
@@ -800,6 +801,40 @@ export interface paths {
         post?: never;
         /** Delete a signing secret for the widget */
         delete: operations["deleteWidgetSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/widget/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active network blocks for administrators */
+        get: operations["listWidgetNetworks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/greetwell/1/widget/networks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Lift all active blocks on the network of this block */
+        delete: operations["liftWidgetNetwork"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2585,6 +2620,8 @@ export interface components {
             blocked: boolean;
             /** @description At most 20 other contacts with the same email address. */
             duplicates: components["schemas"]["ContactSummary"][];
+            /** @description Opaque mark for the most recent visitor network, valid for 24 hours after the last message. */
+            network: string | null;
         };
         CompanySummary: {
             id: string;
@@ -2970,7 +3007,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed" | "mailbox_added" | "mailbox_changed" | "mailbox_deleted" | "widget_changed" | "widget_secret_created" | "widget_secret_deleted";
+        LogAction: "contact_exported" | "contact_deleted" | "contact_merged" | "conversation_deleted" | "conversations_expired" | "text_redacted" | "company_deleted" | "person_added" | "person_changed" | "role_added" | "role_changed" | "role_deleted" | "team_added" | "team_changed" | "team_deleted" | "token_created" | "token_deleted" | "retention_changed" | "mailbox_added" | "mailbox_changed" | "mailbox_deleted" | "widget_changed" | "widget_secret_created" | "widget_secret_deleted" | "network_blocked" | "network_unblocked";
         /** @description Something that a teammate, the command line or the server did. */
         LogEntry: {
             id: string;
@@ -3225,6 +3262,29 @@ export interface components {
             languages: ("en" | "de" | "fr" | "pt-BR" | "he")[];
             allowed_origins: string[];
             intercom_compat: boolean;
+        };
+        WidgetNetworks: {
+            hidden: boolean;
+            networks: {
+                id: string;
+                /**
+                 * Format: int64
+                 * @description Unix time in seconds.
+                 */
+                until: number;
+                blocks: {
+                    contact: {
+                        id: string;
+                        name?: string;
+                    } | null;
+                    by: string | null;
+                    /**
+                     * Format: int64
+                     * @description Unix time in seconds.
+                     */
+                    until: number;
+                }[];
+            }[];
         };
         WidgetSettings: {
             enabled: boolean;
@@ -5454,6 +5514,77 @@ export interface operations {
             };
             /** @description There is nothing with this id. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    blockAppContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    network?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is nothing with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description network_changed. Nothing was blocked. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8137,6 +8268,91 @@ export interface operations {
             };
         };
     };
+    listWidgetNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks grouped by the newest block id, with the latest expiry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetNetworks"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    liftWidgetNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is nothing with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getWidgetSettings: {
         parameters: {
             query?: never;
@@ -8336,7 +8552,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Site not allowed or contact blocked. */
+            /** @description Site not allowed, or contact or network blocked. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10487,7 +10703,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Site not allowed or contact blocked. */
+            /** @description Site not allowed, or contact or network blocked. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10712,7 +10928,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Site not allowed or contact blocked. */
+            /** @description Site not allowed, or contact or network blocked. */
             403: {
                 headers: {
                     [name: string]: unknown;

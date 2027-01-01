@@ -1,6 +1,7 @@
 package widgetauth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -106,6 +107,13 @@ func (s *Service) createVisitor(w http.ResponseWriter, r *http.Request) error {
 	sum := sha256.Sum256([]byte(secret))
 	ctx := r.Context()
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		stopped, err := Stopped(ctx, tx, network, "")
+		if err != nil {
+			return err
+		}
+		if stopped {
+			return httpapi.Fail(403, "blocked")
+		}
 		id, err := contacts.NewVisitor(ctx, tx)
 		if err != nil {
 			return err
@@ -137,4 +145,15 @@ func (s *Service) forget(w http.ResponseWriter, r *http.Request, v Visitor) erro
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// Stopped exempts only participants of widget chats that predate the block.
+func Stopped(ctx context.Context, tx pgx.Tx, network []byte, contact string) (bool, error) {
+	if len(network) == 0 {
+		return false, nil
+	}
+	var stopped bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM network_blocks b WHERE b.network=$1 AND b.until>now()
+		AND NOT EXISTS(SELECT FROM conversations c WHERE `+Conversations("c", 2)+` AND c.created_at<b.since))`, network, contact).Scan(&stopped)
+	return stopped, err
 }

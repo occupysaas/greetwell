@@ -78,6 +78,8 @@ type Service struct {
 
 // Routes registers the widget endpoints on mux.
 func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+auth.Path+"/widget/networks", s.Auth.RequireAdministrator(s.networks))
+	mux.HandleFunc("DELETE "+auth.Path+"/widget/networks/{id}", s.Auth.RequireAdministrator(s.lift))
 	mux.HandleFunc("GET "+auth.Path+"/widget/settings", s.Auth.RequireAdministrator(s.show))
 	mux.HandleFunc("PUT "+auth.Path+"/widget/settings", s.Auth.RequireAdministrator(s.change))
 	mux.HandleFunc("GET /widget/config", httpapi.Handle(s.publicConfig))

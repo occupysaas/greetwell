@@ -35,6 +35,8 @@ const (
 	TokenDeleted  Action = "token_deleted"
 
 	RetentionChanged    Action = "retention_changed"
+	NetworkBlocked      Action = "network_blocked"
+	NetworkUnblocked    Action = "network_unblocked"
 	WidgetChanged       Action = "widget_changed"
 	WidgetSecretCreated Action = "widget_secret_created"
 	WidgetSecretDeleted Action = "widget_secret_deleted"
@@ -46,7 +48,7 @@ const (
 // kinds are what one can narrow the log down to.
 var kinds = map[string][]Action{
 	"data":     {ContactExported, ContactDeleted, ContactMerged, ConversationDeleted, ConversationsExpired, TextRedacted, CompanyDeleted},
-	"access":   {PersonAdded, PersonChanged, RoleAdded, RoleChanged, RoleDeleted, TeamAdded, TeamChanged, TeamDeleted, TokenCreated, TokenDeleted},
+	"access":   {NetworkBlocked, NetworkUnblocked, PersonAdded, PersonChanged, RoleAdded, RoleChanged, RoleDeleted, TeamAdded, TeamChanged, TeamDeleted, TokenCreated, TokenDeleted},
 	"settings": {RetentionChanged, MailboxAdded, MailboxChanged, MailboxDeleted, WidgetChanged, WidgetSecretCreated, WidgetSecretDeleted},
 }
 

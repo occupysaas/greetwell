@@ -89,6 +89,7 @@ export const seed = () => {
     contacts: people,
     archived: new Set<string>(),
     blocked: new Set<string>(),
+    networks: [] as Schemas['WidgetNetworks']['networks'],
     companies: companies(),
     /** Which contact is in which company. */
     links: [{ contact: contactId(1), company: '501' }, { contact: contactId(2), company: '501' }],

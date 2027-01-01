@@ -54,6 +54,7 @@ const companiesOf = (state: State, id: string) => state.companies.filter((c) => 
 const peopleOf = (state: State, id: string) => state.contacts.filter((c) => !state.archived.has(c.id) && state.links.some((l) => l.company === id && l.contact === c.id))
 const usersOf = (state: State, id: string) => peopleOf(state, id).filter((c) => c.role === 'user').length
 const showCompany = (state: State, company: Company): Company => ({ ...company, user_count: usersOf(state, company.id) })
+const networkMark = (c: Contact) => c.role === 'lead' ? 'mark-' + c.id : null
 const summary = (state: State, c: Contact) => ({ id: c.id, role: c.role as 'user' | 'lead', name: c.name ?? null, email: c.email || null, phone: c.phone ?? null, archived: state.archived.has(c.id), blocked: state.blocked.has(c.id) })
 const short = (c: Contact) => ({ type: 'contact' as const, id: c.id, external_id: c.external_id })
 /** Each word of the search is in one of the texts. */
@@ -61,6 +62,9 @@ const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]
   (query.get('q') ?? '').toLowerCase().split(/\s+/).every((word) => texts.some((text) => text?.toLowerCase().includes(word)))
 /** Everything about a contact but the contact. */
 function forget(state: State, id: string) {
+  for (const group of state.networks) {
+    for (const block of group.blocks) if (block.contact?.id === id) block.contact = null
+  }
   state.contacts = state.contacts.filter((c) => c.id !== id)
   state.links = state.links.filter((l) => l.contact !== id)
   state.notes = state.notes.filter((n) => n.contact.id !== id)
@@ -259,8 +263,26 @@ export const handlers: Handlers = {
     state.blocked.add(contact.id)
     return { ...short(contact), blocked: true }
   },
+  blockAppContact: ({ state, params, body }) => {
+    const contact = find(state.contacts, params.id)
+    if (body.network !== undefined) {
+      if (body.network !== networkMark(contact)) throw new ApiError(409, 'network_changed')
+      const until = now() + 86400
+      state.networks = state.networks.filter((group) => group.blocks[0]?.contact?.id !== contact.id)
+      state.networks.unshift({ id: String(state.nextId++), until, blocks: [{ contact: { id: contact.id, name: contact.name ?? undefined }, by: state.user?.name ?? null, until }] })
+    }
+    state.blocked.add(contact.id)
+    return undefined
+  },
+  listWidgetNetworks: ({ state }) => ({ hidden: false, networks: state.networks }),
+  liftWidgetNetwork: ({ state, params }) => {
+    const group = find(state.networks, params.id)
+    state.networks = state.networks.filter((item) => item !== group)
+    return undefined
+  },
   unblockContact: ({ state, params }) => {
     state.blocked.delete(find(state.contacts, params.id).id)
+    state.networks = state.networks.filter((group) => group.blocks[0]?.contact?.id !== params.id)
     return undefined
   },
   MergeContact: ({ state, body }) => {
@@ -281,7 +303,7 @@ export const handlers: Handlers = {
   getContactDetails: ({ state, params }) => {
     const contact = find(state.contacts, params.id)
     const { archived, blocked } = summary(state, contact)
-    return { archived, blocked, duplicates: state.contacts.filter((c) => c !== contact && contact.email && c.email === contact.email).map((c) => summary(state, c)) }
+    return { archived, blocked, network: networkMark(contact), duplicates: state.contacts.filter((c) => c !== contact && contact.email && c.email === contact.email).map((c) => summary(state, c)) }
   },
 
   // plugin.ts keeps the stream open.

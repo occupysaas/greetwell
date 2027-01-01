@@ -481,6 +481,8 @@
   "logAction.token_deleted": "API-Token gelöscht",
   "logAction.widget_changed": "Einstellungen des Website-Widgets geändert",
   "logAction.widget_secret_created": "Signaturschlüssel für das Widget erstellt",
+  "logAction.network_blocked": "Netzwerk gesperrt",
+  "logAction.network_unblocked": "Netzwerk entsperrt",
   "logAction.widget_secret_deleted": "Signaturschlüssel für das Widget gelöscht",
   "logField.accent_color": "Akzentfarbe",
   "logField.active": "Kann sich anmelden",

@@ -135,19 +135,11 @@ func (s *Service) appContact(w http.ResponseWriter, r *http.Request, _ auth.User
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"archived": p.archived, "blocked": p.blocked, "duplicates": append([]contactSummary{}, same...)})
-	return nil
-}
-
-func (s *Service) unblock(w http.ResponseWriter, r *http.Request, _ auth.User) error {
-	tag, err := s.DB.Exec(r.Context(), "UPDATE contacts SET blocked = false, updated_at = now() WHERE id = $1", r.PathValue("id"))
-	if err != nil {
+	var mark *string
+	if err := s.DB.QueryRow(r.Context(), "SELECT (SELECT mark FROM visitor_networks WHERE contact_id=$1 AND "+recentNetwork+")", p.id).Scan(&mark); err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return errContact
-	}
-	w.WriteHeader(http.StatusNoContent)
+	httpapi.JSON(w, http.StatusOK, map[string]any{"network": mark, "archived": p.archived, "blocked": p.blocked, "duplicates": append([]contactSummary{}, same...)})
 	return nil
 }
 

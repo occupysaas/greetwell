@@ -481,6 +481,8 @@
   "logAction.token_deleted": "אסימון API נמחק",
   "logAction.widget_changed": "הגדרות ווידג׳ט האתר שונו",
   "logAction.widget_secret_created": "נוצר מפתח חתימה לווידג׳ט",
+  "logAction.network_blocked": "הרשת נחסמה",
+  "logAction.network_unblocked": "חסימת הרשת הוסרה",
   "logAction.widget_secret_deleted": "מפתח החתימה של הווידג׳ט נמחק",
   "logField.accent_color": "צבע הדגשה",
   "logField.active": "יכולת להתחבר",

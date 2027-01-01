@@ -359,6 +359,11 @@ func store(ctx context.Context, tx pgx.Tx, p *person) error {
 	if err != nil {
 		return err
 	}
+	if p.role == "user" {
+		if _, err := tx.Exec(ctx, "DELETE FROM visitor_networks WHERE contact_id=$1", p.id); err != nil {
+			return err
+		}
+	}
 	return invalidateSegmentCounts(ctx, tx, "contact")
 }
 
