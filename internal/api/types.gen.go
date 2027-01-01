@@ -383,6 +383,7 @@ func (e NotificationChoice) Valid() bool {
 const (
 	NotificationKindAssignment NotificationKind = "assignment"
 	NotificationKindDue        NotificationKind = "due"
+	NotificationKindFlood      NotificationKind = "flood"
 	NotificationKindMention    NotificationKind = "mention"
 	NotificationKindMessage    NotificationKind = "message"
 	NotificationKindUnassigned NotificationKind = "unassigned"
@@ -394,6 +395,8 @@ func (e NotificationKind) Valid() bool {
 	case NotificationKindAssignment:
 		return true
 	case NotificationKindDue:
+		return true
+	case NotificationKindFlood:
 		return true
 	case NotificationKindMention:
 		return true
@@ -3996,17 +3999,17 @@ type Notification struct {
 	// By The colleague who did it, if it was one.
 	By *string `json:"by"`
 
-	// Conversation Its id.
-	Conversation string `json:"conversation"`
+	// Conversation Its id, or null for a flood.
+	Conversation *string `json:"conversation"`
 
-	// Count How often it happened since one looked.
+	// Count How often it happened since one looked. For a flood, the number of new anonymous chats in the last hour.
 	Count int `json:"count"`
 
 	// Customer Who the conversation is with, or who wrote.
 	Customer *string `json:"customer"`
 	Id       string  `json:"id"`
 
-	// Kind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon.
+	// Kind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon. `flood`: unusually many new chats from the widget.
 	Kind NotificationKind `json:"kind"`
 	Read bool             `json:"read"`
 }
@@ -4014,7 +4017,7 @@ type Notification struct {
 // NotificationChoice `all`: the list, the browser and email. `list`: only the list.
 type NotificationChoice string
 
-// NotificationKind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon.
+// NotificationKind `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon. `flood`: unusually many new chats from the widget.
 type NotificationKind string
 
 // NotificationSettings defines model for NotificationSettings.
@@ -4027,6 +4030,9 @@ type NotificationSettings struct {
 
 		// Due `all`: the list, the browser and email. `list`: only the list.
 		Due NotificationChoice `json:"due"`
+
+		// Flood Only for administrators.
+		Flood *NotificationChoice `json:"flood,omitempty"`
 
 		// Mention `all`: the list, the browser and email. `list`: only the list.
 		Mention NotificationChoice `json:"mention"`
@@ -4051,6 +4057,9 @@ type NotificationSettingsChange struct {
 
 		// Due `all`: the list, the browser and email. `list`: only the list.
 		Due *NotificationChoice `json:"due,omitempty"`
+
+		// Flood Only for administrators.
+		Flood *NotificationChoice `json:"flood,omitempty"`
 
 		// Mention `all`: the list, the browser and email. `list`: only the list.
 		Mention *NotificationChoice `json:"mention,omitempty"`

@@ -54,13 +54,17 @@ func (s *Service) may(h func(http.ResponseWriter, *http.Request, auth.User) erro
 
 // visible is SQL for the notifications n that u sees now. $1 must be their number.
 func visible(u auth.User) string {
-	return "n.person = $1 AND EXISTS (SELECT FROM conversations c WHERE c.id = n.conversation_id AND " + u.Access.ConversationsSQL("c", u.Number) + ")"
+	condition := "EXISTS (SELECT FROM conversations c WHERE c.id = n.conversation_id AND " + u.Access.ConversationsSQL("c", u.Number) + ")"
+	if u.Administrator {
+		condition += " OR n.kind = 'flood'"
+	}
+	return "n.person = $1 AND (" + condition + ")"
 }
 
 type item struct {
-	ID           string `json:"id"`
-	Kind         string `json:"kind"`
-	Conversation string `json:"conversation"`
+	ID           string  `json:"id"`
+	Kind         string  `json:"kind"`
+	Conversation *string `json:"conversation"`
 	// Customer is who the conversation is with.
 	Customer *string `json:"customer"`
 	// By is the colleague who did it. A customer or Greetwell itself isn't one.
@@ -102,7 +106,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	}
 	rows, err := s.DB.Query(r.Context(), `SELECT n.id, (n.created_at AT TIME ZONE 'UTC')::text, n.kind, n.conversation_id::text, `+customerSQL+`, a.name, n.count, n.created_at, n.read_at IS NOT NULL, n.alert
 		FROM (SELECT n.* FROM notifications n WHERE `+condition+` ORDER BY n.created_at DESC, n.id DESC LIMIT `+strconv.Itoa(page+1)+`) n
-		JOIN conversation_parts p ON p.id = n.part_id LEFT JOIN users a ON a.number = p.admin
+		LEFT JOIN conversation_parts p ON p.id = n.part_id LEFT JOIN users a ON a.number = p.admin
 		ORDER BY n.created_at DESC, n.id DESC`, args...)
 	if err != nil {
 		return err
@@ -190,7 +194,8 @@ func (s *Service) readUpTo(w http.ResponseWriter, r *http.Request, u auth.User) 
 		return httpapi.Invalid(map[string]string{"upTo": "There is no such notification."})
 	}
 	if _, err := s.DB.Exec(r.Context(), `UPDATE notifications n SET read_at = now(), email_at = NULL FROM notifications last
-		WHERE last.id = $2 AND n.person = $1 AND n.read_at IS NULL AND (n.created_at, n.id) <= (last.created_at, last.id)`, u.Number, id); err != nil {
+		WHERE last.id = $2 AND n.person = $1 AND n.read_at IS NULL AND (n.created_at, n.id) <= (last.created_at, last.id)
+			AND (n.kind <> 'flood' OR $3)`, u.Number, id, u.Administrator); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -199,9 +204,6 @@ func (s *Service) readUpTo(w http.ResponseWriter, r *http.Request, u auth.User) 
 
 func (s *Service) settings(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	choices := map[string]string{}
-	for _, kind := range kinds {
-		choices[kind] = usual(kind)
-	}
 	var made map[string]string
 	var emails bool
 	var language *string
@@ -209,8 +211,11 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, u auth.User) 
 		FROM users WHERE number = $1`, u.Number).Scan(&emails, &language, &made); err != nil {
 		return err
 	}
-	for kind, choice := range made {
-		choices[kind] = choice
+	for _, kind := range kindsFor(u) {
+		choices[kind] = usual(kind)
+		if choice, ok := made[kind]; ok {
+			choices[kind] = choice
+		}
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"choices": choices, "emails": emails, "language": language, "canEmail": s.Email})
 	return nil
@@ -226,6 +231,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return err
 	}
+	kinds := kindsFor(u)
 	wrong := map[string]string{}
 	for kind, choice := range body.Choices {
 		if !slices.Contains(kinds, kind) {

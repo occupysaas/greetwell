@@ -2898,20 +2898,20 @@ export interface components {
             email: string;
         };
         /**
-         * @description `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon.
+         * @description `assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon. `flood`: unusually many new chats from the widget.
          * @enum {string}
          */
-        NotificationKind: "assignment" | "mention" | "message" | "unassigned" | "due";
+        NotificationKind: "assignment" | "mention" | "message" | "unassigned" | "due" | "flood";
         Notification: {
             id: string;
             kind: components["schemas"]["NotificationKind"];
-            /** @description Its id. */
-            conversation: string;
+            /** @description Its id, or null for a flood. */
+            conversation: string | null;
             /** @description Who the conversation is with, or who wrote. */
             customer: string | null;
             /** @description The colleague who did it, if it was one. */
             by: string | null;
-            /** @description How often it happened since one looked. */
+            /** @description How often it happened since one looked. For a flood, the number of new anonymous chats in the last hour. */
             count: number;
             /** @description When it happened last, in seconds since 1970. */
             at: number;
@@ -2930,6 +2930,8 @@ export interface components {
                 mention: components["schemas"]["NotificationChoice"];
                 message: components["schemas"]["NotificationChoice"];
                 unassigned: components["schemas"]["NotificationChoice"];
+                /** @description Only for administrators. */
+                flood?: components["schemas"]["NotificationChoice"];
                 due: components["schemas"]["NotificationChoice"];
             };
             emails: boolean;
@@ -2945,6 +2947,8 @@ export interface components {
                 mention?: components["schemas"]["NotificationChoice"];
                 message?: components["schemas"]["NotificationChoice"];
                 unassigned?: components["schemas"]["NotificationChoice"];
+                /** @description Only for administrators. */
+                flood?: components["schemas"]["NotificationChoice"];
                 due?: components["schemas"]["NotificationChoice"];
             };
             emails?: boolean;

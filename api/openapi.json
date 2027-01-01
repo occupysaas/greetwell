@@ -14052,9 +14052,10 @@
           "mention",
           "message",
           "unassigned",
-          "due"
+          "due",
+          "flood"
         ],
-        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon."
+        "description": "`assignment`: one got the conversation. `mention`: a colleague named one in a note. `message`: a customer wrote in a conversation that one has. `unassigned`: a customer wrote in one that nobody has. `due`: a response target is due soon. `flood`: unusually many new chats from the widget."
       },
       "Notification": {
         "type": "object",
@@ -14077,8 +14078,11 @@
             "$ref": "#/components/schemas/NotificationKind"
           },
           "conversation": {
-            "type": "string",
-            "description": "Its id."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its id, or null for a flood."
           },
           "customer": {
             "type": [
@@ -14096,7 +14100,7 @@
           },
           "count": {
             "type": "integer",
-            "description": "How often it happened since one looked."
+            "description": "How often it happened since one looked. For a flood, the number of new anonymous chats in the last hour."
           },
           "at": {
             "type": "integer",
@@ -14151,6 +14155,10 @@
               "unassigned": {
                 "$ref": "#/components/schemas/NotificationChoice"
               },
+              "flood": {
+                "description": "Only for administrators.",
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
               "due": {
                 "$ref": "#/components/schemas/NotificationChoice"
               }
@@ -14190,6 +14198,10 @@
                 "$ref": "#/components/schemas/NotificationChoice"
               },
               "unassigned": {
+                "$ref": "#/components/schemas/NotificationChoice"
+              },
+              "flood": {
+                "description": "Only for administrators.",
                 "$ref": "#/components/schemas/NotificationChoice"
               },
               "due": {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fresh } from './popups'
-import { noticeText, type Notice } from './text'
+import { noticeLink, noticeText, type Notice } from './text'
 
 const notice = (more: Partial<Notice>): Notice => ({ id: '1', kind: 'message', conversation: '7', customer: 'Rosa', by: null, count: 1, at: 1, read: false, alert: true, ...more })
 
@@ -19,4 +19,12 @@ describe('notifications', () => {
     expect(noticeText(notice({ kind: 'assignment' }))).toBe('You got the conversation with Rosa')
     expect(noticeText(notice({ customer: null, kind: 'unassigned' }))).toContain('nobody has the conversation')
   })
+})
+
+it('opens Team on Widget for a flood in the list or a pop-up', () => {
+  const flood = notice({ id: '2', kind: 'flood', conversation: null, customer: null, count: 73 })
+  expect(fresh([notice({}), flood], {})).toEqual([notice({}), flood])
+  expect(noticeText(flood)).toBe('Unusually many new chats from the widget: 73 in the last hour')
+  expect(noticeLink(flood)).toEqual({ path: '/team', query: { tab: 'widget' } })
+  expect(noticeLink(notice({}))).toEqual({ path: '/inbox', query: { assignee: 'any', conversation: '7' } })
 })

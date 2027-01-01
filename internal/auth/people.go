@@ -229,6 +229,12 @@ func (s *Service) changePerson(w http.ResponseWriter, r *http.Request, u User) e
 		} else if err != nil {
 			return err
 		}
+		// A change of administrator can hide or reveal floods in an open tab.
+		if before.administrator != body.Administrator {
+			if _, err := tx.Exec(ctx, "SELECT pg_notify('greetwell', 'notification:' || $1::bigint)", number); err != nil {
+				return err
+			}
+		}
 		if !body.Active {
 			return signOutEverywhere(ctx, tx, u.Actor(), id, true)
 		}

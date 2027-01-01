@@ -152,17 +152,20 @@ func (e Emails) message(ctx context.Context, b *batch) (m mail.Message, send boo
 		return m, false, err
 	}
 	type news struct {
-		id, conversation int64
-		kind             string
-		count            int
-		customer, by     *string
+		id           int64
+		conversation *int64
+		kind         string
+		count        int
+		customer, by *string
 	}
 	var found []news
 	if e.Mail != nil && people != "" {
 		rows, err := e.DB.Query(ctx, `SELECT u.email, coalesce(u.language, ''), n.id, n.conversation_id, n.kind, n.count, `+customerSQL+`, a.name
-			FROM notifications n JOIN conversations c ON c.id = n.conversation_id CROSS JOIN LATERAL `+people+` v (person, sees)
-			JOIN users u ON u.number = v.person JOIN conversation_parts p ON p.id = n.part_id LEFT JOIN users a ON a.number = p.admin
-			WHERE n.id = ANY($1) AND n.read_at IS NULL AND n.person = v.person AND v.sees AND u.emails AND NOT u.away AND n.created_at > $2
+			FROM notifications n LEFT JOIN conversations c ON c.id = n.conversation_id CROSS JOIN LATERAL `+people+` v (person, sees)
+			JOIN users u ON u.number = v.person LEFT JOIN conversation_parts p ON p.id = n.part_id LEFT JOIN users a ON a.number = p.admin
+			WHERE n.id = ANY($1) AND n.read_at IS NULL AND n.person = v.person AND u.active
+				AND CASE WHEN n.kind = 'flood' THEN u.administrator ELSE v.sees END
+				AND u.emails AND NOT u.away AND n.created_at > $2
 				AND CASE WHEN n.kind IN ('assignment', 'message') THEN c.assignee = n.person WHEN n.kind = 'unassigned' THEN c.assignee IS NULL
 					WHEN n.kind = 'due' THEN c.assignee = n.person OR (c.assignee IS NULL AND EXISTS (SELECT FROM team_members m WHERE m.team = c.team AND m.person = n.person)) ELSE true END
 				AND `+choiceSQL("n.person", "n.kind")+` = 'all'
@@ -200,8 +203,11 @@ func (e Emails) message(ctx context.Context, b *batch) (m mail.Message, send boo
 	for i, n := range found {
 		b.ids = append(b.ids, n.id)
 		if i < shown {
-			m.Items = append(m.Items, mail.Item{Text: phrase(m.Language, n.kind, n.count, n.customer, n.by),
-				Link: fmt.Sprintf("%s%s/inbox?assignee=any&conversation=%d", e.Site, auth.AppPath, n.conversation)})
+			link := e.Site + auth.AppPath + "/team?tab=widget"
+			if n.conversation != nil {
+				link = fmt.Sprintf("%s%s/inbox?assignee=any&conversation=%d", e.Site, auth.AppPath, *n.conversation)
+			}
+			m.Items = append(m.Items, mail.Item{Text: phrase(m.Language, n.kind, n.count, n.customer, n.by), Link: link})
 		}
 	}
 	m.ID = "notification-" + strconv.FormatInt(found[0].id, 10)

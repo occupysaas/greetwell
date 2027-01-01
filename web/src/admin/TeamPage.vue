@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { useDelayed } from '../contacts/delayed'
@@ -28,7 +29,16 @@ import WidgetSettings from './WidgetSettings.vue'
 // Who works here, in which teams, and what each role may do. Only for administrators.
 const { t } = useI18n()
 const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
 const tab = ref<string>('people')
+// A flood notice can open the widget even when Team is already open.
+watch(() => route.query.tab, (value) => {
+  if (value === 'widget') tab.value = 'widget'
+}, { immediate: true })
+watch(tab, (value) => {
+  if (value !== 'widget' && route.query.tab === 'widget') void router.replace({ query: { ...route.query, tab: undefined } })
+})
 useTabs(() => [{ key: 'people', label: t('team.people') }, { key: 'teams', label: t('team.teams') }, { key: 'roles', label: t('team.roles') }, { key: 'times', label: t('times.title') }, { key: 'attributes', label: t('c2.tabTitle') }, { key: 'privacy', label: t('privacy.title') }, { key: 'log', label: t('log.title') }, { key: 'widget', label: t('widget.title') }], tab)
 
 const typed = ref('')
