@@ -6,6 +6,7 @@ import { api, type Schemas } from '../api/client'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
+import BlockedNetworks from './BlockedNetworks.vue'
 import WidgetForm from './WidgetForm.vue'
 import WidgetSecrets from './WidgetSecrets.vue'
 
@@ -85,6 +86,7 @@ async function copySnippet() {
     </section>
 
     <WidgetSecrets />
+    <BlockedNetworks />
     <WidgetForm v-model:open="editing" :settings="settings" @saved="load" />
   </template>
 </template>
