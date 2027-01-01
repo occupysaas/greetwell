@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -42,7 +44,8 @@ func visitorPart(body api.WidgetReply) (part, error) {
 			return p, badMessage
 		}
 		total := 0
-		for _, upload := range *body.Files {
+		var rejected []string
+		for i, upload := range *body.Files {
 			data, err := base64.StdEncoding.DecodeString(upload.Data)
 			total += len(data)
 			if err != nil || total > files.LargestTogether {
@@ -52,7 +55,13 @@ func visitorPart(body api.WidgetReply) (part, error) {
 			if err != nil {
 				return p, badMessage
 			}
+			if files.Program(upload.Name, data) {
+				rejected = append(rejected, strconv.Itoa(i))
+			}
 			p.files = append(p.files, f)
+		}
+		if len(rejected) != 0 {
+			return p, &httpapi.Error{Status: 400, Message: "program", Fields: map[string]string{"files": strings.Join(rejected, ",")}}
 		}
 	}
 	if body.Choice != nil {
@@ -126,7 +135,10 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, v widgetauth.Visi
 		return err
 	}
 	p, err := visitorPart(body)
-	if err != nil || (id == 0 && p.choice != nil) {
+	if err != nil {
+		return err
+	}
+	if id == 0 && p.choice != nil {
 		return badMessage
 	}
 	ctx := r.Context()

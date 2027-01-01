@@ -453,3 +453,11 @@ it('trims whitespace around a token from the endpoint', async () => {
   await createIdentity({ baseUrl, userJwt: async () => ' ' + token + '\n' }).request(path)
   expect(auth(0)).toBe('Bearer ' + token)
 })
+
+it('distinguishes a blocked visitor from other forbidden requests', async () => {
+  const id = createIdentity({ baseUrl })
+  send.mockResolvedValueOnce(denied('forbidden', 403)).mockResolvedValueOnce(denied('blocked', 403))
+  await expect(id.begin()).rejects.toThrow()
+  await expect(id.begin()).rejects.toMatchObject({ code: 'blocked' })
+  expect(id.available).toBe(false)
+})

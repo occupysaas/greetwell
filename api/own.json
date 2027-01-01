@@ -7141,7 +7141,7 @@
             }
           },
           "400": {
-            "description": "Invalid request.",
+            "description": "Invalid request. For programs, error.message is program and error.fields.files lists zero-based file positions separated by commas.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7428,7 +7428,7 @@
             }
           },
           "400": {
-            "description": "Invalid request.",
+            "description": "Invalid request. For programs, error.message is program and error.fields.files lists zero-based file positions separated by commas.",
             "content": {
               "application/json": {
                 "schema": {

@@ -8,7 +8,8 @@ type Message = Schema['WidgetMessage']
 type Draft = { text?: string, files?: File[], choice?: string, email?: string }
 type Pending = Draft & { sentId: string, status: 'sending' | 'failed', files: File[], id?: never }
 type List = { chats: Schema['WidgetChat'][], more: boolean, address: Schema['WidgetAddress'] }
-type Problem = { code: string, retryAt?: number }
+type Problem = { code: string, retryAt?: number, fields?: Record<string, string> }
+type Returned = { text: string, files: File[], rejected: string[], email?: string }
 
 export interface ChatState extends List {
   away?: Schema['WidgetAway']
@@ -45,14 +46,15 @@ async function upload(file: File): Promise<Schema['WidgetUpload']> {
 }
 
 function limited(response: Response) {
-  return { code: 'limited', retryAt: Date.now() + Number(response.headers.get('Retry-After')) * 1000 }
+  const seconds = Number(response.headers.get('Retry-After'))
+  return { code: seconds > 3600 ? 'daily' : 'limited', retryAt: Date.now() + seconds * 1000 }
 }
 
 async function checked(response: Response) {
   if (response.ok) return response
   if (response.status === 429) throw limited(response)
-  const code = (await response.json().catch(() => null))?.error?.message
-  throw { code: code || 'failed', status: response.status }
+  const error = (await response.json().catch(() => null))?.error
+  throw { code: error?.message || 'failed', fields: error?.fields, status: response.status }
 }
 
 export type Chat = ReturnType<typeof createChat>
@@ -77,6 +79,7 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
   let target: Target = {}
   let session = 0
   const unsent = new Map<Pending, Target>()
+  const returns = new Map<string | undefined, Returned>()
   const seenThrough = new Map<string, string>()
   let view = 0
   let listing = 0
@@ -114,8 +117,8 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
   }
 
   function expired() {
-    // A failed retry must still ask before switching identities.
-    if (state.problem?.code === 'visitor_unknown') return
+    // Reopening without a secret must not dismiss a block or switch identities.
+    if (state.problem?.code === 'blocked' || state.problem?.code === 'visitor_unknown') return
     if (state.open) return problem({ code: 'visitor_unknown' })
     listing++
     checking++
@@ -402,13 +405,29 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
         change()
       } catch (error) {
         if (current !== session) return
+        const failure = error as Problem
+        if (failure?.code === 'program' && failure.fields?.files) {
+          unsent.delete(message)
+          state.messages = state.messages.filter(m => m !== message)
+          // Replies can arrive after navigation, including before a chat has an id.
+          const draft = returns.get(id) ?? { text: '', files: [], rejected: [] }
+          const positions = failure.fields.files.split(',').map(Number)
+          if (message.email) draft.email = message.email
+          draft.text = [draft.text, text].filter(Boolean).join('\n')
+          files.forEach((file, i) => {
+            if (positions.includes(i)) draft.rejected.push(file.name)
+            else draft.files.push(file)
+          })
+          returns.set(id, draft)
+          return change()
+        }
         message.status = 'failed'
-        if ((error as Problem)?.code === 'too_large') unsent.delete(message)
+        if (failure?.code === 'too_large') unsent.delete(message)
         else if (!id && destination !== target) {
           // A later queued send may start a chat of its own.
           unsent.set(message, {})
         }
-        if (state.messages.includes(message)) problem(error)
+        if (failure?.code === 'blocked' || state.messages.includes(message)) problem(error)
         else change()
       }
     })
@@ -426,6 +445,7 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
     stream.stop()
     seenThrough.clear()
     unsent.clear()
+    returns.clear()
     lastTyping = undefined
     queue = Promise.resolve()
   }
@@ -461,8 +481,14 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
       if (!document.hidden) minute = setInterval(checkUnread, 60000)
       change()
     },
+    returned() {
+      if (!state.opened || !(state.open || state.composing)) return
+      const draft = returns.get(state.open)
+      returns.delete(state.open)
+      return draft
+    },
     failed(id?: string) {
-      return [...unsent].some(([message, destination]) => destination.id === id && message.status === 'failed')
+      return returns.has(id) || [...unsent].some(([message, destination]) => destination.id === id && message.status === 'failed')
     },
     show,
     compose() {

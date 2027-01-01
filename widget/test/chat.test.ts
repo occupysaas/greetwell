@@ -676,3 +676,25 @@ it('keeps the address error across a successful page and list refresh', async ()
   await tick()
   expect(chat.state.problem?.code).toBe('limited')
 })
+
+it('returns two refused sends only in their own field, once and in order', async () => {
+  localStorage.setItem(key, 'gwv_old')
+  const chat = tab()
+  chat.opened()
+  chat.show('4')
+  for (const name of ['a', 'b']) {
+    failures.push(Response.json({ error: { message: 'program', fields: { files: '1' } } }, { status: 400 }))
+    chat.send({ text: name, files: [new File(['ok'], name), new File(['#!'], name)] })
+  }
+  chat.compose()
+  await tick()
+  expect(chat.returned()).toBeUndefined()
+  chat.show('4')
+  await tick()
+  expect(chat.state.messages).toHaveLength(0)
+  const draft = chat.returned()!
+  expect(draft.text).toBe('a\nb')
+  expect(draft.rejected).toEqual(['a', 'b'])
+  expect(await Promise.all(draft.files.map(f => f.text()))).toEqual(['ok', 'ok'])
+  expect(chat.returned()).toBeUndefined()
+})

@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/auth"
+	"github.com/occupysaas/greetwell/internal/mailbox"
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/store/storetest"
 )
@@ -382,4 +383,40 @@ func TestWidgetAbuseMigration(t *testing.T) {
 	s.exec("DELETE FROM contacts; DELETE FROM users")
 	s.visitorCheck("SELECT count(*)=0 FROM visitor_networks")
 	s.visitorCheck("SELECT contact_id IS NULL AND by IS NULL FROM network_blocks")
+}
+
+func TestWidgetRefusesPrograms(t *testing.T) {
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	v := s.chatter(s.visit(201, "POST", "", "").at("secret").(string))
+	const script = `{"name":"report.pdf","type":"text/plain","data":"IyE="}`
+	const plain = `{"name":"report.pdf","type":"text/plain","data":"YQ=="}`
+	const exe = `{"name":"a.exe","type":"text/plain","data":"YQ=="}`
+	refused := func(path, uploads, positions string) {
+		t.Helper()
+		before := s.attemptSnapshot()
+		r := v.chat(400, path, fmt.Sprintf(`{"sentId":%q,"text":"Keep","files":[%s]}`, rand.Text(), uploads))
+		equal(t, "reason", r.at("error", "message"), "program")
+		equal(t, "positions", r.at("error", "fields", "files"), positions)
+		if before != s.attemptSnapshot() {
+			t.Fatal("refusal spent a slot")
+		}
+		s.visitorCheck("SELECT count(*)=0 FROM conversation_files")
+		s.visitorCheck("SELECT count(*)=0 FROM conversation_parts WHERE body_text='Keep'")
+	}
+	refused(chatsPath, exe+","+plain+","+script, "0,2")
+	s.visitorCheck("SELECT count(*)=0 FROM conversations")
+	id := v.startChat()
+	refused(chatsPath+"/"+id+"/messages", plain+","+script, "1")
+	s.visitorCheck("SELECT count(*)=1 FROM widget_messages")
+
+	ada.talk(200, id, "reply", `{"message_type":"comment","type":"admin","admin_id":"1","body":"Here","attachment_files":[{"name":"report.pdf","content_type":"text/plain","data":"IyE="}]}`)
+	s.visitorCheck("SELECT count(*)=1 FROM conversation_files")
+	raw := "From: Sam <sam@example.com>\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n" +
+		"--x\r\nContent-Type: text/plain\r\n\r\nHere\r\n--x\r\nContent-Type: text/plain\r\n" +
+		"Content-Disposition: attachment; filename=report.pdf\r\n\r\n#!\r\n--x--\r\n"
+	mail, err := mailbox.ParseRaw([]byte(raw))
+	if err != nil || len(mail.Attachments) != 1 || string(mail.Attachments[0].Data) != "#!" {
+		t.Fatalf("email attachment missing, error %v", err)
+	}
 }

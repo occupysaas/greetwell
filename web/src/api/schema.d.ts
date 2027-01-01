@@ -10685,7 +10685,7 @@ export interface operations {
                     "application/json": components["schemas"]["WidgetSent"];
                 };
             };
-            /** @description Invalid request. */
+            /** @description Invalid request. For programs, error.message is program and error.fields.files lists zero-based file positions separated by commas. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10910,7 +10910,7 @@ export interface operations {
                     "application/json": components["schemas"]["WidgetSent"];
                 };
             };
-            /** @description Invalid request. */
+            /** @description Invalid request. For programs, error.message is program and error.fields.files lists zero-based file positions separated by commas. */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -158,7 +158,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
   let draftEmail = ''
   let shownFiles: File[] | undefined
   let offer = ''
-  let error = ''
+  let error: string | string[] = ''
   let confirm = false
   let editing = false
   let addressMode = ''
@@ -576,8 +576,22 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
         body.replaceChildren(away, notice, log, arrivals, options, closed, typing, address, files, writer)
       }
     }
+    if (writer.isConnected) {
+      const draft = chat.returned()
+      if (draft) {
+        field.value = [draft.text, field.value].filter(Boolean).join('\n')
+        selected = [...draft.files, ...selected]
+        if (draft.email) {
+          if (address.contains(email)) email.value ||= draft.email
+          else draftEmail ||= email.value || draft.email
+        }
+        error = draft.rejected
+      }
+    }
     const status = next === 'blocked' ? m.blocked : lost ? m.lost : identity.state === 'unknown' ? m.unknown
-      : error || (localOnly ? m.localOnly : problem?.retryAt ? m.limited.replace('{time}', new Date(problem.retryAt).toLocaleTimeString(format))
+      : Array.isArray(error) ? error.join(', ') + ' — ' + m.program
+      : error || (localOnly ? m.localOnly : problem?.code === 'daily' ? m.daily
+        : problem?.retryAt ? m.limited.replace('{time}', new Date(problem.retryAt).toLocaleTimeString(format))
         : problem ? m.error : '')
     if (notice.textContent !== status) notice.textContent = status
     if (next === 'blocked') return

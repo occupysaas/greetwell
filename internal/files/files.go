@@ -4,6 +4,7 @@ package files
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -45,6 +46,33 @@ var pictures = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
 
 // Picture says whether a browser may show this type rather than download it.
 func Picture(contentType string) bool { return slices.Contains(pictures, contentType) }
+
+// Program checks visitor uploads only. Teammates and email can still send programs.
+func Program(name string, data []byte) bool {
+	switch strings.ToLower(path.Ext(strings.TrimRight(cleanName(name), ". "))) {
+	case ".exe", ".com", ".scr", ".pif", ".msi", ".msp", ".bat", ".cmd", ".ps1",
+		".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".cpl",
+		".reg", ".jar", ".app", ".dmg", ".pkg", ".deb", ".rpm", ".apk", ".sh":
+		return true
+	}
+	if len(data) >= 4 {
+		switch binary.BigEndian.Uint32(data) {
+		case 0x7f454c46, 0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe:
+			return true
+		}
+	}
+	// Ordinary text can start with MZ. Check where the DOS header points.
+	if len(data) >= 64 && string(data[:2]) == "MZ" {
+		offset := int64(binary.LittleEndian.Uint32(data[60:]))
+		if offset+2 <= int64(len(data)) {
+			switch string(data[offset : offset+2]) {
+			case "PE", "NE", "LE", "LX":
+				return true
+			}
+		}
+	}
+	return bytes.HasPrefix(data, []byte("#!"))
+}
 
 // New checks a file. claimed is the type that its sender says it has.
 func New(name, claimed string, data []byte) (File, error) {
