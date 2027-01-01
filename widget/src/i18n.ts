@@ -21,6 +21,10 @@ export interface WidgetMessages {
   removed: string
   emailed: string
   closed: string
+  ticketSubmitted: string
+  ticketInProgress: string
+  ticketWaiting: string
+  ticketResolved: string
   write: string
   send: string
   attach: string
@@ -73,6 +77,10 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     removed: 'Message removed',
     emailed: 'Answered by email',
     closed: 'Chat closed',
+    ticketSubmitted: 'Submitted',
+    ticketInProgress: 'In progress',
+    ticketWaiting: 'Waiting on you',
+    ticketResolved: 'Resolved',
     write: 'Write a message',
     send: 'Send',
     attach: 'Attach files',
@@ -121,6 +129,10 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     removed: 'Nachricht entfernt',
     emailed: 'Per E-Mail beantwortet',
     closed: 'Chat beendet',
+    ticketSubmitted: 'Eingereicht',
+    ticketInProgress: 'In Bearbeitung',
+    ticketWaiting: 'Wir warten auf Ihre Antwort',
+    ticketResolved: 'Gelöst',
     write: 'Nachricht schreiben',
     send: 'Senden',
     attach: 'Dateien anhängen',
@@ -169,6 +181,10 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     removed: 'Message supprimé',
     emailed: 'Réponse par e-mail',
     closed: 'Discussion terminée',
+    ticketSubmitted: 'Envoyé',
+    ticketInProgress: 'En cours',
+    ticketWaiting: 'En attente de votre réponse',
+    ticketResolved: 'Résolu',
     write: 'Écrire un message',
     send: 'Envoyer',
     attach: 'Joindre des fichiers',
@@ -217,6 +233,10 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     removed: 'Mensagem removida',
     emailed: 'Resposta por e-mail',
     closed: 'Conversa encerrada',
+    ticketSubmitted: 'Enviado',
+    ticketInProgress: 'Em andamento',
+    ticketWaiting: 'Aguardando sua resposta',
+    ticketResolved: 'Resolvido',
     write: 'Escreva uma mensagem',
     send: 'Enviar',
     attach: 'Anexar arquivos',
@@ -265,6 +285,10 @@ export const MESSAGES: Record<LocaleCode, WidgetMessages> = {
     removed: 'ההודעה הוסרה',
     emailed: 'נשלחה תשובה בדוא״ל',
     closed: 'השיחה נסגרה',
+    ticketSubmitted: 'הוגש',
+    ticketInProgress: 'בטיפול',
+    ticketWaiting: 'ממתינים לתשובתך',
+    ticketResolved: 'נפתר',
     write: 'כתיבת הודעה',
     send: 'שליחה',
     attach: 'צירוף קבצים',
