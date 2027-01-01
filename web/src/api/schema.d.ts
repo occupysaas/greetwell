@@ -530,6 +530,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/inbox/{id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reply to the customer at the expected destination */
+        post: operations["addInboxReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/greetwell/1/inbox/{id}/seen": {
         parameters: {
             query?: never;
@@ -2728,6 +2745,7 @@ export interface components {
             clocks: components["schemas"]["ResponseClock"][];
             /** @description Tags attached to the conversation. */
             tags: components["schemas"]["InboxName"][];
+            goes: components["schemas"]["ReplyDestination"] | null;
         };
         InboxEmailPart: {
             part: string;
@@ -2824,6 +2842,19 @@ export interface components {
             /** @description Ids of teammates who see this conversation, at most 20. */
             mentions?: string[];
         };
+        NewInboxReply: {
+            /** @description Plain text. */
+            text: string;
+            files?: {
+                name: string;
+                content_type: string;
+                /** @description In base64. */
+                data: string;
+            }[];
+            goes: components["schemas"]["ReplyDestination"] | null;
+        };
+        /** @enum {string} */
+        ReplyDestination: "chat" | "email";
         Colleague: {
             id: string;
             name: string;
@@ -7077,6 +7108,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addInboxReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInboxReply"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Some fields need another value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person may not write in conversations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such conversation, or this person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The reply would go elsewhere. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            message: string;
+                            /** @enum {string} */
+                            code: "goes_elsewhere";
+                        };
+                    };
                 };
             };
             /** @description It is too large. */

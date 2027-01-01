@@ -90,6 +90,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+auth.Path+"/inbox-views/{id}", s.may(see, s.deleteView))
 	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}/colleagues", s.may(edit, s.listColleagues))
 	mux.HandleFunc("POST "+auth.Path+"/inbox/{id}/notes", s.may(edit, s.note))
+	mux.HandleFunc("POST "+auth.Path+"/inbox/{id}/replies", s.may(edit, s.inboxReply))
 	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/seen", s.may(see, s.saw))
 }
 

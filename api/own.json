@@ -2658,6 +2658,135 @@
         }
       }
     },
+    "/api/greetwell/1/inbox/{id}/replies": {
+      "post": {
+        "operationId": "addInboxReply",
+        "summary": "Reply to the customer at the expected destination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInboxReply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Some fields need another value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person may not write in conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "It is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The reply would go elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "message",
+                        "code"
+                      ],
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "goes_elsewhere"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/greetwell/1/inbox/{id}/seen": {
       "put": {
         "operationId": "seeConversation",
@@ -8450,7 +8579,8 @@
           "mentions",
           "emailParts",
           "clocks",
-          "tags"
+          "tags",
+          "goes"
         ],
         "properties": {
           "id": {
@@ -8586,6 +8716,16 @@
             "items": {
               "$ref": "#/components/schemas/InboxName"
             }
+          },
+          "goes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyDestination"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -8919,6 +9059,59 @@
             "description": "Ids of teammates who see this conversation, at most 20."
           }
         }
+      },
+      "NewInboxReply": {
+        "type": "object",
+        "required": [
+          "text",
+          "goes"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "content_type",
+                "data"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "string",
+                  "description": "In base64."
+                }
+              }
+            }
+          },
+          "goes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyDestination"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ReplyDestination": {
+        "type": "string",
+        "enum": [
+          "chat",
+          "email"
+        ]
       },
       "Colleague": {
         "type": "object",

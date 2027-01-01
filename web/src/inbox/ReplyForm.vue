@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import { useUnsaved } from '../app/unsaved'
-import { noteHTML } from '../contacts/text'
 import AppButton from '../ui/AppButton.vue'
 import FormField from '../ui/FormField.vue'
 import IconButton from '../ui/IconButton.vue'
@@ -15,9 +14,11 @@ import { asked, insertAt, stillNamed, suggested, type Colleague } from './mentio
 // Writes to the customer, or a note for the team. Each keeps its own text, so that
 // what was meant as a note is never sent by choosing the other one.
 type Kind = 'reply' | 'note'
-const props = defineProps<{ id: string; me: string }>()
+type Destination = Schemas['InboxItem']['goes']
+const props = defineProps<{ id: string; goes: Destination }>()
+const toCustomer = defineModel<boolean>('toCustomer', { default: false })
 const dirty = defineModel<boolean>('dirty', { default: false })
-const emit = defineEmits<{ sent: [] }>()
+const emit = defineEmits<{ sent: []; refresh: [] }>()
 const { t } = useI18n()
 const form = useTemplateRef<HTMLFormElement>('form')
 const picker = useTemplateRef<HTMLInputElement>('picker')
@@ -27,8 +28,23 @@ type Draft = { text: string; files: File[]; missing: string[]; mentions: Colleag
 const empty = (): Draft => ({ text: '', files: [], missing: [], mentions: [] })
 const drafts = reactive<Record<Kind, Draft>>({ reply: empty(), note: empty() })
 const draft = computed(() => drafts[kind.value])
+// Keep the destination with the draft, even while writing a note.
+const began = ref<Destination>()
+const agreed = ref(false)
+const conflict = ref(false)
+watch(() => !!drafts.reply.text.trim() || !!drafts.reply.files.length, (hasDraft) => {
+  began.value = hasDraft ? props.goes : undefined
+  conflict.value = false
+  agreed.value = false
+}, { flush: 'sync' })
+const changed = computed(() => began.value !== undefined && began.value !== props.goes)
+watch(() => kind.value === 'reply' && !!drafts.reply.text.trim(), (yes) => (toCustomer.value = yes))
 const problem = ref('')
 const failed = ref('')
+watch(() => props.goes, () => {
+  agreed.value = false
+  conflict.value = false
+}, { flush: 'sync' })
 const sending = ref(false)
 const written = computed(() => Object.values(drafts).some((d) => d.text.trim() || d.files.length))
 watch(written, (yes) => (dirty.value = yes))
@@ -117,11 +133,19 @@ async function send() {
     problem.value = t('inbox.textMissing')
     return focusError(form.value)
   }
+  if (now === 'reply' && changed.value && !agreed.value) return
   sending.value = true
   failed.value = ''
-  const reply = await (now === 'note' ? sendNote(text, files, mentions) : sendReply(text, files)).catch(() => undefined)
+  const goes = agreed.value || began.value === undefined ? props.goes : began.value
+  const reply = await (now === 'note' ? sendNote(text, files, mentions) : sendReply(text, files, goes)).catch(() => undefined)
   sending.value = false
   if (!reply?.response.ok) {
+    if (now === 'reply' && reply?.response.status === 409) {
+      agreed.value = false
+      conflict.value = true
+      emit('refresh')
+      return
+    }
     failed.value = reply?.response.status === 400 ? t(reply.error?.error?.fields?.mentions ? 'mentions.refused' : 'inbox.refused') : t('error.connection')
     if (now === 'note') void loadColleagues()
     return
@@ -133,13 +157,10 @@ async function send() {
   emit('sent')
 }
 const inBase64 = (files: File[]) => Promise.all(files.map(async (f) => ({ name: f.name, content_type: f.type || 'application/octet-stream', data: await encoded(f) })))
-async function sendReply(text: string, files: File[]): Promise<Sent> {
-  const { response } = await api.POST('/conversations/{conversation_id}/reply', {
-    params: { path: { conversation_id: props.id } },
-    body: { message_type: 'comment', type: 'admin', admin_id: props.me, ...(text.trim() && { body: noteHTML(text) }), ...(files.length && { attachment_files: await inBase64(files) }) },
-  })
-  return { response }
-}
+const sendReply = async (text: string, files: File[], goes: Destination): Promise<Sent> => api.POST('/api/greetwell/1/inbox/{id}/replies', {
+  params: { path: { id: props.id } },
+  body: { text, files: await inBase64(files), goes },
+})
 const sendNote = async (text: string, files: File[], mentions: Colleague[]): Promise<Sent> => api.POST('/api/greetwell/1/inbox/{id}/notes', {
   params: { path: { id: props.id } },
   body: { text, files: await inBase64(files), mentions: stillNamed(text, mentions).map((c) => c.id) },
@@ -176,6 +197,13 @@ defineExpose({ write, pick: () => (picking.value = true) })
       <AppButton variant="tab" :aria-pressed="kind === 'reply'" @click="write('reply')">{{ t('inbox.reply') }}</AppButton>
       <AppButton variant="tab" :aria-pressed="kind === 'note'" @click="write('note')">{{ t('inbox.note') }}</AppButton>
     </div>
+    <div v-if="kind === 'reply'" aria-live="polite" class="mb-3">
+      <p v-if="goes">{{ t(goes === 'chat' ? 'inbox.chat' : 'inbox.email') }}</p>
+      <p v-if="changed || conflict" class="font-bold">{{ t('inbox.changed') }}</p>
+      <label v-if="changed" class="flex items-center gap-2 font-bold">
+        <input v-model="agreed" type="checkbox" /> {{ t('inbox.agree') }}
+      </label>
+    </div>
     <FormField :label="t(kind === 'note' ? 'inbox.noteText' : 'inbox.replyText')" :hint="t(kind === 'note' ? 'contacts.notesHint' : 'inbox.replyHint')" :error="problem || unfilled">
       <TextArea v-model="draft.text" maxlength="50000" :aria-autocomplete="kind === 'note' ? 'list' : undefined" :aria-controls="options.length ? listId : undefined"
         :aria-activedescendant="options.length ? `${listId}-${active}` : undefined" @input="look" @keyup="look" @click="look" @blur="typed = undefined" />
@@ -195,7 +223,7 @@ defineExpose({ write, pick: () => (picking.value = true) })
     </ul>
     <div role="alert"><p v-if="failed" class="mb-4 font-bold text-accent">{{ failed }}</p></div>
     <div class="flex flex-wrap items-center gap-2">
-      <AppButton type="submit" variant="primary" :aria-busy="sending">{{ sending ? t('state.loading') : t(kind === 'note' ? 'contacts.addNote' : 'inbox.send') }}</AppButton>
+      <AppButton type="submit" variant="primary" :aria-busy="sending" :disabled="kind === 'reply' && changed && !agreed">{{ sending ? t('state.loading') : t(kind === 'note' ? 'contacts.addNote' : 'inbox.send') }}</AppButton>
       <AppButton @click="picker?.click()">{{ t('inbox.attach') }}</AppButton>
       <AppButton @click="picking = true">{{ t('replies.one') }}</AppButton>
       <AppButton v-if="kind === 'note'" @click="startMention">{{ t('mentions.add') }}</AppButton>

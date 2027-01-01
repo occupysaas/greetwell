@@ -376,6 +376,17 @@ func pathID(r *http.Request) int64 {
 	return id
 }
 
+func (s *Service) addAnswer(ctx context.Context, tx pgx.Tx, t *talk, p part) (int64, error) {
+	if p.public {
+		t.waitingSince, t.read = nil, true
+	}
+	id, err := t.add(ctx, tx, p)
+	if err == nil && p.public && p.kind != "note" && s.OnPublicReply != nil {
+		err = s.OnPublicReply(ctx, tx, t.id, id)
+	}
+	return id, err
+}
+
 func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnownUpTo[struct {
 		content
@@ -429,17 +440,8 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 		}
 		p.kind, p.author, p.public, p.options = body.MessageType, teammate(number), body.MessageType != "note", body.Options
 		return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
-			if p.public {
-				t.waitingSince, t.read = nil, true
-			}
-			partID, err := t.add(ctx, tx, p)
-			if err != nil {
-				return err
-			}
-			if p.public && p.kind != "note" && s.OnPublicReply != nil {
-				return s.OnPublicReply(ctx, tx, t.id, partID)
-			}
-			return nil
+			_, err := s.addAnswer(ctx, tx, t, p)
+			return err
 		})
 	}
 

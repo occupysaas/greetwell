@@ -493,6 +493,24 @@ func (e PresentPeoplePeopleDoing) Valid() bool {
 	}
 }
 
+// Defines values for ReplyDestination.
+const (
+	ReplyDestinationChat  ReplyDestination = "chat"
+	ReplyDestinationEmail ReplyDestination = "email"
+)
+
+// Valid indicates whether the value is a known member of the ReplyDestination enum.
+func (e ReplyDestination) Valid() bool {
+	switch e {
+	case ReplyDestinationChat:
+		return true
+	case ReplyDestinationEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResponseClockKind.
 const (
 	Closing    ResponseClockKind = "closing"
@@ -3196,6 +3214,21 @@ func (e ListHelpArticlesParamsState) Valid() bool {
 	}
 }
 
+// Defines values for AddInboxReply409JSONResponseBodyErrorCode.
+const (
+	GoesElsewhere AddInboxReply409JSONResponseBodyErrorCode = "goes_elsewhere"
+)
+
+// Valid indicates whether the value is a known member of the AddInboxReply409JSONResponseBodyErrorCode enum.
+func (e AddInboxReply409JSONResponseBodyErrorCode) Valid() bool {
+	switch e {
+	case GoesElsewhere:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Access   ListLogParamsKind = "access"
@@ -3496,9 +3529,10 @@ type FoundConversation struct {
 	EmailParts []InboxEmailPart `json:"emailParts"`
 
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
-	Found *FoundMessage `json:"found"`
-	Id    string        `json:"id"`
-	Last  *InboxMessage `json:"last"`
+	Found *FoundMessage     `json:"found"`
+	Goes  *ReplyDestination `json:"goes"`
+	Id    string            `json:"id"`
+	Last  *InboxMessage     `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3667,9 +3701,10 @@ type InboxItem struct {
 	} `json:"contacts"`
 
 	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
-	EmailParts []InboxEmailPart `json:"emailParts"`
-	Id         string           `json:"id"`
-	Last       *InboxMessage    `json:"last"`
+	EmailParts []InboxEmailPart  `json:"emailParts"`
+	Goes       *ReplyDestination `json:"goes"`
+	Id         string            `json:"id"`
+	Last       *InboxMessage     `json:"last"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3885,6 +3920,21 @@ type NewCompany struct {
 	Website          *string         `json:"website,omitempty"`
 }
 
+// NewInboxReply defines model for NewInboxReply.
+type NewInboxReply struct {
+	Files *[]struct {
+		ContentType string `json:"content_type"`
+
+		// Data In base64.
+		Data string `json:"data"`
+		Name string `json:"name"`
+	} `json:"files,omitempty"`
+	Goes *ReplyDestination `json:"goes"`
+
+	// Text Plain text.
+	Text string `json:"text"`
+}
+
 // NewNote defines model for NewNote.
 type NewNote struct {
 	Files *[]struct {
@@ -4075,6 +4125,9 @@ type PresentPeople struct {
 
 // PresentPeoplePeopleDoing defines model for PresentPeople.People.Doing.
 type PresentPeoplePeopleDoing string
+
+// ReplyDestination defines model for ReplyDestination.
+type ReplyDestination string
 
 // Report defines model for Report.
 type Report struct {
@@ -7148,6 +7201,9 @@ type ListInboxParams struct {
 	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
+// AddInboxReply409JSONResponseBodyErrorCode defines model for AddInboxReply409JSONResponseBody.Error.Code.
+type AddInboxReply409JSONResponseBodyErrorCode string
+
 // ListLogParams defines parameters for ListLog.
 type ListLogParams struct {
 	Person *string            `form:"person,omitempty" json:"person,omitempty"`
@@ -7596,6 +7652,9 @@ type ChangeInboxViewJSONRequestBody = InboxViewChange
 
 // AddInboxNoteJSONRequestBody defines body for AddInboxNote for application/json ContentType.
 type AddInboxNoteJSONRequestBody = NewNote
+
+// AddInboxReplyJSONRequestBody defines body for AddInboxReply for application/json ContentType.
+type AddInboxReplyJSONRequestBody = NewInboxReply
 
 // CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
 type CreateMailboxJSONRequestBody = MailboxInput

@@ -74,6 +74,7 @@ export function inboxItem(c: Conversation, contacts: Contact[], teams: { id: str
     mentioned: mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen),
     notified: notices.some((n) => n.conversation === c.id && !n.read),
     mentions: mentions.filter((m) => m.conversation === c.id).map(({ part, name }) => ({ part, name })),
+    goes: null,
     emailParts: [],
     // Around the clock, four hours for each reply.
     clocks: c.waiting_since ? [{ kind: 'next_reply', dueAt: c.waiting_since + 4 * 3600, missed: c.waiting_since + 4 * 3600 < Date.now() / 1000, paused: false, opensAt: null, result: null }] : [],

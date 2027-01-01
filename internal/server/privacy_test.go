@@ -72,7 +72,7 @@ var unlogged = []string{
 	"POST /conversations", "POST /conversations/search", "PUT /conversations/{conversation_id}", "POST /conversations/{conversation_id}/reply",
 	"POST /conversations/{conversation_id}/parts", "POST /conversations/{conversation_id}/customers", "DELETE /conversations/{conversation_id}/customers/{contact_id}", "POST /messages",
 	"POST /api/greetwell/1/inbox-views", "PUT /api/greetwell/1/inbox-views/{id}", "DELETE /api/greetwell/1/inbox-views/{id}",
-	"POST /api/greetwell/1/inbox/{id}/notes", "PUT /api/greetwell/1/inbox/{id}/seen",
+	"POST /api/greetwell/1/inbox/{id}/notes", "POST /api/greetwell/1/inbox/{id}/replies", "PUT /api/greetwell/1/inbox/{id}/seen",
 	"PUT /api/greetwell/1/notifications/{id}", "POST /api/greetwell/1/notifications/read", "PUT /api/greetwell/1/notification-settings",
 	"PUT /api/greetwell/1/response-times/{team}", "DELETE /api/greetwell/1/response-times/{team}", "POST /api/greetwell/1/response-times/example",
 	"POST /api/greetwell/1/saved-replies", "PUT /api/greetwell/1/saved-replies/{id}", "DELETE /api/greetwell/1/saved-replies/{id}",
