@@ -652,6 +652,48 @@ func (e TeamChangeDistribution) Valid() bool {
 	}
 }
 
+// Defines values for WidgetMessageFrom.
+const (
+	WidgetMessageFromMe    WidgetMessageFrom = "me"
+	WidgetMessageFromOther WidgetMessageFrom = "other"
+	WidgetMessageFromTeam  WidgetMessageFrom = "team"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMessageFrom enum.
+func (e WidgetMessageFrom) Valid() bool {
+	switch e {
+	case WidgetMessageFromMe:
+		return true
+	case WidgetMessageFromOther:
+		return true
+	case WidgetMessageFromTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMessageKind.
+const (
+	WidgetMessageKindEmail   WidgetMessageKind = "email"
+	WidgetMessageKindRemoved WidgetMessageKind = "removed"
+	WidgetMessageKindText    WidgetMessageKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMessageKind enum.
+func (e WidgetMessageKind) Valid() bool {
+	switch e {
+	case WidgetMessageKindEmail:
+		return true
+	case WidgetMessageKindRemoved:
+		return true
+	case WidgetMessageKindText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WidgetPublicConfigDefaultLanguage.
 const (
 	WidgetPublicConfigDefaultLanguageDe   WidgetPublicConfigDefaultLanguage = "de"
@@ -4402,6 +4444,26 @@ type User struct {
 	Name string `json:"name"`
 }
 
+// WidgetChat defines model for WidgetChat.
+type WidgetChat struct {
+	// At Seconds since 1970.
+	At      int64  `json:"at"`
+	Closed  bool   `json:"closed"`
+	Id      string `json:"id"`
+	Preview string `json:"preview"`
+	Unread  bool   `json:"unread"`
+}
+
+// WidgetFile defines model for WidgetFile.
+type WidgetFile struct {
+	Height *int   `json:"height,omitempty"`
+	Id     string `json:"id"`
+	Name   string `json:"name"`
+	Size   int    `json:"size"`
+	Type   string `json:"type"`
+	Width  *int   `json:"width,omitempty"`
+}
+
 // WidgetHelpArticle defines model for WidgetHelpArticle.
 type WidgetHelpArticle struct {
 	CollectionName *string `json:"collectionName"`
@@ -4411,6 +4473,43 @@ type WidgetHelpArticle struct {
 	Snippet        string  `json:"snippet"`
 	Title          string  `json:"title"`
 	Url            string  `json:"url"`
+}
+
+// WidgetMessage defines model for WidgetMessage.
+type WidgetMessage struct {
+	// At Seconds since 1970.
+	At      int64             `json:"at"`
+	Choice  *string           `json:"choice,omitempty"`
+	Files   []WidgetFile      `json:"files"`
+	From    WidgetMessageFrom `json:"from"`
+	Html    *string           `json:"html,omitempty"`
+	Id      string            `json:"id"`
+	Kind    WidgetMessageKind `json:"kind"`
+	Name    *string           `json:"name,omitempty"`
+	Options *[]WidgetOption   `json:"options,omitempty"`
+	SentId  *string           `json:"sentId,omitempty"`
+	Text    *string           `json:"text,omitempty"`
+}
+
+// WidgetMessageFrom defines model for WidgetMessage.From.
+type WidgetMessageFrom string
+
+// WidgetMessageKind defines model for WidgetMessage.Kind.
+type WidgetMessageKind string
+
+// WidgetOption defines model for WidgetOption.
+type WidgetOption struct {
+	Id   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// WidgetPage defines model for WidgetPage.
+type WidgetPage struct {
+	Chat        WidgetChat      `json:"chat"`
+	FirstUnread *string         `json:"firstUnread,omitempty"`
+	Messages    []WidgetMessage `json:"messages"`
+	Newer       bool            `json:"newer"`
+	Older       bool            `json:"older"`
 }
 
 // WidgetPublicConfig defines model for WidgetPublicConfig.
@@ -4438,6 +4537,14 @@ type WidgetPublicConfigLanguages string
 // WidgetPublicConfigPosition defines model for WidgetPublicConfig.Position.
 type WidgetPublicConfigPosition string
 
+// WidgetReply defines model for WidgetReply.
+type WidgetReply struct {
+	Choice *string         `json:"choice,omitempty"`
+	Files  *[]WidgetUpload `json:"files,omitempty"`
+	SentId string          `json:"sentId"`
+	Text   *string         `json:"text,omitempty"`
+}
+
 // WidgetSecret defines model for WidgetSecret.
 type WidgetSecret struct {
 	CreatedAt time.Time  `json:"createdAt"`
@@ -4449,6 +4556,12 @@ type WidgetSecret struct {
 // WidgetSecrets defines model for WidgetSecrets.
 type WidgetSecrets struct {
 	Secrets []WidgetSecret `json:"secrets"`
+}
+
+// WidgetSent defines model for WidgetSent.
+type WidgetSent struct {
+	Chat    WidgetChat    `json:"chat"`
+	Message WidgetMessage `json:"message"`
 }
 
 // WidgetSettings defines model for WidgetSettings.
@@ -4500,6 +4613,21 @@ type WidgetSettingsInputLanguages string
 
 // WidgetSettingsInputPosition defines model for WidgetSettingsInput.Position.
 type WidgetSettingsInputPosition string
+
+// WidgetStart defines model for WidgetStart.
+type WidgetStart struct {
+	Files  *[]WidgetUpload `json:"files,omitempty"`
+	SentId string          `json:"sentId"`
+	Text   *string         `json:"text,omitempty"`
+}
+
+// WidgetUpload defines model for WidgetUpload.
+type WidgetUpload struct {
+	// Data File contents in base64.
+	Data string `json:"data"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
 
 // WidgetVisitor defines model for WidgetVisitor.
 type WidgetVisitor struct {
@@ -7377,6 +7505,23 @@ type DetachTagFromTicketJSONBody struct {
 	AdminId string `json:"admin_id"`
 }
 
+// WidgetChatsParams defines parameters for WidgetChats.
+type WidgetChatsParams struct {
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// WidgetChatParams defines parameters for WidgetChat.
+type WidgetChatParams struct {
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+	After  *string `form:"after,omitempty" json:"after,omitempty"`
+	From   *string `form:"from,omitempty" json:"from,omitempty"`
+}
+
+// SeenWidgetChatJSONBody defines body for SeenWidgetChat for application/json ContentType.
+type SeenWidgetChatJSONBody struct {
+	Message string `json:"message"`
+}
+
 // WidgetSearchHelpParams defines parameters for WidgetSearchHelp.
 type WidgetSearchHelpParams struct {
 	Q     *string `form:"q,omitempty" json:"q,omitempty"`
@@ -7638,6 +7783,15 @@ type AttachTagToTicketJSONRequestBody AttachTagToTicketJSONBody
 
 // DetachTagFromTicketJSONRequestBody defines body for DetachTagFromTicket for application/json ContentType.
 type DetachTagFromTicketJSONRequestBody DetachTagFromTicketJSONBody
+
+// StartWidgetChatJSONRequestBody defines body for StartWidgetChat for application/json ContentType.
+type StartWidgetChatJSONRequestBody = WidgetStart
+
+// ReplyWidgetChatJSONRequestBody defines body for ReplyWidgetChat for application/json ContentType.
+type ReplyWidgetChatJSONRequestBody = WidgetReply
+
+// SeenWidgetChatJSONRequestBody defines body for SeenWidgetChat for application/json ContentType.
+type SeenWidgetChatJSONRequestBody SeenWidgetChatJSONBody
 
 // BeginVisitorJSONRequestBody defines body for BeginVisitor for application/json ContentType.
 type BeginVisitorJSONRequestBody BeginVisitorJSONBody

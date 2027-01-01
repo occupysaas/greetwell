@@ -20,25 +20,61 @@ type Visitor struct {
 	User, Blocked             bool
 }
 
-var errUnknown = httpapi.Fail(http.StatusUnauthorized, "visitor_unknown")
+// ErrUnknown also applies when a merge ended the session during a write.
+var ErrUnknown = httpapi.Fail(http.StatusUnauthorized, "visitor_unknown")
+
+var errUnknown = ErrUnknown
 
 func (s *Service) Require(h func(http.ResponseWriter, *http.Request, Visitor) error) http.HandlerFunc {
+	return s.withVisitor(true, h)
+}
+
+// Peek is for background checks, which don't extend the visitor's session.
+func (s *Service) Peek(h func(http.ResponseWriter, *http.Request, Visitor) error) http.HandlerFunc {
+	return s.withVisitor(false, h)
+}
+
+func (s *Service) Preflight() http.HandlerFunc { return httpapi.Handle(s.options) }
+
+func (s *Service) withVisitor(renew bool, h func(http.ResponseWriter, *http.Request, Visitor) error) http.HandlerFunc {
 	return s.authorize(false, func(w http.ResponseWriter, r *http.Request, raw string) error {
-		var v Visitor
-		var err error
-		if strings.HasPrefix(raw, "gwv_") {
-			v, err = s.anonymous(r.Context(), raw)
-		} else {
-			v, err = s.signedIn(r.Context(), raw)
-		}
+		v, err := s.identify(r.Context(), raw, renew)
 		if err != nil {
 			return err
 		}
-		if v.Blocked {
-			return httpapi.Fail(http.StatusForbidden, "blocked")
-		}
 		return h(w, r, v)
 	})
+}
+
+// Check rechecks a running request without counting it as another attempt.
+func (s *Service) Check(r *http.Request) (Visitor, error) {
+	raw, ok := bearer(r)
+	if !ok {
+		return Visitor{}, ErrUnknown
+	}
+	return s.identify(r.Context(), raw, false)
+}
+
+func bearer(r *http.Request) (string, bool) {
+	scheme, raw, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	return raw, len(r.Header.Values("Authorization")) == 1 && strings.EqualFold(scheme, "Bearer") && raw != ""
+}
+
+func (s *Service) identify(ctx context.Context, raw string, renew bool) (Visitor, error) {
+	var v Visitor
+	var err error
+	switch {
+	case !strings.HasPrefix(raw, "gwv_"):
+		v, err = s.signedIn(ctx, raw)
+	case renew:
+		v, err = s.anonymous(ctx, raw)
+	default:
+		v, err = s.lookup(ctx, raw)
+	}
+	if err == nil && v.Blocked {
+		return Visitor{}, httpapi.Fail(http.StatusForbidden, "blocked")
+	}
+	return v, err
 }
 
 func (s *Service) authorize(optional bool, h func(http.ResponseWriter, *http.Request, string) error) http.HandlerFunc {
@@ -53,9 +89,9 @@ func (s *Service) authorize(optional bool, h func(http.ResponseWriter, *http.Req
 			}
 			return errUnknown
 		}
-		scheme, raw, _ := strings.Cut(headers[0], " ")
+		raw, ok := bearer(r)
 		var err error = errUnknown
-		if len(headers) == 1 && strings.EqualFold(scheme, "Bearer") && raw != "" {
+		if ok {
 			err = h(w, r, raw)
 		}
 		if err == errUnknown || err == errInvalid || err == errExpired {

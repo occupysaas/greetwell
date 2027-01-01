@@ -20,6 +20,8 @@ const own = '/api/greetwell/1'
 /** Requests that the contract alone can't make up. */
 const examples: Partial<Record<OperationId, { path?: Record<string, string>; body?: unknown; before?: [string, string, unknown] }>> = {
   signIn: { body: { email: ada.email, password: 'correct horse' } },
+  startWidgetChat: { body: { sentId: 'first-message-01', text: 'Hello' } },
+  replyWidgetChat: { path: { id: '101' }, body: { sentId: 'reply-message-02', text: 'Thanks' } },
   deleteWidgetSecret: { path: { id: '1000' }, before: ['POST', `${own}/widget/secrets`, undefined] },
   listTokens: { before: ['POST', `${own}/tokens`, { name: 'Script' }] },
   deleteToken: { path: { id: '1000' }, before: ['POST', `${own}/tokens`, { name: 'Script' }] },

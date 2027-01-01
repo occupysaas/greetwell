@@ -175,6 +175,17 @@ func TestLog(t *testing.T) {
 	visitor := s.visit(201, "POST", "", "").at("secret").(string)
 	s.visit(204, "DELETE", visitor, "")
 	visitor = s.visit(201, "POST", "", "").at("secret").(string)
+	v := s.chatter(visitor)
+	for _, route := range []string{unreadPath, chatsPath, chatsPath + "/{id}", chatsPath + "/{id}/messages", chatsPath + "/{id}/seen", filePath + "{id}"} {
+		equal(t, "preflight", v.ask("OPTIONS", strings.Replace(route, "{id}", "1", 1), "").Code, 204)
+		done["OPTIONS "+route] = true
+	}
+	chatPath := chatsPath + "/" + v.startChat()
+	message := v.chat(201, chatPath+"/messages", firstBody).at("message", "id")
+	v.chat(204, chatPath+"/seen", fmt.Sprintf(`{"message":%q}`, message))
+	done["POST "+chatsPath] = true
+	done["POST "+chatsPath+"/{id}/messages"] = true
+	done["POST "+chatsPath+"/{id}/seen"] = true
 	jwt := s.widgetToken(`"user_id":"log"`)
 	s.visit(200, "POST", jwt, "")
 	equal(t, "visitors, entries", s.entries(), quiet)

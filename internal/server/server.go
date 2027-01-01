@@ -61,6 +61,9 @@ func New(c Config) (http.Handler, error) {
 	crossOrigin := http.NewCrossOriginProtection()
 	// The widget uses only credentials supplied by the page.
 	crossOrigin.AddInsecureBypassPattern("/widget/visitor")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats/{id}/messages")
+	crossOrigin.AddInsecureBypassPattern("POST /widget/chats/{id}/seen")
 	if c.URL != "" {
 		if err := crossOrigin.AddTrustedOrigin(c.URL); err != nil {
 			return nil, err
@@ -125,6 +128,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	identity := &widgetauth.Service{DB: c.DB, Auth: accounts}
 	identity.Routes(mux)
 	identity.VisitorRoutes(mux)
+	talks.VisitorRoutes(mux, identity)
 	(&sla.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&replies.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&articles.Service{DB: c.DB, Auth: accounts, Origin: accounts.Origin}).Routes(mux)

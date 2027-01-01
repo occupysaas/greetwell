@@ -182,6 +182,7 @@ func Allow(ctx context.Context, db *pgxpool.Pool, w http.ResponseWriter, r *http
 	if err := allowOrigin(w, r, origins); err != nil {
 		return err
 	}
+	w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
 	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
 	return nil
