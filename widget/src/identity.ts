@@ -1,10 +1,12 @@
 import { sanitizeBaseUrl, type ResolvedWidgetSettings } from './settings'
 
 export interface Identity {
+  readonly signedIn: boolean
+  readonly available: boolean
   readonly state: 'none' | 'anonymous' | 'user' | 'unknown'
   request(path: string, init?: RequestInit): Promise<Response>
   begin(): Promise<void>
-  forget(): Promise<void>
+  forget(): Promise<boolean>
   check(): Promise<void>
   dispose(): void
 }
@@ -14,12 +16,35 @@ interface Token {
   renewal?: Token
 }
 
+export const sessionKey = (origin: string) => 'greetwell.chat:' + origin
+
 const visitor = '/widget/visitor'
 // When storage is denied, keep the visitor across widget restarts on this page.
-const memory = new Map<string, string>()
+const memory = new Map<string, string | null>()
 
-export function createIdentity(
-  { baseUrl, userJwt }: Pick<ResolvedWidgetSettings, 'baseUrl' | 'userJwt'>,
+type Settings = Pick<ResolvedWidgetSettings, 'baseUrl' | 'userJwt'>
+
+export function createIdentity(settings: Settings, changed?: () => void): Identity {
+  // Retire outstanding work with the old session. The widget keeps this handle for shutdown.
+  let session = createSession(settings, changed)
+  return {
+    get signedIn() { return session.signedIn },
+    get available() { return session.available },
+    get state() { return session.state },
+    request: (path, init) => session.request(path, init),
+    begin: () => session.begin(),
+    check: () => session.check(),
+    dispose: () => session.dispose(),
+    forget() {
+      const deletion = session.forget()
+      if (!session.signedIn) session = createSession(settings, changed)
+      return deletion
+    },
+  }
+}
+
+function createSession(
+  { baseUrl, userJwt }: Settings,
   changed?: () => void,
 ): Identity {
   const origin = sanitizeBaseUrl(baseUrl)
@@ -48,7 +73,7 @@ export function createIdentity(
 
   function read() {
     try {
-      const value = memory.get(key) ?? localStorage.getItem(key)
+      const value = memory.has(key) ? memory.get(key) : localStorage.getItem(key)
       return value && /^gwv_[\w-]+$/.test(value) ? value : null
     } catch {
       return memory.get(key) ?? null
@@ -57,12 +82,13 @@ export function createIdentity(
 
   function store(value: string | null) {
     active()
+    const inMemory = memory.has(key)
     memory.delete(key)
     try {
       if (value) localStorage.setItem(key, value)
       else localStorage.removeItem(key)
     } catch {
-      if (value) memory.set(key, value)
+      if (value || !inMemory) memory.set(key, value)
     }
   }
 
@@ -95,7 +121,6 @@ export function createIdentity(
   }
 
   async function send(path: string, init: RequestInit, bearer: string | null) {
-    active()
     if (!origin || typeof path !== 'string' || !/^\/(?![\/\\])/.test(path)) throw new Error('Expected a widget path')
     const headers = new Headers(init.headers)
     if (bearer) headers.set('Authorization', 'Bearer ' + bearer)
@@ -114,6 +139,7 @@ export function createIdentity(
     for (let attempt = 0; ; attempt++) {
       const bearer = used ? await used.value : read()
       if (!bearer) throw new Error('No widget identity')
+      active()
       const response = await send(path, init, bearer)
       active()
       if (response.ok) {
@@ -154,12 +180,14 @@ export function createIdentity(
         body: JSON.stringify(stored ? { visitor: stored } : {}),
       })
       active()
+      if (response.status === 429) throw response
       if (!response.ok) throw new Error('Sign-in failed')
       if (stored && stored === read()) store(null)
     } else {
       if (!stored) {
         const response = await send(visitor, { method: 'POST' }, null)
         active()
+        if (response.status === 429) throw response
         const secret = response.status === 201 && (await response.json().catch(() => null))?.secret
         if (typeof secret !== 'string' || !/^gwv_[\w-]+$/.test(secret)) {
           throw new Error('Could not create visitor')
@@ -191,6 +219,8 @@ export function createIdentity(
   }
 
   return {
+    signedIn,
+    get available() { return signedIn || !!read() },
     get state() { return state },
     request,
     async check() {
@@ -210,12 +240,18 @@ export function createIdentity(
     },
     dispose,
     async forget() {
-      if (disposed) return
+      if (disposed) return false
+      try { sessionStorage.removeItem(sessionKey(origin)) } catch { /* Storage denied. */ }
       const stored = read()
       if (stored) store(null)
-      const deletion = stored && send(visitor, { method: 'DELETE', keepalive: true }, stored)
       dispose()
-      if (deletion) await deletion.catch(() => {})
+      if (!stored) return true
+      // Only these deletion requests may still use the discarded secret.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await send(visitor, { method: 'DELETE', keepalive: true }, stored).catch(() => null)
+        if (response?.ok) return true
+      }
+      return false
     },
   }
 }

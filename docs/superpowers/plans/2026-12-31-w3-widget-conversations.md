@@ -188,6 +188,7 @@ Each has a test in the task named.
 
 **Uses:** `createChat`, `rich`.
 
+- [ ] **The start page says when a message wasn't sent.** `chat` keeps a message that failed after the person left the chat. The start page shows "Not sent" at that chat, or at "New message" if it has no chat yet, and opening it shows the message with "Try again". Nobody is left to believe that it arrived. `chat.ts` may get what this needs. A test for both.
 - [ ] The start, the chat and writing as the spec draws them, in the colours of the settings, left and right, in light and dark, and from 320 px. Without chats it opens with writing.
 - [ ] Messages with name and time, day lines, "Answered by email", "Chat closed", "Message removed", "Sending", "Try again", buttons for the newest options, and older ones on scrolling up without a jump. New ones scroll down only if the end was visible.
 - [ ] **A chat opens at the first unread answer. `seen` gets an answer only once it was inside the visible part,** so scrolling down a long chat marks them one after the other, and an answer below the edge still gets its email.
