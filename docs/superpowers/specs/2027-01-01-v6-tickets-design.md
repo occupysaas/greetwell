@@ -1,7 +1,7 @@
 # V6: Tickets, design
 
 - **Issue:** [#15](https://github.com/occupysaas/greetwell/issues/15)
-- **Status:** Waiting for the maintainer. They chose the approach and what customers see on 2027-01-01. Reviewed by Codex.
+- **Status:** Approved by the maintainer on 2027-01-01. Reviewed by Codex.
 - **Needs:** V2 and C2, merged. **Unblocks:** I1, P1, V8.
 
 ## Goal
@@ -36,7 +36,7 @@ Programs can also mark a type as internal (`is_internal`). For a type of the cat
 - **A type** has a name, a description, an emoji, a category, fields and states. The category can't change once there is a ticket of it. Types and fields can be archived, not deleted: old tickets keep them.
 - **Every type starts with a title and a description.** In the API they are `_default_title_` and `_default_description_`. The app translates their names.
 - **Kinds of field:** text, text with several lines, list, whole number, decimal number, yes or no, and time. Fields for files are left out, see below.
-- **A list** has up to 100 items. An item keeps its id when it is renamed. Programs send the id of the item, as the description says, and get the same id back.
+- **A list** has up to 100 items. An item keeps its id when it is renamed in the app. A program can't say that it renames one, so a changed text is a new item there. Programs send the id of the item, as the description says, and get the same id back.
 - **States** belong to the whole team, and each type says which it uses. Every state is in one of four categories: submitted, in progress, waiting on the customer, resolved. Each has a name for the team and one for customers. There are four to begin with, and the app and the widget translate those as long as nobody renames them.
 - A type needs at least one state that is submitted, one in progress and one resolved. New tickets get its first submitted one.
 - **Only administrators** change types, fields and states. Everyone who sees conversations can read them. Changes are in the log.
