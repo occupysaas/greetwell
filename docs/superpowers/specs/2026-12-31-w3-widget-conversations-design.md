@@ -1,7 +1,7 @@
 # W3: Live chat in the widget, design
 
 - **Issue:** [#20](https://github.com/occupysaas/greetwell/issues/20)
-- **Status:** Draft, reviewed by Codex, for the maintainer to approve.
+- **Status:** Approved by the maintainer on 2026-12-31. Reviewed by Codex.
 - **Needs:** V1 (conversations) and W2 (visitor identity), both merged. **Unblocks:** W4, W5 and Y1.
 
 ## Goal
