@@ -7,22 +7,30 @@ import { useUnsaved } from '../app/unsaved'
 import AppButton from '../ui/AppButton.vue'
 import FormField from '../ui/FormField.vue'
 import IconButton from '../ui/IconButton.vue'
+import SelectInput from '../ui/SelectInput.vue'
+import type { Choice } from '../ui/search'
 import TextArea from '../ui/TextArea.vue'
 import PickReply from './PickReply.vue'
+import { useReload } from '../tickets/tickets'
 import { asked, insertAt, stillNamed, suggested, type Colleague } from './mentions'
 
 // Writes to the customer, or a note for the team. Each keeps its own text, so that
 // what was meant as a note is never sent by choosing the other one.
 type Kind = 'reply' | 'note'
 type Destination = Schemas['InboxItem']['goes']
-const props = defineProps<{ id: string; goes: Destination }>()
+const props = defineProps<{ id: string; goes: Destination; internal: boolean; states: Choice[] }>()
 const toCustomer = defineModel<boolean>('toCustomer', { default: false })
 const dirty = defineModel<boolean>('dirty', { default: false })
 const emit = defineEmits<{ sent: []; refresh: [] }>()
 const { t } = useI18n()
 const form = useTemplateRef<HTMLFormElement>('form')
 const picker = useTemplateRef<HTMLInputElement>('picker')
-const kind = ref<Kind>('reply')
+const kind = ref<Kind>(props.internal ? 'note' : 'reply')
+const ticketState = ref('')
+const redefine = useReload()
+watch(() => props.states, (now) => {
+  if (!now.some((s) => s.value === ticketState.value)) ticketState.value = ''
+})
 // missing are the fields of a saved reply that had no value. mentions are who was chosen.
 type Draft = { text: string; files: File[]; missing: string[]; mentions: Colleague[] }
 const empty = (): Draft => ({ text: '', files: [], missing: [], mentions: [] })
@@ -46,7 +54,7 @@ watch(() => props.goes, () => {
   conflict.value = false
 }, { flush: 'sync' })
 const sending = ref(false)
-const written = computed(() => Object.values(drafts).some((d) => d.text.trim() || d.files.length))
+const written = computed(() => !!ticketState.value || Object.values(drafts).some((d) => d.text.trim() || d.files.length))
 watch(written, (yes) => (dirty.value = yes))
 watch([kind, () => draft.value.text, () => draft.value.files], () => (problem.value = failed.value = ''))
 useUnsaved(() => written.value)
@@ -77,7 +85,7 @@ async function loadColleagues() {
 }
 watch(kind, (now) => {
   if (now === 'note') void loadColleagues()
-})
+}, { immediate: true })
 const typed = ref<{ start: number; query: string }>()
 const active = ref(0)
 let dismissed = -1
@@ -127,6 +135,7 @@ async function send() {
   if (sending.value) return
   // The kind and text of now, whatever is clicked while it is sent.
   const now = kind.value
+  const state = ticketState.value
   const { text, files, mentions } = { ...drafts[now] }
   if (unfilled.value) return focusError(form.value)
   if (!text.trim() && !files.length) {
@@ -137,7 +146,7 @@ async function send() {
   sending.value = true
   failed.value = ''
   const goes = agreed.value || began.value === undefined ? props.goes : began.value
-  const reply = await (now === 'note' ? sendNote(text, files, mentions) : sendReply(text, files, goes)).catch(() => undefined)
+  const reply = await (now === 'note' ? sendNote(text, files, mentions) : sendReply(text, files, goes, state)).catch(() => undefined)
   sending.value = false
   if (!reply?.response.ok) {
     if (now === 'reply' && reply?.response.status === 409) {
@@ -148,18 +157,20 @@ async function send() {
     }
     failed.value = reply?.response.status === 400 ? t(reply.error?.error?.fields?.mentions ? 'mentions.refused' : 'inbox.refused') : t('error.connection')
     if (now === 'note') void loadColleagues()
+    else if (state && reply?.response.status === 400) void redefine()
     return
   }
   // What was typed since then stays.
   if (drafts[now].text === text) Object.assign(drafts[now], { text: '', missing: [], mentions: [] })
   drafts[now].files = drafts[now].files.filter((f) => !files.includes(f))
-  if (kind.value === now) kind.value = 'reply'
+  if (now === 'reply' && ticketState.value === state) ticketState.value = ''
+  if (kind.value === now && !props.internal) kind.value = 'reply'
   emit('sent')
 }
 const inBase64 = (files: File[]) => Promise.all(files.map(async (f) => ({ name: f.name, content_type: f.type || 'application/octet-stream', data: await encoded(f) })))
-const sendReply = async (text: string, files: File[], goes: Destination): Promise<Sent> => api.POST('/api/greetwell/1/inbox/{id}/replies', {
+const sendReply = async (text: string, files: File[], goes: Destination, state: string): Promise<Sent> => api.POST('/api/greetwell/1/inbox/{id}/replies', {
   params: { path: { id: props.id } },
-  body: { text, files: await inBase64(files), goes },
+  body: { text, files: await inBase64(files), goes, ...(state && { ticketState: state }) },
 })
 const sendNote = async (text: string, files: File[], mentions: Colleague[]): Promise<Sent> => api.POST('/api/greetwell/1/inbox/{id}/notes', {
   params: { path: { id: props.id } },
@@ -182,7 +193,7 @@ function keys(event: KeyboardEvent) {
 }
 /** Chooses a kind and starts to write. */
 async function write(which: Kind) {
-  kind.value = which
+  kind.value = props.internal ? 'note' : which
   await nextTick()
   const area = form.value?.querySelector('textarea')
   area?.focus()
@@ -193,7 +204,7 @@ defineExpose({ write, pick: () => (picking.value = true) })
 
 <template>
   <form ref="form" novalidate class="rounded border border-rule p-4" :class="{ 'bg-selected': kind === 'note' }" @submit.prevent="send" @keydown="keys">
-    <div role="group" :aria-label="t('inbox.kind')" class="mb-3 flex flex-wrap gap-1">
+    <div v-if="!internal" role="group" :aria-label="t('inbox.kind')" class="mb-3 flex flex-wrap gap-1">
       <AppButton variant="tab" :aria-pressed="kind === 'reply'" @click="write('reply')">{{ t('inbox.reply') }}</AppButton>
       <AppButton variant="tab" :aria-pressed="kind === 'note'" @click="write('note')">{{ t('inbox.note') }}</AppButton>
     </div>
@@ -223,6 +234,9 @@ defineExpose({ write, pick: () => (picking.value = true) })
     </ul>
     <div role="alert"><p v-if="failed" class="mb-4 font-bold text-accent">{{ failed }}</p></div>
     <div class="flex flex-wrap items-center gap-2">
+      <FormField v-if="kind === 'reply' && states.length" :label="t('inbox.state')" class="w-full sm:w-56">
+        <SelectInput v-model="ticketState" :options="[{ value: '', label: '—' }, ...states]" />
+      </FormField>
       <AppButton type="submit" variant="primary" :aria-busy="sending" :disabled="kind === 'reply' && changed && !agreed">{{ sending ? t('state.loading') : t(kind === 'note' ? 'contacts.addNote' : 'inbox.send') }}</AppButton>
       <AppButton @click="picker?.click()">{{ t('inbox.attach') }}</AppButton>
       <AppButton @click="picking = true">{{ t('replies.one') }}</AppButton>

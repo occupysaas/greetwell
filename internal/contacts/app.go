@@ -122,7 +122,7 @@ func (s *Service) appContacts(w http.ResponseWriter, r *http.Request, _ auth.Use
 	return nil
 }
 
-func (s *Service) appContact(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) appContact(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	p, err := getPerson(r.Context(), s.DB, "c.id = $1", r.PathValue("id"))
 	if err != nil {
 		return err
@@ -139,7 +139,14 @@ func (s *Service) appContact(w http.ResponseWriter, r *http.Request, _ auth.User
 	if err := s.DB.QueryRow(r.Context(), "SELECT (SELECT mark FROM visitor_networks WHERE contact_id=$1 AND "+recentNetwork+")", p.id).Scan(&mark); err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"network": mark, "archived": p.archived, "blocked": p.blocked, "duplicates": append([]contactSummary{}, same...)})
+	var more bool
+	if err := s.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT FROM conversations c JOIN tickets k ON k.conversation_id=c.id
+		WHERE (c.internal OR k.company_id IS NOT NULL OR k.fields<>'{}' OR EXISTS(SELECT FROM conversation_parts p WHERE p.conversation_id=c.id AND p.kind='ticket_field' AND NOT p.redacted))
+		AND c.id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id=$1 UNION SELECT conversation_id FROM conversation_parts WHERE contact_id=$1)
+		AND `+u.Access.ConversationsSQL("c", u.Number)+")", p.id).Scan(&more); err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"privateTickets": more, "network": mark, "archived": p.archived, "blocked": p.blocked, "duplicates": append([]contactSummary{}, same...)})
 	return nil
 }
 
@@ -249,7 +256,7 @@ func (s *Service) addCompany(w http.ResponseWriter, r *http.Request, _ auth.User
 }
 
 // deletion answers with what goes with a contact.
-func (s *Service) deletion(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) deletion(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id := r.PathValue("id")
 	if _, err := getPerson(r.Context(), s.DB, "c.id = $1", id); err != nil {
 		return err
@@ -257,11 +264,22 @@ func (s *Service) deletion(w http.ResponseWriter, r *http.Request, _ auth.User) 
 	var out struct {
 		// Conversations go completely. In Shared ones only the contact's texts do.
 		Conversations int `json:"conversations"`
+		Kept          int `json:"keptTickets"`
 		Shared        int `json:"shared"`
 	}
-	err := s.DB.QueryRow(r.Context(), `SELECT count(*) FILTER (WHERE NOT others), count(*) FILTER (WHERE others) FROM (
-		SELECT EXISTS (SELECT FROM conversation_contacts o WHERE o.conversation_id = t.id AND o.contact_id <> $1) OR NOT EXISTS (SELECT FROM conversation_contacts m WHERE m.conversation_id = t.id AND m.contact_id = $1) AS others
-		FROM (SELECT conversation_id FROM conversation_contacts WHERE contact_id = $1 UNION SELECT conversation_id FROM conversation_parts WHERE contact_id = $1) t (id)) x`, id).Scan(&out.Conversations, &out.Shared)
+	// Use the same exceptions as forget_conversations for work that survives.
+	err := s.DB.QueryRow(r.Context(), `SELECT count(*) FILTER (WHERE NOT others AND NOT kept),
+    count(*) FILTER (WHERE others), count(*) FILTER (WHERE kept)
+  FROM (
+    SELECT EXISTS (SELECT FROM conversation_contacts o WHERE o.conversation_id = c.id AND o.contact_id <> $1)
+        OR NOT EXISTS (SELECT FROM conversation_contacts m WHERE m.conversation_id = c.id AND m.contact_id = $1) AS others,
+      c.internal AND (y.category = 'Tracker' OR EXISTS (
+        SELECT FROM ticket_links l JOIN conversation_contacts cc ON cc.conversation_id = l.conversation
+        WHERE l.ticket = c.id AND cc.contact_id <> $1)) AS kept
+    FROM conversations c LEFT JOIN tickets k ON k.conversation_id = c.id LEFT JOIN ticket_types y ON y.id = k.type
+    WHERE c.id IN (SELECT conversation_id FROM conversation_contacts WHERE contact_id = $1
+      UNION SELECT conversation_id FROM conversation_parts WHERE contact_id = $1)
+    AND (NOT c.internal OR `+u.Access.ConversationsSQL("c", u.Number)+")) x", id).Scan(&out.Conversations, &out.Shared, &out.Kept)
 	if err != nil {
 		return err
 	}

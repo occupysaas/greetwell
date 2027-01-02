@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, provide, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUnsaved } from '../app/unsaved'
 import AppButton from './AppButton.vue'
@@ -30,11 +30,22 @@ const firstField = () => [...body.value?.querySelectorAll<HTMLElement>(':is(inpu
 useUnsaved(() => open.value && dirty.value)
 
 // The browser traps focus, makes the page behind inert and gives focus back.
+let opener: HTMLElement | null = null
+function restore() {
+  if (opener?.isConnected && (document.activeElement === document.body || dialog.value?.contains(document.activeElement))) opener.focus()
+  opener = null
+}
+// Removing a modal before its close event skips native focus restoration.
+onBeforeUnmount(() => {
+  if (dialog.value?.open) dialog.value.close()
+  restore()
+})
 async function sync() {
   await nextTick()
   if (!dialog.value) return
   if (open.value && !dialog.value.open) {
     asking.value = false
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     dialog.value.showModal()
     const field = firstField()
     described.value = !field
@@ -75,7 +86,11 @@ function onEscape(event: KeyboardEvent) {
   event.preventDefault()
   void requestClose()
 }
-const onClose = () => (open.value = false)
+function onClose() {
+  if (dialog.value?.open) return
+  restore()
+  open.value = false
+}
 const sizes = () => props.large
   ? 'm-auto h-[min(48rem,calc(100dvh-2rem))] max-h-none w-[calc(100vw-2rem)] max-w-5xl rounded border max-sm:m-0 max-sm:h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0'
   : ['m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded border', props.wide ? 'max-w-3xl' : 'max-w-xl']

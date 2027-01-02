@@ -11,6 +11,10 @@ type List = { chats: Schema['WidgetChat'][], more: boolean, address: Schema['Wid
 type Problem = { code: string, retryAt?: number, fields?: Record<string, string> }
 type Returned = { text: string, files: File[], rejected: string[], email?: string }
 
+export function canMarkSeen(message: Message) {
+  return message.from === 'team' && (message.kind === 'text' || message.kind === 'state')
+}
+
 export interface ChatState extends List {
   away?: Schema['WidgetAway']
   current?: Schema['WidgetChat']
@@ -527,9 +531,9 @@ export function createChat({ identity, baseUrl, onChange }: Options) {
         if (current !== session) return
         hasChats = true
         if (!state.opened && !document.hidden) void checkUnread()
-        // A newer answer may have arrived during this request.
+        // A newer answer or state may have arrived during this request.
         else if (state.open === chat && !state.newer && !delivered().some(m =>
-          m.from === 'team' && m.kind === 'text' && BigInt(m.id) > BigInt(id))) {
+          canMarkSeen(m) && BigInt(m.id) > BigInt(id))) {
           const item = state.chats.find(c => c.id === chat)
           if (item) item.unread = false
           state.unread = state.chats.some(c => c.unread)

@@ -1,7 +1,7 @@
 // What the mock server knows by itself. Types come from the contract. Every other
 // operation gets an answer made from its schema, in sample.ts.
 import type { OperationId, Reply, RequestBody } from './contract.ts'
-import { ada, admins, fromAdmin, fromContact, inboxItem, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
+import { ada, admins, conversation as blankConversation, fromAdmin, fromContact, inboxItem, newCompany, newContact, newNote, newPart, type Author, type Company, type Contact, type Conversation, type State } from './data.ts'
 import type { Schemas } from '../src/api/client.ts'
 import { ApiError, notFound } from './errors.ts'
 
@@ -60,6 +60,14 @@ const short = (c: Contact) => ({ type: 'contact' as const, id: c.id, external_id
 /** Each word of the search is in one of the texts. */
 const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]) =>
   (query.get('q') ?? '').toLowerCase().split(/\s+/).every((word) => texts.some((text) => text?.toLowerCase().includes(word)))
+function deletion(state: State, id: string) {
+  const chats = state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id === id))
+  const shared = (c: Conversation) => c.contacts?.contacts?.some((one) => one.id !== id)
+  const kept = chats.filter((c) => internal(state, c.id) && (ticketSummary(state, c.id)?.category === 'Tracker'
+    || linked(state, c.id).some((other) => shared(find(state.conversations, other)))))
+  return { chats, kept, removed: chats.filter((c) => !shared(c) && !kept.includes(c)) }
+}
+
 /** Everything about a contact but the contact. */
 function forget(state: State, id: string) {
   for (const group of state.networks) {
@@ -68,7 +76,13 @@ function forget(state: State, id: string) {
   state.contacts = state.contacts.filter((c) => c.id !== id)
   state.links = state.links.filter((l) => l.contact !== id)
   state.notes = state.notes.filter((n) => n.contact.id !== id)
-  state.conversations = state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id !== id))
+  const { chats, removed } = deletion(state, id)
+  for (const c of chats) {
+    if (c.contacts) c.contacts.contacts = c.contacts.contacts?.filter((one) => one.id !== id)
+    if (removed.includes(c)) for (const other of linked(state, c.id)) link(state, c.id, other, false)
+  }
+  state.conversations = state.conversations.filter((c) => !removed.includes(c))
+  state.tickets = state.tickets.filter((t) => !removed.some((c) => t.id === c.id))
 }
 
 const teamOf = (body: Schemas['TeamChange']) => ({ name: body.name, admin_ids: body.members.map(Number), distribution_method: body.distribution, assignment_limit: body.most ?? null })
@@ -76,10 +90,12 @@ const showPerson = (state: State, p: State['people'][number]) => ({ ...p, roleNa
 const showRole = (state: State, r: State['roles'][number]) => ({ ...r, people: state.people.filter((p) => p.role === r.id).length })
 
 /** The conversations of a view. */
-function inView(state: State, f: { state: string; assignee: string; team: string; sort: string; mentioned?: boolean }) {
+function inView(state: State, f: { state: string; assignee: string; team: string; sort: string; mentioned?: boolean; ticket?: string; ticketType?: string; ticketState?: string }) {
   const mine = state.teams.filter((team) => team.admin_ids?.includes(1)).map((team) => team.id)
   const fits = (wanted: string, id: string | undefined, own: boolean) => wanted === 'any' || (wanted === 'none' ? !id : ['me', 'mine'].includes(wanted) ? own : wanted === id)
-  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions, state.notices)).filter((c) =>
+  const shown = state.conversations.map((c) => inboxItem(c, state.contacts, state.teams, state.mentions, state.notices, ticketSummary(state, c.id))).filter((c) =>
+    (!f.ticket || (c.ticket && (f.ticket === 'any' || (f.ticket === 'customer') === (c.ticket.category === 'Customer')))) &&
+    (!f.ticketType || c.ticket?.type === f.ticketType) && (!f.ticketState || c.ticket?.state === f.ticketState) &&
     (!f.mentioned || state.mentions.some((m) => m.conversation === c.id && m.person === '1')) && (f.state === 'any' || c.state === f.state) && fits(f.assignee, c.assignee?.id, c.assignee?.id === '1') && fits(f.team, c.team?.id, !!c.team && mine.includes(c.team.id)))
   return shown.sort((a, b) => (f.sort !== 'newest' ? (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || 0 : b.activeAt - a.activeAt))
 }
@@ -94,7 +110,293 @@ function happened(state: State, conversation: Conversation, kind: string, body: 
   return conversation
 }
 
+function ticketField(state: State, field: Schemas['SaveTicketField'], builtIn = false): Schemas['TicketField'] {
+  return {
+    id: field.id ?? String(state.nextId++), name: field.name, kind: field.kind, builtIn,
+    description: field.description ?? '', required: field.required ?? false, archived: field.archived ?? false,
+    multiline: field.multiline ?? false, items: (field.items ?? []).map((item) => ({
+      id: item.id ?? String(state.nextId++), text: item.text, archived: item.archived ?? false,
+    })),
+  }
+}
+
+function saveType(state: State, body: Schemas['SaveTicketType'], id?: string) {
+  const type: Schemas['DeskTicketType'] = id ? find(state.ticketTypes, id) : {
+    id: String(state.nextId++), name: '', category: 'Customer', description: '', icon: '🎟️', archived: false,
+    states: state.ticketStates.slice(0, 4).map((s) => s.id),
+    fields: [ticketField(state, { name: '_default_title_', kind: 'string', required: true }, true),
+      ticketField(state, { name: '_default_description_', kind: 'string', multiline: true }, true)],
+  }
+  const { fields, ...rest } = body
+  Object.assign(type, rest)
+  if (fields) {
+    const keep = type.fields.filter((f) => !fields.some((sent) => sent.id === f.id))
+    const sent = fields.map((f) => ticketField(state, f, type.fields.find((old) => old.id === f.id)?.builtIn))
+    type.fields = id ? [...sent, ...keep] : [...keep, ...sent]
+  }
+  if (!id) state.ticketTypes.push(type)
+  return type
+}
+
+function attribute(field: Schemas['TicketField']): Schemas['ticket_type_attribute'] {
+  return {
+    type: 'ticket_type_attribute', id: field.id, name: field.name, description: field.description, data_type: field.kind,
+    default: field.builtIn, archived: field.archived, required_to_create: field.required, required_to_create_for_contacts: false,
+    visible_on_create: true, visible_to_contacts: true, input_options: { multiline: field.multiline, list_items: field.items },
+  }
+}
+
+function showTicketState(s: Schemas['DeskTicketState']) {
+  return { type: 'ticket_state', id: s.id, category: s.category, internal_label: s.name ?? s.category, external_label: s.customerName ?? s.category }
+}
+
+function showType(state: State, type: Schemas['DeskTicketType']): Schemas['ticket_type'] {
+  return {
+    type: 'ticket_type', id: type.id, name: type.name, icon: type.icon, category: type.category, description: type.description,
+    archived: type.archived, ticket_type_attributes: { ticket_type_attributes: type.fields.map(attribute) },
+    ticket_states: { data: type.states.map((id) => showTicketState(find(state.ticketStates, id))) },
+  }
+}
+
+function makeTicket(state: State, chat: Conversation, typeId: string, fields: unknown, channel?: string, standalone = false) {
+  const type = find(state.ticketTypes, typeId)
+  if (type.archived || (type.category !== 'Customer' && (!standalone || channel)) || state.tickets.some((t) => t.id === chat.id)) throw new ApiError(400, 'Choose another ticket type or conversation.')
+  const first = state.ticketStates.find((s) => type.states.includes(s.id) && s.category === 'submitted')!
+  const ticket: State['tickets'][number] = {
+    type: 'ticket', id: chat.id, ticket_id: String(state.tickets.length + 1), category: type.category,
+    ticket_type: showType(state, type), ticket_state: showTicketState(first), ticket_attributes: merged({}, fields) as Schemas['ticket_custom_attributes'],
+    contacts: chat.contacts, open: chat.open, channel: type.category === 'Customer' ? channel ?? 'messenger' : null, is_shared: type.category === 'Customer', created_at: now(), updated_at: now(),
+  }
+  state.tickets.push(ticket)
+  recordChanges(state, chat, ticket, null, {})
+  return ticket
+}
+
+type Ticket = State['tickets'][number]
+const internal = (state: State, id: string) => state.tickets.some((t) => t.id === id && !t.is_shared)
+function ticketSummary(state: State, id: string): Schemas['InboxTicket'] | null {
+  const t = state.tickets.find((one) => one.id === id)
+  return t ? { number: t.ticket_id!, title: String(t.ticket_attributes?._default_title_ ?? ''), category: t.category!, type: t.ticket_type!.id!, state: t.ticket_state!.id! } : null
+}
+
+function linked(state: State, id: string) {
+  return state.ticketLinks.filter((pair) => pair.includes(id)).map(([a, b]) => a === id ? b : a)
+}
+
+function link(state: State, a: string, b: string, add: boolean) {
+  find(state.conversations, a)
+  find(state.conversations, b)
+  if (internal(state, a) === internal(state, b)) throw new ApiError(400, 'Choose one internal ticket.')
+  state.ticketLinks = state.ticketLinks.filter((pair) => !pair.includes(a) || !pair.includes(b))
+  if (add) state.ticketLinks.push([a, b])
+  for (const t of state.tickets) {
+    const data = linked(state, t.id).map((id): Schemas['linked_object'] => {
+      const ticket = ticketSummary(state, id)
+      return { id, type: ticket ? 'ticket' : 'conversation', category: ticket?.category ?? null }
+    })
+    t.linked_objects = { type: 'list', data, total_count: data.length, has_more: false }
+  }
+  return undefined
+}
+
+function conversationLinks(state: State, key: string) {
+  return linked(state, key).map((id) => {
+    const ticket = ticketSummary(state, id)
+    return { id, title: ticket?.title ?? find(state.conversations, id).title ?? '', ...(ticket && { ticket }) }
+  })
+}
+
+function deskTicket(state: State, t: Ticket): Schemas['DeskTicket'] {
+  const { type, number, state: current } = ticketSummary(state, t.id)!
+  const links = conversationLinks(state, t.id)
+  return { number, type, state: current, links, fields: t.ticket_attributes as Schemas['DeskTicket']['fields'], company: state.ticketCompanies.get(t.id) ?? null, changes: state.ticketChanges.get(t.id) ?? [] }
+}
+
+function recordChanges(state: State, chat: Conversation, ticket: Ticket, before: string | null, fields: Schemas['DeskTicket']['fields']) {
+  const changes = state.ticketChanges.get(ticket.id) ?? []
+  const part = (kind: string) => happened(state, chat, kind, null, fromAdmin('1')).conversation_parts.conversation_parts.at(-1)!.id!
+  const current = ticket.ticket_attributes as Schemas['DeskTicket']['fields']
+  for (const name of new Set([...Object.keys(fields), ...Object.keys(current)])) {
+    const from = fields[name] ?? null
+    const to = current[name] ?? null
+    if (from !== to) changes.push({ part: part('ticket_field'), field: { name, from, to } })
+  }
+  const to = ticket.ticket_state!.id!
+  if (before !== to) changes.push({ part: part('ticket_state'), state: { from: before, to } })
+  state.ticketChanges.set(ticket.id, changes)
+}
+
+function createTicket(state: State, body: Schemas['create_ticket_request']) {
+  if (body?.contacts?.length !== 1) throw new ApiError(400, 'Choose one contact.')
+  const key = body.contacts[0]!
+  let contact = state.contacts.find((c) => 'id' in key ? c.id === key.id : 'external_id' in key ? c.external_id === key.external_id : c.email === key.email)
+  if (!contact && 'email' in key) {
+    contact = newContact(state.nextId++, 'lead', null, key.email)
+    state.contacts.push(contact)
+  }
+  if (!contact) throw notFound()
+  const chat = blankConversation(state.nextId++, contact, '', '', null, 0, [])
+  chat.source = { ...chat.source, body: '', author: fromAdmin('1'), delivered_as: 'admin_initiated' }
+  chat.read = true
+  chat.waiting_since = null
+  if (body.conversation_to_link_id) {
+    const target = find(state.conversations, body.conversation_to_link_id)
+    if (internal(state, target.id) || find(state.ticketTypes, body.ticket_type_id).category === 'Customer') throw new ApiError(400, 'Choose a customer conversation.')
+  }
+  const ticket = makeTicket(state, chat, body.ticket_type_id, body.ticket_attributes, body.channel, true)
+  if (body.company_id) state.ticketCompanies.set(chat.id, body.company_id)
+  Object.assign(ticket, body.assignment, { created_at: body.created_at ?? now() })
+  chat.created_at = ticket.created_at
+  chat.admin_assignee_id = Number(ticket.admin_assignee_id) || null
+  chat.team_assignee_id = Number(ticket.team_assignee_id) || null
+  state.conversations.push(chat)
+  if (body.conversation_to_link_id) link(state, ticket.id, body.conversation_to_link_id, true)
+  return ticket
+}
+
+function updateTicket(state: State, id: string, body: Schemas['update_ticket_request']) {
+  const ticket = find(state.tickets, id)
+  const chat = find(state.conversations, ticket.id)
+  const before = deskTicket(state, ticket)
+  const states = ticket.ticket_type?.ticket_states?.data ?? []
+  const next = states.find((s) => s?.id === body?.ticket_state_id)
+  const resolved = next?.category === 'resolved'
+  if (body?.is_shared !== undefined && body.is_shared !== ticket.is_shared || (body?.ticket_state_id && !next) || (resolved && body?.open) ||
+    (body?.snoozed_until && (resolved || body.open === false))) throw new ApiError(400, 'Choose compatible ticket and conversation states.')
+  if (ticket.ticket_state?.category === 'resolved' && (next || body?.open || body?.snoozed_until)) {
+    ticket.ticket_state = next ?? states.find((s) => s?.category === 'in_progress')
+    ticket.open = true
+  }
+  if (next) ticket.ticket_state = next
+  if (resolved || body?.open !== undefined || body?.snoozed_until) {
+    ticket.open = !resolved && !body?.snoozed_until && !!body?.open
+    ticket.snoozed_until = body?.snoozed_until
+    chat.snoozed_until = ticket.snoozed_until ?? null
+  }
+  ticket.ticket_attributes = merged(ticket.ticket_attributes, body?.ticket_attributes) as Schemas['ticket_custom_attributes']
+  if (body.company_id !== undefined) state.ticketCompanies.set(id, body.company_id)
+  recordChanges(state, chat, ticket, before.state, before.fields)
+  ticket.updated_at = now()
+  chat.open = ticket.open
+  chat.state = ticket.snoozed_until ? 'snoozed' : ticket.open ? 'open' : 'closed'
+  return ticket
+}
+
+function checkRequired(state: State, type: string, fields: Record<string, unknown>) {
+  const wrong: Record<string, string> = {}
+  for (const field of find(state.ticketTypes, type).fields) {
+    const value = fields[field.name]
+    if (field.required && !field.archived && (value == null || value === '')) wrong[field.id] = 'This field is required.'
+  }
+  if (Object.keys(wrong).length) throw new ApiError(400, 'Some fields need another value.', wrong)
+}
+
 export const handlers: Handlers = {
+  getDeskTicket: ({ state, params }) => deskTicket(state, find(state.tickets, params.id)),
+  makeDeskTicket: ({ state, params, body }) => {
+    const chat = find(state.conversations, params.id)
+    checkRequired(state, body.type, body.fields)
+    return deskTicket(state, makeTicket(state, chat, body.type, body.fields))
+  },
+  addDeskTicket: ({ state, body }) => {
+    if (body.channel && find(state.ticketTypes, body.type).category !== 'Customer') throw new ApiError(400, 'Internal tickets have no channel.')
+    checkRequired(state, body.type, body.fields)
+    const ticket = createTicket(state, { ticket_type_id: body.type, ticket_attributes: body.fields, contacts: [{ id: body.contact }], channel: body.channel === 'email' ? 'email' : undefined, conversation_to_link_id: body.link })
+    return { id: ticket.id }
+  },
+  changeDeskTicket: ({ state, params, body }) => {
+    if (body.fields) {
+      const current = deskTicket(state, find(state.tickets, params.id))
+      checkRequired(state, current.type, merged(current.fields, body.fields))
+    }
+    const t = updateTicket(state, params.id!, { ticket_state_id: body.state, ticket_attributes: body.fields, company_id: body.company })
+    return deskTicket(state, t)
+  },
+  linkTicket: ({ state, params }) => link(state, params.id!, params.other!, true),
+  unlinkTicket: ({ state, params }) => link(state, params.id!, params.other!, false),
+  deleteTicket: ({ state, params }) => {
+    const { id } = find(state.tickets, params.ticket_id)
+    for (const other of linked(state, id)) link(state, id, other, false)
+    state.tickets = state.tickets.filter((t) => t.id !== id)
+    state.conversations = state.conversations.filter((c) => c.id !== id)
+    return { id, object: 'ticket', deleted: true }
+  },
+  searchTickets: ({ state, query, body }) => {
+    const filter = body?.query
+    const tickets = state.tickets.filter((t) => {
+      if (!filter || !('field' in filter)) return true
+      const fields = { ...t, category: { Customer: 'request', 'Back-office': 'task', Tracker: 'tracker' }[t.category!], title: t.ticket_attributes?._default_title_, state: t.ticket_state?.category, ticket_type_id: t.ticket_type?.id }
+      const value = fields[filter.field as keyof typeof fields]
+      return filter.operator === '!=' ? value !== filter.value : value === filter.value
+    })
+    if (body?.pagination?.per_page) query.set('per_page', String(body.pagination.per_page))
+    if (body?.pagination?.starting_after) query.set('starting_after', body.pagination.starting_after)
+    const { shown, ...rest } = page(tickets.toReversed(), query)
+    return { type: 'ticket.list', tickets: shown, ...rest }
+  },
+  replyTicket: ({ state, params, body }) => {
+    const t = find(state.tickets, params.ticket_id)
+    const c = find(state.conversations, t.id)
+    if (!body || !('message_type' in body)) throw new ApiError(400, 'Choose a message type.')
+    const kind = body.message_type
+    if (!t.is_shared && kind !== 'note') throw new ApiError(400, 'Only notes are allowed.')
+    const author = 'admin_id' in body ? fromAdmin(body.admin_id) : fromContact(find(state.contacts, c.contacts?.contacts?.[0]?.id))
+    if ('cross_post' in body && body.cross_post) {
+      if (kind !== 'note' || t.category !== 'Back-office') throw new ApiError(400, 'Only Back-office notes can be copied.')
+      for (const id of linked(state, t.id)) happened(state, find(state.conversations, id), kind, body.body ?? null, author)
+    }
+    const p = happened(state, c, kind, body!.body ?? null, author).conversation_parts.conversation_parts.at(-1)!
+    return { type: 'ticket_part', id: p.id, part_type: kind, body: p.body, created_at: p.created_at }
+  },
+  attachTagToTicket: ({ state, params, body }) => {
+    const c = find(state.conversations, find(state.tickets, params.ticket_id).id)
+    const tag = { type: 'tag', id: body!.id, name: 'Follow' }
+    if (!c.tags!.tags!.some((one) => one.id === tag.id)) c.tags!.tags!.push(tag)
+    return tag
+  },
+  detachTagFromTicket: ({ state, params }) => {
+    const c = find(state.conversations, find(state.tickets, params.ticket_id).id)
+    const tag = c.tags!.tags!.find((tag) => tag.id === params.tag_id)
+    if (!tag) throw notFound()
+    c.tags!.tags = c.tags!.tags!.filter((one) => one !== tag)
+    return tag
+  },
+  convertConversationToTicket: ({ state, params, body }) => makeTicket(state, find(state.conversations, params.conversation_id), body!.ticket_type_id, body!.attributes),
+  createTicket: ({ state, body }) => createTicket(state, body!),
+  getTicket: ({ state, params }) => find(state.tickets, params.ticket_id),
+  updateTicket: ({ state, params, body }) => updateTicket(state, params.ticket_id!, body!),
+  ticketSettings: ({ state }) => ({ types: state.ticketTypes, states: state.ticketStates, hasMailbox: state.mailboxes.some(m => m.enabled && m.is_default) }),
+  addTicketType: ({ state, body }) => saveType(state, body),
+  changeTicketType: ({ state, params, body }) => saveType(state, body, params.id),
+  addTicketState: ({ state, body }) => {
+    const row: Schemas['DeskTicketState'] = { id: String(state.nextId++), name: null, customerName: null, category: 'submitted', archived: false, ...body }
+    state.ticketStates.push(row)
+    return row
+  },
+  changeTicketState: ({ state, body, params }) => Object.assign(find(state.ticketStates, params.id), body),
+  listTicketStates: ({ state }) => ({ type: 'ticket_state.list', data: state.ticketStates.map(showTicketState) }),
+  listTicketTypes: ({ state }) => ({ type: 'ticket_type.list', data: state.ticketTypes.map((t) => showType(state, t)) }),
+  getTicketType: ({ state, params }) => showType(state, find(state.ticketTypes, params.ticket_type_id)),
+  createTicketType: ({ state, body }) => showType(state, saveType(state, body ?? {})),
+  updateTicketType: ({ state, params, body }) => showType(state, saveType(state, body ?? {}, params.ticket_type_id)),
+  createTicketTypeAttribute: ({ state, params, body }) => {
+    if (!body || body.data_type === 'files') throw new ApiError(400, 'Invalid field.')
+    const field = ticketField(state, { name: body.name, description: body.description, kind: body.data_type,
+      required: body.required_to_create, multiline: body.multiline, items: body.list_items?.split(',').map((text) => ({ text })) })
+    find(state.ticketTypes, params.ticket_type_id).fields.push(field)
+    return attribute(field)
+  },
+  updateTicketTypeAttribute: ({ state, params, body }) => {
+    const field = find(find(state.ticketTypes, params.ticket_type_id).fields, params.attribute_id)
+    field.name = body?.name ?? field.name
+    field.required = body?.required_to_create ?? field.required
+    field.archived = body?.archived ?? field.archived
+    field.description = body?.description ?? field.description
+    field.multiline = body?.multiline ?? field.multiline
+    if (body?.list_items) field.items = body.list_items.split(',').map((text) =>
+      field.items.find((i) => i.text === text) ?? { id: String(state.nextId++), text, archived: false })
+    return attribute(field)
+  },
   health: () => ({ status: 'ok' }),
   getSession: ({ state }) => ({ user: state.user }),
   signIn: ({ state, body }) => {
@@ -241,7 +543,8 @@ export const handlers: Handlers = {
   },
   previewContactDeletion: ({ state, params }) => {
     const contact = find(state.contacts, params.id)
-    return { conversations: state.conversations.filter((c) => c.contacts?.contacts?.some((one) => one.id === contact.id)).length, shared: 0 }
+    const { chats, kept, removed } = deletion(state, contact.id)
+    return { conversations: removed.length, shared: chats.length - removed.length - kept.length, keptTickets: kept.length }
   },
   DeleteContact: ({ state, params }) => {
     const contact = find(state.contacts, params.contact_id)
@@ -292,6 +595,9 @@ export const handlers: Handlers = {
     for (const name of ['name', 'email', 'phone', 'owner_id'] as const) Object.assign(into, { [name]: into[name] || from[name] })
     for (const note of state.notes) if (note.contact.id === from.id) note.contact.id = into.id
     for (const company of companiesOf(state, from.id)) if (!companiesOf(state, into.id).includes(company)) state.links.push({ contact: into.id, company: company.id })
+    for (const c of state.conversations) {
+      for (const one of c.contacts?.contacts ?? []) if (one.id === from.id) Object.assign(one, short(into))
+    }
     forget(state, from.id)
     return into
   },
@@ -303,7 +609,9 @@ export const handlers: Handlers = {
   getContactDetails: ({ state, params }) => {
     const contact = find(state.contacts, params.id)
     const { archived, blocked } = summary(state, contact)
-    return { archived, blocked, network: networkMark(contact), duplicates: state.contacts.filter((c) => c !== contact && contact.email && c.email === contact.email).map((c) => summary(state, c)) }
+    const privateTickets = state.tickets.some((t) => t.contacts?.contacts?.some((c) => c.id === contact.id)
+      && (!t.is_shared || state.ticketCompanies.get(t.id) || state.ticketChanges.get(t.id)?.some((change) => change.field)))
+    return { privateTickets, archived, blocked, network: networkMark(contact), duplicates: state.contacts.filter((c) => c !== contact && contact.email && c.email === contact.email).map((c) => summary(state, c)) }
   },
 
   // plugin.ts keeps the stream open.
@@ -375,24 +683,26 @@ export const handlers: Handlers = {
 
   listInbox: ({ state, query }) => {
     const get = (name: string, other: string) => query.get(name) ?? other
-    return { conversations: inView(state, { state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest'), mentioned: get('mentioned', '') === 'true' }), next: null }
+    return { conversations: inView(state, { ticket: query.get('ticket') ?? '', ticketType: query.get('ticketType') ?? '', ticketState: query.get('ticketState') ?? '', state: get('state', 'open'), assignee: get('assignee', 'any'), team: get('team', 'any'), sort: get('sort', 'newest'), mentioned: get('mentioned', '') === 'true' }), next: null }
   },
   /** Finds beginnings of words in the messages. The server also looks at names, titles and files. */
   findConversations: ({ state, query }) => {
     const get = (name: string) => query.get(name) ?? 'any'
     const words = (query.get('q') ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
     const has = (text: string, word: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).some((one) => one.startsWith(word))
-    const found = inView(state, { state: get('state'), assignee: get('assignee'), team: get('team'), sort: 'newest' }).flatMap((item) => {
+    const found = inView(state, { ticket: query.get('ticket') ?? '', ticketType: query.get('ticketType') ?? '', ticketState: query.get('ticketState') ?? '', state: get('state'), assignee: get('assignee'), team: get('team'), sort: 'newest' }).flatMap((item) => {
       const c = find(state.conversations, item.id)
       const parts = [{ ...c.source, part_type: 'source' }, ...c.conversation_parts.conversation_parts].map((p) => ({ part: p.id!, note: p.part_type === 'note', text: (p.body ?? '').replace(/<[^>]+>/g, '') }))
+      const ticket = state.tickets.find((t) => t.id === c.id)
+      if (ticket) parts.push({ part: '', note: true, text: [ticket.ticket_id, ...Object.values(ticket.ticket_attributes ?? {})].join(' ') })
       const last = parts.findLast((p) => words.some((w) => has(p.text, w)))
       if (!words.length || !last || !words.every((w) => parts.some((p) => has(p.text, w)))) return []
       const pieces = last.text.split(/([\p{L}\p{N}]+)/u).filter(Boolean).map((text) => ({ text, marked: words.some((w) => has(text, w)) }))
-      return [{ ...item, found: { part: last.part, note: last.note, pieces } }]
+      return [{ ...item, found: last.part ? { part: last.part, note: last.note, pieces } : null }]
     })
     return { conversations: found, next: null }
   },
-  getInboxItem: ({ state, params }) => inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions, state.notices),
+  getInboxItem: ({ state, params }) => ({ ...inboxItem(find(state.conversations, params.id), state.contacts, state.teams, state.mentions, state.notices, ticketSummary(state, params.id!)), links: conversationLinks(state, params.id!) }),
   listInboxViews: ({ state }) => {
     const open = (assignee: string, team: string) => inView(state, { state: 'open', assignee, team, sort: 'newest' }).length
     const unseen = (wanted: string) => state.conversations.filter((c) => c.state === wanted && state.mentions.some((m) => m.conversation === c.id && m.person === '1' && !m.seen)).length
@@ -420,8 +730,14 @@ export const handlers: Handlers = {
   listColleagues: () => ({ colleagues: admins.slice(1).map(({ id, name, email }) => ({ id, name, email })) }),
   addInboxReply: ({ state, params, body }) => {
     const conversation = find(state.conversations, params.id)
-    const item = inboxItem(conversation, state.contacts, state.teams, state.mentions, state.notices)
+    if (internal(state, conversation.id)) throw new ApiError(400, 'Only notes are allowed.')
+    const item = inboxItem(conversation, state.contacts, state.teams, state.mentions, state.notices, ticketSummary(state, params.id!))
     if (body.goes !== item.goes) return Response.json({ error: { code: 'goes_elsewhere', message: 'The reply destination changed.' } }, { status: 409 })
+    if (!body.text.trim() && !body.files?.length) throw new ApiError(400, 'Write a reply or attach a file.')
+    if (body.ticketState !== undefined) {
+      if (!body.ticketState || !item.ticket) throw new ApiError(400, 'Choose a state of this type.')
+      updateTicket(state, conversation.id, { ticket_state_id: body.ticketState })
+    }
     Object.assign(conversation, { waiting_since: null, read: true })
     const text = body.text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`).replaceAll('\n\n', '</p><p>').replaceAll('\n', '<br>')
     const { id } = happened(state, conversation, 'comment', `<p>${text}</p>`, fromAdmin('1')).conversation_parts.conversation_parts.at(-1)!
@@ -488,13 +804,14 @@ export const handlers: Handlers = {
   },
 
   listConversations: ({ state, query }) => {
-    const { shown, ...rest } = page(state.conversations.toSorted((a, b) => b.updated_at! - a.updated_at!), query)
+    const { shown, ...rest } = page(state.conversations.filter((c) => !internal(state, c.id)).toSorted((a, b) => b.updated_at! - a.updated_at!), query)
     // Without the parts, so also without the notes.
     return { type: 'conversation.list', conversations: shown.map(({ conversation_parts: _, ...item }) => item), ...rest }
   },
   retrieveConversation: ({ state, params }) => find(state.conversations, params.conversation_id),
   replyConversation: ({ state, params, body }) => {
     const conversation = find(state.conversations, params.conversation_id)
+    if (internal(state, conversation.id) && body.message_type !== 'note') throw new ApiError(400, 'Only notes are allowed.')
     if (body.type === 'admin') {
       if (body.message_type !== 'note') Object.assign(conversation, { waiting_since: null, read: true })
       return happened(state, conversation, body.message_type, body.body ?? null, fromAdmin(String(body.admin_id)))

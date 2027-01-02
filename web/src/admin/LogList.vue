@@ -40,6 +40,13 @@ function value(field: string, text: string) {
   if (['administrator', 'active', 'notes', 'enabled', 'is_default', 'intercom_compat'].includes(field)) return text === 'true' ? t('contacts.yes') : t('log.no')
   return text
 }
+function label(e: Entry) {
+  if (e.action.startsWith('ticket_field_')) {
+    if (e.label === '_default_title_') return t('help.articleTitle')
+    if (e.label === '_default_description_') return t('c2.description')
+  }
+  return e.label
+}
 const lists = ['permissions', 'members', 'languages', 'allowed_origins']
 function changed({ field, before, after }: Entry['changes'][number]) {
   const [old, now] = [before && value(field, before), after && value(field, after)]
@@ -61,7 +68,7 @@ function changed({ field, before, after }: Entry['changes'][number]) {
   <EmptyState v-else-if="!list.items.length" :title="t('log.none')" :text="t('log.noneText')" />
   <ul v-else class="divide-y divide-hair border-y border-hair" :aria-label="t('log.title')">
     <li v-for="e in list.items" :key="e.id" class="px-2 py-2 wrap-anywhere" :data-action="e.action">
-      <p><span class="font-bold">{{ t(`logAction.${e.action}`) }}</span><template v-if="e.label">: <bdi>{{ e.label }}</bdi></template><template v-if="e.count !== null"> ({{ e.count }})</template></p>
+      <p><span class="font-bold">{{ t(`logAction.${e.action}`) }}</span><template v-if="e.label">: <bdi>{{ label(e) }}</bdi></template><template v-if="e.count !== null"> ({{ e.count }})</template></p>
       <dl v-if="e.changes.length" class="text-sm">
         <div v-for="(c, i) in e.changes" :key="i"><dt class="inline text-muted">{{ t(`logField.${c.field}`) }}: </dt><dd class="inline"><bdi>{{ changed(c) }}</bdi></dd></div>
       </dl>

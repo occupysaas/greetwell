@@ -28,10 +28,13 @@ const (
 
 // filter chooses the conversations of a view.
 type filter struct {
-	State    string `json:"state"`
-	Assignee string `json:"assignee"` // any, me, none or an id
-	Team     string `json:"team"`     // any, mine, none or an id
-	Sort     string `json:"sort"`
+	Ticket      string `json:"ticket,omitempty"`
+	TicketType  string `json:"ticketType,omitempty"`
+	TicketState string `json:"ticketState,omitempty"`
+	State       string `json:"state"`
+	Assignee    string `json:"assignee"` // any, me, none or an id
+	Team        string `json:"team"`     // any, mine, none or an id
+	Sort        string `json:"sort"`
 
 	mentioned bool  // only those with a note that mentions u
 	tag       int64 // optional tag id filter
@@ -49,6 +52,14 @@ func idOr(text string, words ...string) bool {
 
 // check fills wrong with what isn't allowed.
 func (f filter) check(wrong map[string]string) {
+	if !slices.Contains([]string{"", "any", "internal", "customer"}, f.Ticket) {
+		wrong["ticket"] = "Choose any, internal or customer."
+	}
+	for name, id := range map[string]string{"ticketType": f.TicketType, "ticketState": f.TicketState} {
+		if !idOr(id, "") {
+			wrong[name] = "Send an id."
+		}
+	}
 	if !slices.Contains(states, f.State) {
 		wrong["state"] = "It must be one of: open, snoozed, closed."
 	}
@@ -68,6 +79,19 @@ func (f filter) sql(u auth.User, q *compat.Query) string {
 	condition := "true"
 	if f.State != "any" { // only for a search
 		condition = "c.state = " + q.Arg(f.State)
+	}
+	if f.Ticket != "" || f.TicketType != "" || f.TicketState != "" {
+		condition += " AND EXISTS (SELECT FROM tickets k WHERE k.conversation_id=c.id"
+		if f.TicketType != "" {
+			condition += " AND k.type=" + q.Arg(f.TicketType) + "::text::bigint"
+		}
+		if f.TicketState != "" {
+			condition += " AND k.state=" + q.Arg(f.TicketState) + "::text::bigint"
+		}
+		condition += ")"
+		if f.Ticket == "internal" || f.Ticket == "customer" {
+			condition += " AND c.internal=" + q.Arg(f.Ticket == "internal")
+		}
 	}
 	if f.mentioned {
 		condition += " AND c.id IN (SELECT m.conversation_id FROM mentions m WHERE m.person = " + q.Arg(u.Number) + ")"
@@ -134,23 +158,26 @@ type emailPart struct {
 
 // Widget chats follow the last customer message. Older email sources predate by_email.
 const destination = `CASE WHEN c.from_widget THEN CASE WHEN goes_by_email(c.id) THEN 'email' ELSE 'chat' END
+	WHEN EXISTS (SELECT FROM tickets WHERE conversation_id=c.id AND channel='email') THEN 'email'
 	WHEN EXISTS (SELECT FROM conversation_parts p WHERE p.conversation_id = c.id AND p.kind = 'source'
 		AND (p.by_email OR EXISTS (SELECT FROM email_messages e WHERE e.part_id = p.id AND e.direction = 'inbound'))) THEN 'email' END`
 
 // row is a conversation in the inbox.
 type row struct {
-	Goes         *string       `json:"goes"`
-	ID           string        `json:"id"`
-	Title        string        `json:"title"`
-	State        string        `json:"state"`
-	Read         bool          `json:"read"`
-	ActiveAt     int64         `json:"activeAt"`
-	WaitingSince *int64        `json:"waitingSince"`
-	SnoozedUntil *int64        `json:"snoozedUntil"`
-	Assignee     *named        `json:"assignee"`
-	Team         *named        `json:"team"`
-	Contacts     []inboxPerson `json:"contacts"`
-	Last         *lastMessage  `json:"last"`
+	Ticket       ticketObject   `json:"ticket"`
+	Links        []ticketObject `json:"links,omitempty"`
+	Goes         *string        `json:"goes"`
+	ID           string         `json:"id"`
+	Title        string         `json:"title"`
+	State        string         `json:"state"`
+	Read         bool           `json:"read"`
+	ActiveAt     int64          `json:"activeAt"`
+	WaitingSince *int64         `json:"waitingSince"`
+	SnoozedUntil *int64         `json:"snoozedUntil"`
+	Assignee     *named         `json:"assignee"`
+	Team         *named         `json:"team"`
+	Contacts     []inboxPerson  `json:"contacts"`
+	Last         *lastMessage   `json:"last"`
 	// Mentioned says that a note mentions who asks, and they haven't looked yet.
 	Mentioned bool `json:"mentioned"`
 	// Notified says that who asks has unread notifications about it.
@@ -171,7 +198,7 @@ type row struct {
 // they are sorted by. Only those that are shown are looked at closely.
 func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, key, direction string, most int, args []any) ([]row, error) {
 	found, err := db.Query(ctx, fmt.Sprintf(`WITH picked AS (SELECT c.*, %[2]s AS key FROM conversations c WHERE %[1]s ORDER BY %[2]s %[3]s, c.id %[3]s LIMIT %[4]d)
-		SELECT c.id, `+destination+`, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
+		SELECT c.id, `+summarySQL+`, `+destination+`, (c.key AT TIME ZONE 'UTC')::text, coalesce(c.title, c.subject), c.state, c.read, c.active_at, c.waiting_since, c.snoozed_until,
 			CASE WHEN u.number IS NOT NULL THEN jsonb_build_object('id', u.number::text, 'name', u.name) END,
 			CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id', t.id::text, 'name', t.name) END,
 			coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'email', p.email) ORDER BY l.added_at, p.seq)
@@ -193,7 +220,7 @@ func (s *Service) rows(ctx context.Context, db querier, u auth.User, condition, 
 		var c row
 		var active time.Time
 		var waiting, snoozed *time.Time
-		err := r.Scan(&c.number, &c.Goes, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.Tags)
+		err := r.Scan(&c.number, &c.Ticket, &c.Goes, &c.key, &c.Title, &c.State, &c.Read, &active, &waiting, &snoozed, &c.Assignee, &c.Team, &c.Contacts, &c.Last, &c.Mentioned, &c.Notified, &c.Mentions, &c.Tags)
 		c.EmailParts = []emailPart{}
 		c.ID, c.ActiveAt, c.WaitingSince, c.SnoozedUntil = strconv.FormatInt(c.number, 10), active.Unix(), compat.Seconds(waiting), compat.Seconds(snoozed)
 		return c, err
@@ -217,7 +244,7 @@ const keyTime = "2006-01-02 15:04:05.999999"
 
 func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
-	f := filter{State: cmp.Or(q.OneOf("state", states...), "open"), Assignee: cmp.Or(q.Text("assignee"), "any"),
+	f := filter{Ticket: q.OneOf("ticket", "any", "internal", "customer"), TicketType: q.Text("ticketType"), TicketState: q.Text("ticketState"), State: cmp.Or(q.OneOf("state", states...), "open"), Assignee: cmp.Or(q.Text("assignee"), "any"),
 		Team: cmp.Or(q.Text("team"), "any"), Sort: cmp.Or(q.OneOf("sort", sorts...), "newest"), mentioned: q.Bool("mentioned")}
 	if tagText := q.Text("tag"); tagText != "" {
 		id, ok := httpapi.ParseID(tagText)
@@ -229,7 +256,7 @@ func (s *Service) inbox(w http.ResponseWriter, r *http.Request, u auth.User) err
 	}
 	wrong := map[string]string{}
 	f.check(wrong)
-	for _, name := range []string{"assignee", "team"} {
+	for _, name := range []string{"assignee", "team", "ticketType", "ticketState"} {
 		if wrong[name] != "" {
 			q.Wrong(name, wrong[name])
 		}
@@ -286,7 +313,20 @@ func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) 
 			UNION ALL
 			SELECT part_id, jsonb_build_object('part', part_id::text, 'sendError', last_error)
 			FROM email_outbox WHERE conversation_id = $1 AND sent_at IS NULL AND cancelled_at IS NOT NULL
-				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')) parts`, id).Scan(&found[0].EmailParts); err != nil {
+				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')
+			UNION ALL
+			-- A deleted mailbox takes its outbox with it. Keep failed answers visible.
+			SELECT p.id, jsonb_build_object('part',p.id::text,'sendError',
+                CASE WHEN EXISTS (SELECT FROM mailboxes WHERE id=c.mailbox_id AND enabled) THEN 'no recipient' ELSE 'mailbox is disabled or deleted' END)
+			FROM emailable_parts p JOIN tickets k ON k.conversation_id=p.conversation_id
+			JOIN conversations c ON c.id=k.conversation_id
+			WHERE c.id=$1 AND k.channel='email' AND p.author_type='admin' AND p.kind<>'ticket_state' AND NOT p.redacted
+			  AND NOT EXISTS (SELECT FROM email_messages WHERE part_id=p.id)
+			  AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id=p.id)) parts`, id).Scan(&found[0].EmailParts); err != nil {
+		return err
+	}
+	found[0].Links, err = visibleLinks(r.Context(), s.DB, u, id, true)
+	if err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, found[0])
@@ -300,11 +340,11 @@ type view struct {
 	Open int `json:"open"`
 }
 
-const viewColumns = "id::text, name, state, assignee, team, sort"
+const viewColumns = "id::text, name, state, assignee, team, sort,ticket,coalesce(ticket_type::text,''),coalesce(ticket_state::text,'')"
 
 func scanView(r pgx.CollectableRow) (view, error) {
 	var v view
-	return v, r.Scan(&v.ID, &v.Name, &v.State, &v.Assignee, &v.Team, &v.Sort)
+	return v, r.Scan(&v.ID, &v.Name, &v.State, &v.Assignee, &v.Team, &v.Sort, &v.Ticket, &v.TicketType, &v.TicketState)
 }
 
 type teamView struct {
@@ -419,12 +459,12 @@ func (s *Service) saveView(w http.ResponseWriter, r *http.Request, u auth.User) 
 			if n >= mostViews {
 				return httpapi.Fail(http.StatusUnprocessableEntity, fmt.Sprintf("There can be at most %d saved views.", mostViews))
 			}
-			found, err = tx.Query(ctx, "INSERT INTO inbox_views (owner, name, state, assignee, team, sort) VALUES ($1, $2, $3, $4, $5, $6) RETURNING "+viewColumns,
-				u.Number, name, body.State, body.Assignee, body.Team, body.Sort)
+			found, err = tx.Query(ctx, "INSERT INTO inbox_views (owner, name, state, assignee, team, sort,ticket,ticket_type,ticket_state) VALUES ($1, $2, $3, $4, $5, $6,$7,nullif($8,'')::bigint,nullif($9,'')::bigint) RETURNING "+viewColumns,
+				u.Number, name, body.State, body.Assignee, body.Team, body.Sort, body.Ticket, body.TicketType, body.TicketState)
 		} else {
 			id, _ := httpapi.ParseID(r.PathValue("id"))
-			found, err = tx.Query(ctx, "UPDATE inbox_views SET name = $3, state = $4, assignee = $5, team = $6, sort = $7 WHERE owner = $1 AND id = $2 RETURNING "+viewColumns,
-				u.Number, id, name, body.State, body.Assignee, body.Team, body.Sort)
+			found, err = tx.Query(ctx, "UPDATE inbox_views SET name = $3, state = $4, assignee = $5, team = $6, sort = $7,ticket=$8,ticket_type=nullif($9,'')::bigint,ticket_state=nullif($10,'')::bigint WHERE owner = $1 AND id = $2 RETURNING "+viewColumns,
+				u.Number, id, name, body.State, body.Assignee, body.Team, body.Sort, body.Ticket, body.TicketType, body.TicketState)
 		}
 		if err != nil {
 			return err
@@ -439,6 +479,9 @@ func (s *Service) saveView(w http.ResponseWriter, r *http.Request, u auth.User) 
 		return tx.QueryRow(ctx, "SELECT count(*) FROM conversations c WHERE "+condition+" AND "+u.Access.ConversationsSQL("c", u.Number), args.Args...).Scan(&saved.Open)
 	})
 	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23503" {
+		return httpapi.Fail(400, "Choose an existing ticket type and state.")
+	}
 	if errors.As(err, &pg) && pg.ConstraintName == "inbox_views_name" {
 		return httpapi.Fail(http.StatusConflict, "Another view of yours has this name.")
 	}

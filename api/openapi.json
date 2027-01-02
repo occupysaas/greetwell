@@ -1880,6 +1880,32 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "internal",
+                "customer"
+              ]
+            }
+          },
+          {
+            "name": "ticketType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticketState",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -3731,6 +3757,32 @@
               "type": "string",
               "description": "Where the part starts, from `next`."
             }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "internal",
+                "customer"
+              ]
+            }
+          },
+          {
+            "name": "ticketType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticketState",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -3973,6 +4025,9 @@
                     "shared": {
                       "type": "integer",
                       "description": "Conversations with others, in which only the contact's texts and files are removed."
+                    },
+                    "keptTickets": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -8000,6 +8055,847 @@
         }
       }
     },
+    "/api/greetwell/1/ticket-types": {
+      "get": {
+        "operationId": "ticketSettings",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addTicketType",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTicketType"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicketType"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/ticket-types/{id}": {
+      "put": {
+        "operationId": "changeTicketType",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTicketType"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicketType"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/ticket-states": {
+      "post": {
+        "operationId": "addTicketState",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTicketState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicketState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/ticket-states/{id}": {
+      "put": {
+        "operationId": "changeTicketState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTicketState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicketState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox/{id}/ticket": {
+      "get": {
+        "operationId": "getDeskTicket",
+        "summary": "Ticket details for the inbox",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicket"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "makeDeskTicket",
+        "summary": "Turn a conversation into a customer ticket",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request. For each missing required ticket field, error.fields contains a message keyed by the field id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "fields"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "changeDeskTicket",
+        "summary": "Change ticket details",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request. For each missing required ticket field, error.fields contains a message keyed by the field id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "company": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/tickets": {
+      "post": {
+        "operationId": "addDeskTicket",
+        "summary": "Create a ticket",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request. For each missing required ticket field, error.fields contains a message keyed by the field id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "contact": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "messenger"
+                    ]
+                  },
+                  "link": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "contact",
+                  "fields"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/greetwell/1/inbox/{id}/links/{other}": {
+      "put": {
+        "operationId": "linkTicket",
+        "summary": "Link an internal ticket and a conversation",
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "other",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "unlinkTicket",
+        "summary": "Remove a ticket link",
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This person sees no conversations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such conversation, or this person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "other",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/admins": {
       "get": {
         "operationId": "listAdmins",
@@ -10456,8 +11352,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/conversations/{conversation_id}/customers": {
@@ -11939,8 +12834,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/ticket_types": {
@@ -11979,8 +12873,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       },
       "get": {
         "operationId": "listTicketTypes",
@@ -12007,8 +12900,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/ticket_types/{ticket_type_id}": {
@@ -12047,8 +12939,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       },
       "put": {
         "operationId": "updateTicketType",
@@ -12095,8 +12986,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/ticket_types/{ticket_type_id}/attributes": {
@@ -12145,8 +13035,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/ticket_types/{ticket_type_id}/attributes/{attribute_id}": {
@@ -12203,8 +13092,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets": {
@@ -12252,8 +13140,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/search": {
@@ -12282,8 +13169,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/{ticket_id}": {
@@ -12342,8 +13228,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       },
       "get": {
         "operationId": "getTicket",
@@ -12380,8 +13265,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       },
       "put": {
         "operationId": "updateTicket",
@@ -12457,8 +13341,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/{ticket_id}/reply": {
@@ -12539,8 +13422,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/{ticket_id}/tags": {
@@ -12611,8 +13493,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     },
     "/tickets/{ticket_id}/tags/{tag_id}": {
@@ -12687,8 +13568,7 @@
               }
             }
           }
-        },
-        "x-planned": "V6"
+        }
       }
     }
   },
@@ -13017,6 +13897,9 @@
               "null"
             ],
             "description": "Opaque mark for the most recent visitor network, valid for 24 hours after the last message."
+          },
+          "privateTickets": {
+            "type": "boolean"
           }
         }
       },
@@ -13493,7 +14376,8 @@
           "emailParts",
           "clocks",
           "tags",
-          "goes"
+          "goes",
+          "ticket"
         ],
         "properties": {
           "id": {
@@ -13639,6 +14523,19 @@
                 "type": "null"
               }
             ]
+          },
+          "links": {
+            "$ref": "#/components/schemas/ConversationLinks"
+          },
+          "ticket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InboxTicket"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -13722,6 +14619,20 @@
           },
           "sort": {
             "$ref": "#/components/schemas/InboxSort"
+          },
+          "ticket": {
+            "type": "string",
+            "enum": [
+              "any",
+              "internal",
+              "customer"
+            ]
+          },
+          "ticketType": {
+            "type": "string"
+          },
+          "ticketState": {
+            "type": "string"
           }
         }
       },
@@ -13760,6 +14671,20 @@
           "open": {
             "type": "integer",
             "description": "How many conversations it has now."
+          },
+          "ticket": {
+            "type": "string",
+            "enum": [
+              "any",
+              "internal",
+              "customer"
+            ]
+          },
+          "ticketType": {
+            "type": "string"
+          },
+          "ticketState": {
+            "type": "string"
           }
         }
       },
@@ -14016,6 +14941,9 @@
                 "type": "null"
               }
             ]
+          },
+          "ticketState": {
+            "type": "string"
           }
         }
       },
@@ -16017,6 +16945,9 @@
           },
           "closed": {
             "type": "boolean"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/WidgetTicket"
           }
         }
       },
@@ -16101,7 +17032,8 @@
             "enum": [
               "text",
               "email",
-              "removed"
+              "removed",
+              "state"
             ]
           },
           "html": {
@@ -16124,6 +17056,9 @@
           },
           "choice": {
             "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WidgetState"
           }
         }
       },
@@ -16273,6 +17208,520 @@
           },
           "ask": {
             "type": "boolean"
+          }
+        }
+      },
+      "DeskTicketState": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "in_progress",
+              "waiting_on_customer",
+              "resolved"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "name",
+          "customerName",
+          "archived"
+        ]
+      },
+      "SaveTicketState": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "in_progress",
+              "waiting_on_customer",
+              "resolved"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TicketItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "archived"
+        ]
+      },
+      "TicketField": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "string",
+              "list",
+              "integer",
+              "decimal",
+              "boolean",
+              "datetime"
+            ]
+          },
+          "multiline": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketItem"
+            }
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "builtIn",
+          "name",
+          "description",
+          "kind",
+          "multiline",
+          "items",
+          "required",
+          "archived"
+        ]
+      },
+      "SaveTicketField": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "string",
+              "list",
+              "integer",
+              "decimal",
+              "boolean",
+              "datetime"
+            ]
+          },
+          "multiline": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "archived": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ]
+      },
+      "DeskTicketType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Customer",
+              "Back-office",
+              "Tracker"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketField"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "icon",
+          "category",
+          "archived",
+          "states",
+          "fields"
+        ]
+      },
+      "SaveTicketType": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Customer",
+              "Back-office",
+              "Tracker"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveTicketField"
+            }
+          }
+        }
+      },
+      "TicketSettings": {
+        "type": "object",
+        "properties": {
+          "hasMailbox": {
+            "type": "boolean",
+            "description": "Whether an enabled default mailbox is available for new tickets."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskTicketType"
+            }
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskTicketState"
+            }
+          }
+        },
+        "required": [
+          "types",
+          "states"
+        ]
+      },
+      "InboxTicket": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Customer",
+              "Back-office",
+              "Tracker"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "type",
+          "state",
+          "category"
+        ]
+      },
+      "ConversationLinks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ticket": {
+              "$ref": "#/components/schemas/InboxTicket"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ]
+        }
+      },
+      "DeskTicket": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "links": {
+            "$ref": "#/components/schemas/ConversationLinks"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                },
+                "field": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "to": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "from",
+                    "to"
+                  ]
+                }
+              },
+              "required": [
+                "part"
+              ]
+            }
+          }
+        },
+        "required": [
+          "number",
+          "type",
+          "state",
+          "company",
+          "fields",
+          "links",
+          "changes"
+        ]
+      },
+      "WidgetState": {
+        "type": "object",
+        "required": [
+          "category",
+          "name"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "in_progress",
+              "waiting_on_customer",
+              "resolved"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WidgetTicket": {
+        "type": "object",
+        "required": [
+          "name",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WidgetState"
           }
         }
       },
@@ -22018,7 +23467,10 @@
             "type": "string"
           },
           "company_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "open": {
             "type": "boolean"

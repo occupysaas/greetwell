@@ -157,3 +157,14 @@ func clean(s string) string {
 		return r
 	}, s))
 }
+
+// TicketState uses the same default names as the customer's export.
+func TicketState(language, category string, name *string) string {
+	if name != nil {
+		return *name
+	}
+	return Translate(language, map[string]string{
+		"submitted": "export.ticketSubmitted", "in_progress": "export.ticketInProgress",
+		"waiting_on_customer": "export.ticketWaiting", "resolved": "export.ticketResolved",
+	}[category])
+}

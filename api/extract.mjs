@@ -117,6 +117,8 @@ function keep(node) {
   }
 }
 keep(paths)
+// The update description explicitly lets null remove the company.
+schemas.update_ticket_request.properties.company_id.type = ['string', 'null']
 // In the examples teammates are numbers, and a contact answers with quick_reply and no body.
 for (const name of ['admin_reply', 'close', 'snooze', 'open', 'assign', 'detach_contact_from', 'attach_contact_to']) {
   const { properties } = schemas[`${name}_conversation_request`]

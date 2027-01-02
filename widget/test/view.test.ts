@@ -129,8 +129,9 @@ it('shows only the newest choices and keeps announced messages in place', async 
   expect(log.textContent?.match(/Hi/g)).toHaveLength(1)
 })
 
-it('opens at unread, marks only visible answers, and clears both unread indicators at the end', async () => {
-  page = { firstUnread: '2', messages: ['1', '2', '3'].map(answer) }
+it.each(['answer', 'state'])('marks only a visible %s and clears both dots at the end', async kind => {
+  const last = kind === 'state' ? change('3', 'resolved') : answer('3')
+  page = { firstUnread: '2', messages: [answer('1'), answer('2'), last] }
   // happy-dom has no layout. Give each row one viewport.
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const top = this.dataset.id ? (+this.dataset.id - 1) * 100 - find('[role=log]').scrollTop : 0
@@ -147,6 +148,7 @@ it('opens at unread, marks only visible answers, and clears both unread indicato
   expect(log.scrollTop).toBe(100)
   const seen = () => posts.filter(p => p.path.endsWith('/seen')).map(p => p.body.message)
   expect(seen()).toEqual(['2'])
+  expect(launcher.querySelector('.gw-dot')).toBeTruthy()
   log.scrollTop = 200
   log.dispatchEvent(new Event('scroll'))
   await tick()
@@ -945,4 +947,72 @@ it.each(['redrawn', 'edited', 'hidden'])('keeps the first address after program 
   button('Send').click()
   await tick()
   expect(posts.find(p => p.path === 'visitor/email')?.body).toEqual({ email: expected })
+})
+
+const change = (id: string, category: string, name: string | null = null) => ({
+  id, at: 1, from: 'team', kind: 'state', files: [], state: { category, name },
+})
+
+it.each(SUPPORTED_LOCALES)('uses the customer export words for ticket states in %s', async code => {
+  const { default: words } = await import(`../../web/src/locales/${code}.json`)
+  page.messages = ['submitted', 'in_progress', 'waiting_on_customer', 'resolved'].map((key, i) => change(String(i + 1), key))
+  await enter()
+  widget.setLanguage(code)
+  expect([...root.querySelectorAll('.gw-state')].map(node => node.textContent)).toEqual(
+    ['Submitted', 'InProgress', 'Waiting', 'Resolved'].map(key => words['export.ticket' + key]))
+})
+
+it('shows long Hebrew ticket names in their own direction in the list and above the log', async () => {
+  const name = 'תיקון'.repeat(30)
+  const state = change('3', 'resolved', 'הושלם <b>')
+  Object.assign(chat, { ticket: { name, state: state.state }, closed: true })
+  page.messages.push(state)
+  await start()
+  function check() {
+    expect([...root.querySelectorAll('.gw-ticket bdi[dir=auto]')].map(node => node.textContent)).toEqual([name, state.state.name])
+  }
+  check()
+  button('Order').click()
+  await tick()
+  check()
+  expect(find('.gw-ticket').nextElementSibling).toBe(find('[role=log]'))
+  expect(find('.gw-state bdi[dir=auto]').textContent).toBe(state.state.name)
+  expect(body()).not.toContain('Chat closed')
+  write('Again')
+  button('Send').click()
+  await tick()
+  expect(sent()[0]?.body.text).toBe('Again')
+})
+
+it('shows the local state once when the preview is the server language default', async () => {
+  Object.assign(chat, { preview: 'Eingereicht', ticket: { name: 'Repair', state: change('1', 'submitted').state } })
+  await start()
+  expect(button('Repair').textContent.match(/Submitted/g)).toHaveLength(1)
+  expect(body()).not.toContain('Eingereicht')
+})
+
+it('announces a new state once without an author or an action', async () => {
+  await enter()
+  page.messages.push({ ...change('3', 'waiting_on_customer'), options: [{ id: 'a', text: 'Choose' }] })
+  await refresh()
+  const live = find('.gw-body [aria-live=polite]')
+  expect(live.textContent).toBe('Waiting on you')
+  const announcement = live.firstChild
+  await refresh()
+  expect(live.firstChild).toBe(announcement)
+  page.messages.push(answer('4'))
+  await refresh()
+  expect(find('[role=log]').textContent).toMatch(/Hello 2.*Waiting on you.*Hello 4/)
+  expect(find('.gw-state').closest('button, [role=button]')).toBeNull()
+  expect(button('Choose')).toBeUndefined()
+})
+
+it('keeps the chat usable across unfamiliar kinds and state categories', async () => {
+  const state = change('3', 'constructor')
+  Object.assign(chat, { ticket: { name: 'Repair', state: state.state } })
+  page.messages = [{ ...answer('1'), kind: 'future' }, state, answer('4')]
+  await enter()
+  expect(body()).toContain('Repair')
+  expect(body()).toContain('Hello 4')
+  expect(body()).not.toMatch(/function Object|undefined|Hello 1/)
 })

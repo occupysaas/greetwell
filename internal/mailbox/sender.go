@@ -26,36 +26,38 @@ import (
 const (
 	maxOutboxAttempts = 8
 	outboxLease       = 2 * time.Minute
-	maxOutboxAge      = 24 * time.Hour
-	maxReferences     = 20
+	// A notice can wait its own handoff delay and then that of an answer. Retries get a day more.
+	maxOutboxAge  = (2*maxHandoffSec + 24*60*60) * time.Second
+	maxReferences = 20
 )
 
 // EnqueueReply schedules an outbound customer email for a teammate's public
-// reply inside the caller's write transaction. It reads only from customer_parts
+// reply inside the caller's write transaction. It reads the reply from emailable_parts
 // so private notes can never be queued.
 func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
-	// Strictly verify via the customer_parts view (never conversation_parts).
-	var byEmail, widget bool
-	var kind, authorType string
-	var body, bodyText *string
-	err := tx.QueryRow(ctx,
-		`SELECT kind, author_type, body, body_text, by_email FROM customer_parts WHERE id = $1 AND conversation_id = $2`,
-		partID, convID).Scan(&kind, &authorType, &body, &bodyText, &byEmail)
+	return enqueue(ctx, tx, convID, partID, false)
+}
+
+// The caller holds the conversation lock for both kinds of delivery.
+func enqueue(ctx context.Context, tx pgx.Tx, convID, partID int64, notice bool) error {
+	var byEmail, widget, emailTicket bool
+	var convMailboxID *int64
+	var subject string
+	err := tx.QueryRow(ctx, `SELECT p.by_email,c.from_widget,
+		coalesce(k.channel='email',false),c.mailbox_id,c.subject
+		FROM emailable_parts p JOIN conversations c ON c.id=p.conversation_id
+		LEFT JOIN tickets k ON k.conversation_id=c.id
+		WHERE p.id=$1 AND c.id=$2 AND p.author_type='admin' AND NOT p.redacted
+			AND (p.kind='ticket_state')=$3 AND (NOT $3 OR p.state_category IN ('waiting_on_customer','resolved'))`, partID, convID, notice).
+		Scan(&byEmail, &widget, &emailTicket, &convMailboxID, &subject)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if authorType != "admin" || kind == "note" {
+	if emailTicket && convMailboxID == nil {
 		return nil
-	}
-
-	var convMailboxID *int64
-	var subject string
-	if err := tx.QueryRow(ctx, `SELECT mailbox_id, subject, from_widget FROM conversations WHERE id = $1`, convID).
-		Scan(&convMailboxID, &subject, &widget); err != nil {
-		return err
 	}
 
 	// Support answers are transactional, even for unsubscribed contacts.
@@ -64,9 +66,9 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 		err = tx.QueryRow(ctx, `SELECT id, email FROM contacts WHERE id = answered_contact($1)
 			AND email IS NOT NULL AND NOT blocked AND NOT has_hard_bounced`, partID).Scan(&contact, &toAddress)
 	} else {
-		// Outside the widget, keep the fallback to the first participant.
+		// A quiet message still determines who gets the next answer.
 		err = tx.QueryRow(ctx, `SELECT c.id, c.email
-			FROM conversation_parts p
+			FROM customer_parts p
 			JOIN conversation_contacts cc ON cc.conversation_id = p.conversation_id AND cc.contact_id = p.contact_id
 			JOIN contacts c ON c.id = p.contact_id
 			WHERE p.conversation_id = $1
@@ -125,6 +127,12 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 		}
 	}
 
+	if notice {
+		if outKind == "reply" {
+			delaySeconds = 60
+		}
+		outKind = "state"
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO email_outbox
 		(mailbox_id, conversation_id, part_id, to_address, subject, kind, send_at, contact_id)
 		VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7), $8)
@@ -133,10 +141,10 @@ func EnqueueReply(ctx context.Context, tx pgx.Tx, convID, partID int64) error {
 	return err
 }
 
-// SawAnswers cancels only the answers this visitor has seen.
+// SawAnswers cancels only the handoffs and notices this visitor has seen.
 func SawAnswers(ctx context.Context, tx pgx.Tx, conversation int64, contact string, part int64) error {
 	_, err := tx.Exec(ctx, `UPDATE email_outbox SET cancelled_at = now()
-		WHERE conversation_id = $1 AND contact_id = $2 AND part_id <= $3 AND kind = 'handoff'
+		WHERE conversation_id = $1 AND contact_id = $2 AND part_id <= $3 AND kind IN ('handoff','state')
 			AND sent_at IS NULL AND cancelled_at IS NULL`, conversation, contact, part)
 	return err
 }
@@ -147,14 +155,14 @@ func AddressTyped(ctx context.Context, tx pgx.Tx, contact string) error {
 		FROM contacts c JOIN conversation_contacts cc ON cc.contact_id = c.id
 		JOIN conversations v ON v.id = cc.conversation_id
 		WHERE c.id = $1 AND e.contact_id = c.id AND c.email IS NOT NULL
-			AND v.id = e.conversation_id AND v.from_widget
+			AND v.id = e.conversation_id AND v.from_widget AND e.kind <> 'state'
 			AND e.sent_at IS NULL AND e.cancelled_at IS NULL`, contact); err != nil {
 		return err
 	}
 	rows, err := tx.Query(ctx, `SELECT p.conversation_id, p.id FROM conversation_contacts cc
 		JOIN conversations v ON v.id = cc.conversation_id
-		JOIN customer_parts p ON p.conversation_id = v.id
-		WHERE cc.contact_id = $1 AND v.from_widget AND p.author_type = 'admin' AND NOT p.redacted
+		JOIN emailable_parts p ON p.conversation_id = v.id
+		WHERE cc.contact_id = $1 AND v.from_widget AND p.author_type = 'admin' AND p.kind <> 'ticket_state' AND NOT p.redacted
 			AND p.id > coalesce(cc.seen_part, 0) AND answered_contact(p.id) = $1
 			AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id = p.id)
 		ORDER BY p.id`, contact)
@@ -197,6 +205,8 @@ type Worker struct {
 	DB   *pgxpool.Pool
 	Mail *mail.Sender
 	Now  func() time.Time
+	// Test hooks run outside the claim transaction.
+	BeforeClaim, AfterClaim func()
 }
 
 // Run polls email_outbox until ctx is cancelled.
@@ -216,6 +226,8 @@ func (w Worker) Run(ctx context.Context) {
 }
 
 type outboxJob struct {
+	delivery       *delivery
+	notice         *stateNotice
 	id             int64
 	mailboxID      int64
 	conversationID int64
@@ -226,6 +238,8 @@ type outboxJob struct {
 	attempts       int
 	createdAt      time.Time
 	now            time.Time
+	// While the row has this send_at, no other worker has taken it over.
+	lease time.Time
 }
 
 // SendDue sends every due row currently in email_outbox.
@@ -234,12 +248,21 @@ func (w Worker) SendDue(ctx context.Context) error {
 		return nil
 	}
 	for ctx.Err() == nil {
+		if w.BeforeClaim != nil {
+			w.BeforeClaim()
+		}
 		job, err := w.claim(ctx)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if job.id == 0 {
+			continue
+		}
+		if w.AfterClaim != nil {
+			w.AfterClaim()
 		}
 		whole := context.WithoutCancel(ctx)
 		if err := w.deliverOne(whole, job); err != nil {
@@ -252,27 +275,100 @@ func (w Worker) SendDue(ctx context.Context) error {
 func (w Worker) claim(ctx context.Context) (outboxJob, error) {
 	var job outboxJob
 	err := pgx.BeginFunc(ctx, w.DB, func(tx pgx.Tx) error {
-		if w.Now != nil {
-			job.now = w.Now()
-		} else if err := tx.QueryRow(ctx, `SELECT now()`).Scan(&job.now); err != nil {
+		var err error
+		if job.now, err = w.clock(ctx, tx); err != nil {
 			return err
 		}
-		err := tx.QueryRow(ctx, `UPDATE email_outbox
-			SET attempts = attempts + 1, send_at = $2
-			WHERE id = (
-				SELECT id FROM email_outbox
-				WHERE sent_at IS NULL AND cancelled_at IS NULL AND send_at <= $1
-				ORDER BY send_at, id
-				LIMIT 1
-				FOR UPDATE SKIP LOCKED
-			)
-			RETURNING id, mailbox_id, conversation_id, part_id, to_address, subject, kind, attempts, created_at`,
-			job.now, job.now.Add(outboxLease)).Scan(
-			&job.id, &job.mailboxID, &job.conversationID, &job.partID,
+		job.lease = job.now.Add(outboxLease)
+		// Only the conversation is locked here. A writer may have changed the
+		// outbox while we were finding it, so read the due row again below.
+		var ticket bool
+		err = tx.QueryRow(ctx, `SELECT c.id
+		FROM email_outbox e JOIN conversations c ON c.id=e.conversation_id
+		WHERE e.sent_at IS NULL AND e.cancelled_at IS NULL AND e.send_at<=$1
+		ORDER BY e.send_at,e.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`, job.now).Scan(&job.conversationID)
+		if err != nil {
+			return err
+		}
+		var due int64
+		err = tx.QueryRow(ctx, `SELECT id, EXISTS(SELECT FROM tickets WHERE conversation_id=$1)
+		FROM email_outbox WHERE conversation_id=$1
+		AND sent_at IS NULL AND cancelled_at IS NULL AND send_at<=$2
+		ORDER BY send_at,id LIMIT 1 FOR UPDATE`, job.conversationID, job.now).Scan(&due, &ticket)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if ticket {
+			due, err = job.pair(ctx, tx, due)
+			if err != nil || due == 0 {
+				return err
+			}
+		}
+		job.id = due
+		err = tx.QueryRow(ctx, `UPDATE email_outbox SET attempts=attempts+1,send_at=$2,state_part=$3
+		WHERE id=$1 RETURNING mailbox_id, part_id, to_address, subject, kind, attempts, created_at`,
+			job.id, job.lease, job.statePart()).Scan(&job.mailboxID, &job.partID,
 			&job.toAddress, &job.subject, &job.kind, &job.attempts, &job.createdAt)
+		if err != nil || !ticket {
+			return err
+		}
+		// Freeze a ticket delivery while the state, answer and files still agree.
+		reason, err := job.load(ctx, tx)
+		if err != nil || reason == "" {
+			return err
+		}
+		err = job.cancel(ctx, tx, reason)
+		job.id = 0
 		return err
 	})
 	return job, err
+}
+
+func (w Worker) clock(ctx context.Context, tx pgx.Tx) (now time.Time, err error) {
+	if w.Now != nil {
+		return w.Now(), nil
+	}
+	// Not now(), which is from before any wait for a lock.
+	err = tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now)
+	return now, err
+}
+
+var errLeaseLost = errors.New("the lease has ended")
+
+// renew reports whether this worker may still send. After the lease the row is claimed
+// again, because an answer may have been removed and its notice sent alone.
+func (w Worker) renew(ctx context.Context, job *outboxJob) (held bool, err error) {
+	err = w.finish(ctx, *job, func(tx pgx.Tx) error {
+		now, err := w.clock(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if now.After(job.lease) {
+			return errLeaseLost
+		}
+		rows := int64(1)
+		if job.statePart() != nil {
+			rows = 2
+		}
+		lease := now.Add(outboxLease)
+		result, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$3
+			WHERE (id=$1 OR part_id=$2) AND send_at=$4 AND sent_at IS NULL`, job.id, job.statePart(), lease, job.lease)
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected() != rows {
+			return errLeaseLost
+		}
+		job.lease = lease
+		return nil
+	})
+	if errors.Is(err, errLeaseLost) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 type outboundAttachment struct {
@@ -281,40 +377,52 @@ type outboundAttachment struct {
 	data        []byte
 }
 
-func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
+type delivery struct {
+	mb                            mailboxRow
+	bodyHTML, bodyText, adminName *string
+	attachments                   []outboundAttachment
+}
+
+type deliveryReader interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func (job *outboxJob) load(ctx context.Context, db deliveryReader) (string, error) {
 	// Never deliver ancient queued replies (e.g. if SMTP was turned on months later).
 	if job.now.Sub(job.createdAt) > maxOutboxAge {
-		return w.cancelJob(ctx, job.id, "expired before delivery")
+		return "expired before delivery", nil
 	}
 
-	// Strictly read from customer_parts and customer_files views so private
+	// Strictly read from emailable_parts and customer_files views so private
 	// notes and private files can never be sent.
 	var bodyHTML, bodyText, adminName *string
 	var redacted bool
-	err := w.DB.QueryRow(ctx,
-		`SELECT body, body_text, admin_name, redacted FROM customer_parts WHERE id = $1 AND conversation_id = $2`,
-		job.partID, job.conversationID).Scan(&bodyHTML, &bodyText, &adminName, &redacted)
+	err := db.QueryRow(ctx,
+		`SELECT body, body_text, admin_name, redacted FROM emailable_parts WHERE id = $1 AND conversation_id = $2
+		 AND (kind='ticket_state')=$3`,
+		job.partID, job.conversationID, job.kind == "state" && job.notice != nil).Scan(&bodyHTML, &bodyText, &adminName, &redacted)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && redacted) {
-		return w.cancelJob(ctx, job.id, "part is no longer public or was redacted")
+		return "part is no longer public or was redacted", nil
 	}
 	if err != nil {
-		return w.retryJob(ctx, job, err)
+		return "", err
 	}
 
 	var mb mailboxRow
-	err = w.DB.QueryRow(ctx,
+	err = db.QueryRow(ctx,
 		`SELECT id, name, address, reply_domain, reply_secret, enabled FROM mailboxes WHERE id = $1`,
 		job.mailboxID).Scan(&mb.id, &mb.name, &mb.address, &mb.replyDomain, &mb.replySecret, &mb.enabled)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !mb.enabled) {
-		return w.cancelJob(ctx, job.id, "mailbox is disabled or deleted")
+		return "mailbox is disabled or deleted", nil
 	}
 	if err != nil {
-		return w.retryJob(ctx, job, err)
+		return "", err
 	}
 
 	// Verify recipient contact is still deliverable (not blocked or hard-bounced).
 	var deliverable bool
-	err = w.DB.QueryRow(ctx, `SELECT EXISTS (
+	err = db.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM conversation_contacts cc
 		JOIN contacts c ON c.id = cc.contact_id
 		JOIN email_outbox e ON e.id = $3 AND (e.contact_id IS NULL OR e.contact_id = c.id)
@@ -322,17 +430,17 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 			AND NOT c.blocked AND NOT c.has_hard_bounced
 	)`, job.conversationID, job.toAddress, job.id).Scan(&deliverable)
 	if err != nil {
-		return w.retryJob(ctx, job, err)
+		return "", err
 	}
 	if !deliverable {
-		return w.cancelJob(ctx, job.id, "contact is no longer deliverable")
+		return "contact is no longer deliverable", nil
 	}
 
-	fileRows, err := w.DB.Query(ctx,
+	fileRows, err := db.Query(ctx,
 		`SELECT name, content_type, data FROM customer_files WHERE part_id = $1 ORDER BY position ASC`,
 		job.partID)
 	if err != nil {
-		return w.retryJob(ctx, job, err)
+		return "", err
 	}
 	attachments, err := pgx.CollectRows(fileRows, func(r pgx.CollectableRow) (outboundAttachment, error) {
 		var a outboundAttachment
@@ -340,9 +448,25 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 		return a, err
 	})
 	if err != nil {
-		return w.retryJob(ctx, job, err)
+		return "", err
 	}
 
+	job.delivery = &delivery{mb, bodyHTML, bodyText, adminName, attachments}
+	return "", nil
+}
+
+func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
+	if job.delivery == nil {
+		reason, err := job.load(ctx, w.DB)
+		if err != nil {
+			return w.retryJob(ctx, job, err)
+		}
+		if reason != "" {
+			return w.cancelJob(ctx, job, reason)
+		}
+	}
+	d := job.delivery
+	mb := d.mb
 	// Load prior thread Message-IDs for In-Reply-To and References headers.
 	refRows, err := w.DB.Query(ctx,
 		`SELECT message_id FROM email_messages WHERE conversation_id = $1 ORDER BY created_at ASC, id ASC`,
@@ -368,22 +492,25 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 	subject := replySubject(job.subject, job.conversationID)
 
 	htmlStr := ""
-	if bodyHTML != nil {
-		htmlStr = *bodyHTML
+	if d.bodyHTML != nil {
+		htmlStr = *d.bodyHTML
 	}
 	textStr := ""
-	if bodyText != nil {
-		textStr = *bodyText
+	if d.bodyText != nil {
+		textStr = *d.bodyText
 	} else if htmlStr != "" {
 		textStr = richtext.Text(htmlStr)
 	}
-	if textStr == "" && len(attachments) > 0 {
+	if textStr == "" && len(d.attachments) > 0 {
 		textStr = "(attachment)"
 	}
 
+	if job.notice != nil {
+		textStr, htmlStr = job.notice.appendTo(textStr, htmlStr)
+	}
 	senderName := mb.name
-	if adminName != nil && strings.TrimSpace(*adminName) != "" {
-		senderName = strings.TrimSpace(*adminName) + " (" + mb.name + ")"
+	if d.adminName != nil && strings.TrimSpace(*d.adminName) != "" {
+		senderName = strings.TrimSpace(*d.adminName) + " (" + mb.name + ")"
 	}
 
 	rawBytes, err := buildOutboundRFC5322(outboundEmail{
@@ -398,19 +525,29 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 		date:        job.now,
 		bodyText:    textStr,
 		bodyHTML:    htmlStr,
-		attachments: attachments,
+		attachments: d.attachments,
 	})
 	if err != nil {
-		return w.cancelJob(ctx, job.id, err.Error())
+		return w.cancelJob(ctx, job, err.Error())
 	}
 
+	if held, err := w.renew(ctx, &job); err != nil || !held {
+		return err
+	}
 	sendErr := w.Mail.SendRaw(ctx, mb.address, job.toAddress, rawBytes)
 	switch {
 	case sendErr == nil:
 		return w.markSent(ctx, job, mb.id, mb.address, subject, messageID, inReplyTo, priorIDs)
+	case errors.Is(sendErr, mail.ErrUnsure) && job.statePart() != nil:
+		// SMTP might have accepted both. Retrying just the notice could duplicate it.
+		return w.finish(ctx, job, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE email_outbox SET cancelled_at=now(),last_error=$3
+				WHERE (id=$1 OR part_id=$2) AND sent_at IS NULL AND cancelled_at IS NULL AND send_at=$4`, job.id, job.statePart(), cleanHeaderLine(sendErr.Error(), 500), job.lease)
+			return err
+		})
 	case errors.Is(sendErr, mail.ErrRefused), errors.Is(sendErr, mail.ErrUnsure):
 		slog.Warn("outbound customer email refused", "outbox_id", job.id, "conversation_id", job.conversationID, "error", sendErr)
-		return w.cancelJob(ctx, job.id, sendErr.Error())
+		return w.cancelJob(ctx, job, sendErr.Error())
 	default:
 		slog.Warn("outbound customer email will retry", "outbox_id", job.id, "conversation_id", job.conversationID, "error", sendErr)
 		return w.retryJob(ctx, job, sendErr)
@@ -421,10 +558,11 @@ func (w Worker) markSent(ctx context.Context, job outboxJob, mailboxID int64, fr
 	if refs == nil {
 		refs = []string{}
 	}
-	return pgx.BeginFunc(ctx, w.DB, func(tx pgx.Tx) error {
+	return w.finish(ctx, job, func(tx pgx.Tx) error {
+		// Whoever holds it by now, the letter is out.
 		if _, err := tx.Exec(ctx,
-			`UPDATE email_outbox SET sent_at = now(), last_error = '' WHERE id = $1`,
-			job.id); err != nil {
+			`UPDATE email_outbox SET sent_at = now(), cancelled_at = NULL, last_error = '' WHERE id = $1 OR part_id=$2`,
+			job.id, job.statePart()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO email_messages
@@ -441,26 +579,47 @@ func (w Worker) markSent(ctx context.Context, job outboxJob, mailboxID int64, fr
 	})
 }
 
-func (w Worker) cancelJob(ctx context.Context, id int64, reason string) error {
-	// A visitor may have seen the answer after the worker claimed it.
-	_, err := w.DB.Exec(ctx,
-		`UPDATE email_outbox SET cancelled_at = now(), last_error = $2
-			WHERE id = $1 AND cancelled_at IS NULL AND sent_at IS NULL`,
-		id, cleanHeaderLine(reason, 500))
-	return err
+// Match the lock order used by new replies, receipts and redactions.
+func (w Worker) finish(ctx context.Context, job outboxJob, save func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, w.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT FROM conversations WHERE id=$1 FOR UPDATE", job.conversationID); err != nil {
+			return err
+		}
+		return save(tx)
+	})
+}
+
+func (w Worker) cancelJob(ctx context.Context, job outboxJob, reason string) error {
+	return w.finish(ctx, job, func(tx pgx.Tx) error { return job.cancel(ctx, tx, reason) })
+}
+
+func (job outboxJob) cancel(ctx context.Context, tx pgx.Tx, reason string) error {
+	if _, err := tx.Exec(ctx, `UPDATE email_outbox SET cancelled_at=now(),last_error=$2,state_part=NULL
+		WHERE id=$1 AND cancelled_at IS NULL AND sent_at IS NULL AND send_at=$3`, job.id, cleanHeaderLine(reason, 500), job.lease); err != nil {
+		return err
+	}
+	return job.release(ctx, tx, time.Time{})
 }
 
 func (w Worker) retryJob(ctx context.Context, job outboxJob, cause error) error {
 	msg := cleanHeaderLine(cause.Error(), 500)
 	if job.attempts >= maxOutboxAttempts {
-		return w.cancelJob(ctx, job.id, "gave up after retries: "+msg)
+		return w.cancelJob(ctx, job, "gave up after retries: "+msg)
 	}
 	pause := min(time.Minute<<min(2*(job.attempts-1), 8), 4*time.Hour)
-	_, err := w.DB.Exec(ctx,
-		`UPDATE email_outbox SET send_at = $2, last_error = $3
-			WHERE id = $1 AND cancelled_at IS NULL AND sent_at IS NULL`,
-		job.id, job.now.Add(pause), msg)
-	return err
+	return w.finish(ctx, job, func(tx pgx.Tx) error {
+		retryAt := job.now.Add(pause)
+		result, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$2,last_error=$3,state_part=NULL
+			WHERE id=$1 AND cancelled_at IS NULL AND sent_at IS NULL AND send_at=$4`, job.id, retryAt, msg, job.lease)
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected() == 0 {
+			// The answer was cancelled during delivery.
+			retryAt = time.Time{}
+		}
+		return job.release(ctx, tx, retryAt)
+	})
 }
 
 func replySubject(subject string, convID int64) string {
@@ -626,7 +785,7 @@ func buildAlternativePart(bodyText, bodyHTML string) ([]byte, string, error) {
 		bodyHTML = richtext.FromText(bodyText)
 	}
 	var rendered bytes.Buffer
-	// bodyHTML comes exclusively from customer_parts.body (sanitized by richtext.Clean).
+	// The reply was sanitized by richtext.Clean. State names were HTML-escaped.
 	if err := outboundHTMLPage.Execute(&rendered, map[string]any{
 		"Body": template.HTML(bodyHTML),
 	}); err != nil {

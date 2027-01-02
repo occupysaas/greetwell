@@ -23,7 +23,7 @@ const stateBefore = "(SELECT q.state FROM conversation_parts q WHERE q.conversat
 const (
 	closes    = "p.kind = 'close' AND " + stateBefore + " <> 'closed'"
 	reopens   = "p.state <> 'closed' AND p.kind <> 'source' AND " + stateBefore + " = 'closed'"
-	replies   = "p.public AND p.author_type = 'admin'"
+	replies   = "p.public AND p.kind <> 'ticket_state' AND p.author_type = 'admin'"
 	customers = "c.delivered_as = 'customer_initiated'"
 	waits     = "c.state <> 'closed' AND c.waiting_since IS NOT NULL"
 )
@@ -144,7 +144,7 @@ type asked struct {
 
 // sees is SQL for the conversations c that the reader may see and asks about.
 func (a *asked) sees(u auth.User, args *compat.Query) string {
-	sql := u.Access.ConversationsSQL("c", u.Number)
+	sql := "NOT c.internal AND " + u.Access.ConversationsSQL("c", u.Number)
 	switch a.team {
 	case "any":
 	case "none":

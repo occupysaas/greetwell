@@ -25,11 +25,12 @@ import (
 
 // Service answers the operations about conversations.
 type Service struct {
-	DB       *pgxpool.Pool
-	Email    bool
-	Now      func() time.Time
-	Auth     *auth.Service
-	Pictures *files.Fetcher
+	DB            *pgxpool.Pool
+	Email         bool
+	Now           func() time.Time
+	Auth          *auth.Service
+	Pictures      *files.Fetcher
+	OnTicketState func(ctx context.Context, tx pgx.Tx, conversation, part int64) error
 	// OnPublicReply is called inside the write transaction after a teammate
 	// posts a public reply (never for private notes).
 	OnPublicReply func(ctx context.Context, tx pgx.Tx, conversationID, partID int64) error
@@ -65,6 +66,21 @@ func (s *Service) may(p access.Permission, h handler) http.HandlerFunc {
 
 // Routes adds the operations.
 func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /conversations/{conversation_id}/convert", s.may(edit, s.convertTicket))
+	mux.HandleFunc("POST /tickets/search", s.may(see, s.searchTickets))
+	mux.HandleFunc("POST /tickets/{ticket_id}/reply", s.may(edit, s.reply))
+	mux.HandleFunc("DELETE /tickets/{ticket_id}", s.may(remove, s.delete))
+	mux.HandleFunc("POST /tickets/{ticket_id}/tags", s.may(edit, s.attachTag))
+	mux.HandleFunc("DELETE /tickets/{ticket_id}/tags/{tag_id}", s.may(edit, s.detachTag))
+	mux.HandleFunc("POST "+auth.Path+"/tickets", s.may(edit, s.createTicket))
+	mux.HandleFunc("POST "+auth.Path+"/inbox/{id}/ticket", s.may(edit, s.convertTicket))
+	mux.HandleFunc("GET "+auth.Path+"/inbox/{id}/ticket", s.may(see, s.getTicket))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/ticket", s.may(edit, s.updateTicket))
+	mux.HandleFunc("PUT "+auth.Path+"/inbox/{id}/links/{other}", s.may(edit, s.link))
+	mux.HandleFunc("DELETE "+auth.Path+"/inbox/{id}/links/{other}", s.may(edit, s.link))
+	mux.HandleFunc("POST /tickets", s.may(edit, s.createTicket))
+	mux.HandleFunc("GET /tickets/{ticket_id}", s.may(see, s.getTicket))
+	mux.HandleFunc("PUT /tickets/{ticket_id}", s.may(edit, s.updateTicket))
 	mux.HandleFunc("GET /conversations", s.may(see, s.list))
 	mux.HandleFunc("POST /conversations", s.may(edit, s.create))
 	mux.HandleFunc("POST /conversations/search", s.may(see, s.search))
@@ -117,11 +133,15 @@ func (s *Service) CanSee(ctx context.Context, u auth.User, id string) error {
 
 // talk is a conversation while it is being changed. Its row is locked.
 type talk struct {
-	id           int64
-	state        string
-	snoozedUntil *time.Time
-	waitingSince *time.Time
-	read         bool
+	types           ticketTypes
+	ticket          *ticket
+	internal, quiet bool
+	onState         func(context.Context, pgx.Tx, int64, int64) error
+	id              int64
+	state           string
+	snoozedUntil    *time.Time
+	waitingSince    *time.Time
+	read            bool
 	// title, assignee, team and custom attributes.
 	title       *string
 	assignee    *int64
@@ -153,23 +173,36 @@ type assigned struct{ part, person int64 }
 
 // open reads and locks a conversation, if the condition sees allows it.
 func open(ctx context.Context, tx pgx.Tx, id int64, sees string) (*talk, error) {
+	return readTalk(ctx, tx, id, sees, true)
+}
+
+func readTalk(ctx context.Context, tx pgx.Tx, id int64, sees string, lock bool) (*talk, error) {
 	t := &talk{id: id}
 	var rawAttrs []byte
-	err := tx.QueryRow(ctx, "SELECT state, snoozed_until, waiting_since, read, title, assignee, team, team, queued, due_at, custom_attributes FROM conversations c WHERE id = $1 AND "+sees+" FOR UPDATE", id).
-		Scan(&t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.from, &t.queued, &t.due, &rawAttrs)
+	query := "SELECT internal, state, snoozed_until, waiting_since, read, title, assignee, team, team, queued, due_at, custom_attributes FROM conversations c WHERE id = $1 AND " + sees
+	if lock {
+		query += " FOR UPDATE"
+	}
+	err := tx.QueryRow(ctx, query, id).
+		Scan(&t.internal, &t.state, &t.snoozedUntil, &t.waitingSince, &t.read, &t.title, &t.assignee, &t.team, &t.from, &t.queued, &t.due, &rawAttrs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errConversation
 	}
 	t.customAttrs = contacts.ParseStoredAttributes(rawAttrs)
-	return t, err
+	if err != nil {
+		return nil, err
+	}
+	return t, t.loadTicket(ctx, tx, lock)
 }
 
 func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 	if !t.changed {
 		return nil
 	}
-	if err := t.follow(ctx, tx); err != nil {
-		return err
+	if !t.internal {
+		if err := t.follow(ctx, tx); err != nil {
+			return err
+		}
 	}
 	attrs := t.customAttrs
 	if attrs == nil {
@@ -183,6 +216,14 @@ func (t *talk) store(ctx context.Context, tx pgx.Tx) error {
 		t.id, t.state, t.snoozedUntil, t.waitingSince, t.read, t.title, t.assignee, t.team, t.queued && t.assignee == nil && t.team != nil && t.state == "open", t.wrote, t.due, rawAttrs)
 	if err != nil {
 		return err
+	}
+	if t.ticket != nil && t.ticket.changed {
+		if _, err := tx.Exec(ctx, "UPDATE tickets SET changed_at=clock_timestamp() WHERE conversation_id=$1", t.id); err != nil {
+			return err
+		}
+	}
+	if t.quiet {
+		return nil
 	}
 	return t.tell(ctx, tx)
 }
@@ -217,6 +258,9 @@ func (t *talk) tell(ctx context.Context, tx pgx.Tx) error {
 
 // become changes the state. until is only for snoozed.
 func (t *talk) become(state string, until *time.Time) {
+	if t.ticket != nil {
+		t.ticket.changed = true
+	}
 	t.state, t.snoozedUntil, t.changed = state, until, true
 }
 
@@ -231,9 +275,11 @@ func teammate(number int64) author { return author{kind: "admin", admin: &number
 
 // part is something new in a conversation.
 type part struct {
-	byEmail bool
-	kind    string
-	public  bool
+	stateID, previousState, fieldID *int64
+	value, previousValue            json.RawMessage
+	byEmail                         bool
+	kind                            string
+	public                          bool
 	author
 	body, text *string
 	options    []option
@@ -248,6 +294,12 @@ type part struct {
 
 // add writes a part, with the state that the conversation has now, and returns its id.
 func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
+	if t.internal && (p.public || p.contact != nil) {
+		return 0, httpapi.Fail(400, "Internal tickets only take private notes.")
+	}
+	if t.ticket != nil && (p.kind == "assignment" || p.kind == "assign_and_reopen") {
+		t.ticket.changed = true
+	}
 	t.changed = true
 	var options any
 	if len(p.options) > 0 {
@@ -255,9 +307,10 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	}
 	var id int64
 	var at time.Time
-	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, assigned_team, unassigned, state, created_at, by_email)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now()), $16 OR ($3 AND $4 = 'admin' AND goes_by_email($1))) RETURNING id, created_at`,
-		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at, p.byEmail).Scan(&id, &at)
+	err := tx.QueryRow(ctx, `INSERT INTO conversation_parts (conversation_id, kind, public, author_type, contact_id, admin, body, body_text, options, choice, assigned_to, assigned_team, unassigned, state, created_at, by_email,
+            may_email, ticket_state, ticket_state_before, ticket_field, ticket_value, ticket_value_before)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, now()), $16 OR ($3 AND $4 = 'admin' AND goes_by_email($1)), $17, $18, $19, $20, $21, $22) RETURNING id, created_at`,
+		t.id, p.kind, p.public, p.author.kind, p.contact, p.admin, p.body, p.text, options, p.choice, p.assignedTo, p.assignedTeam, p.unassigned, t.state, p.at, p.byEmail, !t.quiet, p.stateID, p.previousState, p.fieldID, p.value, p.previousValue).Scan(&id, &at)
 	if err != nil {
 		return 0, err
 	}
@@ -275,7 +328,7 @@ func (t *talk) add(ctx context.Context, tx pgx.Tx, p part) (int64, error) {
 	if written && p.contact != nil && time.Since(at) < 24*time.Hour {
 		t.heard, t.heardAt = &id, &at
 	}
-	if written && p.public && p.author.kind == "admin" {
+	if written && p.kind != "ticket_state" && p.public && p.author.kind == "admin" {
 		t.answered = true
 	}
 	for i, f := range p.files {

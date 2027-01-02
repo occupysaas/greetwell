@@ -342,17 +342,44 @@ func (s *Service) message(w http.ResponseWriter, r *http.Request, u auth.User) e
 
 // change locks a conversation that u sees, runs do, and answers with the conversation after it.
 func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User, id int64, do func(context.Context, pgx.Tx, *talk) error) error {
+	return s.changePart(w, r, u, id, nil, do)
+}
+
+type writtenReply struct {
+	cross *part
+	id    int64
+	kind  string
+}
+
+func (s *Service) changePart(w http.ResponseWriter, r *http.Request, u auth.User, id int64, reply *writtenReply, do func(context.Context, pgx.Tx, *talk) error) error {
 	q := httpapi.ReadQuery(r)
 	v := s.readDisplay(r, q)
 	if err := q.Err(); err != nil {
 		return err
 	}
 	ctx := r.Context()
-	var c *conversation
+	var c any
+	ticketReply := r.PathValue("ticket_id") != ""
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		var copies []int64
+		var err error
+		if reply != nil && reply.cross != nil {
+			copies, err = lockCopies(ctx, tx, u, id)
+			if err != nil {
+				return err
+			}
+		}
 		t, err := open(ctx, tx, id, u.Access.ConversationsSQL("c", u.Number))
+		if ticketReply && (errors.Is(err, errConversation) || err == nil && t.ticket == nil) {
+			return noTicket
+		}
 		if err != nil {
 			return err
+		}
+		if reply != nil && reply.cross != nil {
+			if err = copyNote(ctx, tx, u, t, copies, *reply.cross); err != nil {
+				return err
+			}
 		}
 		if err := do(ctx, tx, t); err != nil {
 			return err
@@ -361,6 +388,26 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User, id
 			return err
 		}
 		v.db = tx
+		if ticketReply {
+			rows, err := tx.Query(ctx, "SELECT "+partColumns+" WHERE p.id=$1", reply.id, v.plain)
+			if err != nil {
+				return err
+			}
+			parts, err := pgx.CollectRows(rows, scanPart)
+			if err != nil {
+				return err
+			}
+			if len(parts) == 0 {
+				return httpapi.Fail(400, "Send a ticket reply.")
+			}
+			if err = v.attach(ctx, parts); err != nil {
+				return err
+			}
+			// A customer reply can also reopen the conversation.
+			parts[0].PartType = reply.kind
+			c = ticketPart(parts[0])
+			return nil
+		}
 		c, err = v.conversation(ctx, id)
 		return err
 	})
@@ -372,7 +419,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User, id
 }
 
 func pathID(r *http.Request) int64 {
-	id, _ := httpapi.ParseID(r.PathValue("conversation_id")) // 0 is no conversation
+	id, _ := httpapi.ParseID(cmp.Or(r.PathValue("conversation_id"), r.PathValue("ticket_id"), r.PathValue("id"))) // 0 is no conversation
 	return id
 }
 
@@ -381,7 +428,7 @@ func (s *Service) addAnswer(ctx context.Context, tx pgx.Tx, t *talk, p part) (in
 		t.waitingSince, t.read = nil, true
 	}
 	id, err := t.add(ctx, tx, p)
-	if err == nil && p.public && p.kind != "note" && s.OnPublicReply != nil {
+	if err == nil && !t.quiet && p.public && p.kind != "note" && s.OnPublicReply != nil {
 		err = s.OnPublicReply(ctx, tx, t.id, id)
 	}
 	return id, err
@@ -395,12 +442,20 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 		Type        string   `json:"type"`
 		AdminID     any      `json:"admin_id"`
 		Options     []option `json:"reply_options"`
+		Quiet       bool     `json:"skip_notifications"`
+		Cross       bool     `json:"cross_post"`
 	}](w, r, largestReply)
 	if err != nil {
 		return err
 	}
 	wrong := compat.Problems{}
 	fromAdmin := body.Type == "admin"
+	if body.Quiet && r.PathValue("ticket_id") == "" {
+		return httpapi.Fail(400, "Only ticket replies can skip notifications.")
+	}
+	if body.Cross && (r.PathValue("ticket_id") == "" || !fromAdmin || body.MessageType != "note") {
+		return httpapi.Fail(400, "Only ticket notes can be copied.")
+	}
 	switch {
 	case !fromAdmin && body.Type != "user" && body.Type != "lead" && body.Type != "contact":
 		wrong["type"] = "It must be one of: admin, user."
@@ -433,14 +488,19 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 		return httpapi.Invalid(map[string]string{"body": "It is missing."})
 	}
 
+	written := writtenReply{kind: body.MessageType}
 	if fromAdmin {
 		number, err := s.Auth.Acting(r.Context(), u, body.AdminID)
 		if err != nil {
 			return err
 		}
 		p.kind, p.author, p.public, p.options = body.MessageType, teammate(number), body.MessageType != "note", body.Options
-		return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
-			_, err := s.addAnswer(ctx, tx, t, p)
+		if body.Cross {
+			written.cross = &p
+		}
+		return s.changePart(w, r, u, pathID(r), &written, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+			t.quiet = body.Quiet
+			written.id, err = s.addAnswer(ctx, tx, t, p)
 			return err
 		})
 	}
@@ -451,7 +511,10 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 			return err
 		}
 	}
-	return s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+	return s.changePart(w, r, u, id, &written, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		if t.internal {
+			return httpapi.Fail(400, "Customers cannot reply to internal tickets.")
+		}
 		from, err := body.find(ctx, tx, t.id)
 		if err != nil {
 			return err
@@ -480,7 +543,11 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request, u auth.User) err
 			at := time.Now()
 			t.waitingSince = cmp.Or(p.at, &at)
 		}
-		if _, err = t.add(ctx, tx, p); err != nil {
+		t.quiet = body.Quiet
+		if written.id, err = t.add(ctx, tx, p); err != nil {
+			return err
+		}
+		if err := t.heardFrom(ctx, tx); err != nil {
 			return err
 		}
 		if p.kind == "open" {
@@ -538,7 +605,7 @@ func (s *Service) lastOf(ctx context.Context, u auth.User, who identity) (id int
 		if err != nil {
 			return err
 		}
-		err = tx.QueryRow(ctx, "SELECT c.id FROM conversation_contacts l JOIN conversations c ON c.id = l.conversation_id WHERE l.contact_id = $1 AND "+u.Access.ConversationsSQL("c", u.Number)+" ORDER BY c.id DESC LIMIT 1", c.id).Scan(&id)
+		err = tx.QueryRow(ctx, "SELECT c.id FROM conversation_contacts l JOIN conversations c ON c.id = l.conversation_id WHERE NOT c.internal AND l.contact_id = $1 AND "+u.Access.ConversationsSQL("c", u.Number)+" ORDER BY c.id DESC LIMIT 1", c.id).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errConversation
 		}
@@ -599,58 +666,22 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 	}
 	p.author = teammate(number)
 	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
-		switch body.MessageType {
-		case "open":
-			if t.state == "open" {
-				return nil
-			}
-			t.become("open", nil)
-			p.kind = "open"
-			if err := t.takeOn(ctx, tx, number); err != nil {
-				return err
-			}
-		case "close":
-			if t.state == "closed" && p.body == nil {
-				return nil
-			}
-			t.become("closed", nil)
-			t.waitingSince = nil
-			p.kind, p.public = "close", p.body != nil
-			if p.body != nil {
-				if err := t.takeOn(ctx, tx, number); err != nil {
-					return err
-				}
-			}
-		case "snoozed":
-			if t.state == "snoozed" && t.snoozedUntil.Equal(*until) {
-				return nil
-			}
-			t.become("snoozed", until)
-			p.kind = "snoozed"
-		case "assignment":
+		if assigning {
 			if body.Type == "team" {
 				return t.toTeam(ctx, tx, assignee, p)
 			}
-			p.kind = "assignment"
-			if assignee == 0 {
-				if t.assignee == nil && p.body == nil {
-					return nil
-				}
-				t.assignee, t.queued, p.unassigned = nil, false, true
-				break
-			}
-			if able, err := canTake(ctx, tx, assignee); err != nil {
+			return t.toPerson(ctx, tx, assignee, p)
+		}
+		var opening *bool
+		if until == nil {
+			opening = new(body.MessageType == "open")
+		}
+		if err := t.transition(ctx, tx, &p, nil, opening, until); err != nil || p.kind == "" {
+			return err
+		}
+		if p.kind == "open" || p.body != nil {
+			if err := t.takeOn(ctx, tx, number); err != nil {
 				return err
-			} else if !able {
-				return httpapi.Invalid(map[string]string{"assignee_id": "There is no such teammate, or they don't see conversations."})
-			}
-			if t.assignee != nil && *t.assignee == assignee && t.state == "open" && p.body == nil {
-				return nil
-			}
-			t.assignee, p.assignedTo = &assignee, &assignee
-			if t.state != "open" {
-				t.become("open", nil)
-				p.kind = "assign_and_reopen"
 			}
 		}
 		partID, err := t.add(ctx, tx, p)
@@ -662,6 +693,31 @@ func (s *Service) manage(w http.ResponseWriter, r *http.Request, u auth.User) er
 		}
 		return nil
 	})
+}
+
+func (t *talk) toPerson(ctx context.Context, tx pgx.Tx, assignee int64, p part) error {
+	p.kind = "assignment"
+	if assignee == 0 {
+		if t.assignee == nil && p.body == nil {
+			return nil
+		}
+		t.assignee, t.queued, p.unassigned = nil, false, true
+		_, err := t.add(ctx, tx, p)
+		return err
+	}
+	if able, err := canTake(ctx, tx, assignee); err != nil {
+		return err
+	} else if !able {
+		return httpapi.Invalid(map[string]string{"assignee_id": "There is no such teammate, or they don't see conversations."})
+	}
+	if t.assignee != nil && *t.assignee == assignee && !t.assignmentReopens() && p.body == nil {
+		return nil
+	}
+	t.assignee, p.assignedTo = &assignee, &assignee
+	p.kind = t.assignmentKind()
+
+	_, err := t.add(ctx, tx, p)
+	return err
 }
 
 // assignee reads an id, or 0 for nobody.
@@ -689,7 +745,7 @@ func (t *talk) toTeam(ctx context.Context, tx pgx.Tx, team int64, p part) error 
 	} else if !known {
 		return httpapi.Invalid(map[string]string{"assignee_id": "There is no such team."})
 	}
-	if t.team != nil && *t.team == team && t.state == "open" && p.body == nil && (t.assignee != nil || t.queued) {
+	if t.team != nil && *t.team == team && p.body == nil && !t.assignmentReopens() && (t.state != "open" || t.assignee != nil || t.queued) {
 		return nil
 	}
 	if t.assignee != nil {
@@ -700,11 +756,8 @@ func (t *talk) toTeam(ctx context.Context, tx pgx.Tx, team int64, p part) error 
 		}
 	}
 	t.team, p.assignedTeam = &team, &team
-	if t.state != "open" {
-		t.become("open", nil)
-		p.kind = "assign_and_reopen"
-	}
-	if _, err := t.add(ctx, tx, p); err != nil || t.assignee != nil {
+	p.kind = t.assignmentKind()
+	if _, err := t.add(ctx, tx, p); err != nil || t.assignee != nil || t.state != "open" {
 		return err
 	}
 	return t.share(ctx, tx)
@@ -724,6 +777,9 @@ func (t *talk) takeOn(ctx context.Context, tx pgx.Tx, number int64) error {
 	}
 	known, err := canTake(ctx, tx, number)
 	if err == nil && known {
+		if t.ticket != nil {
+			t.ticket.changed = true
+		}
 		t.assignee = &number
 	}
 	return err
@@ -770,20 +826,24 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 
 func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id := pathID(r)
+	object, condition, missing := "conversation", "", errConversation
+	if r.PathValue("ticket_id") != "" {
+		object, condition, missing = "ticket", "EXISTS(SELECT FROM tickets WHERE conversation_id=c.id) AND ", noTicket
+	}
 	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+u.Access.ConversationsSQL("c", u.Number), id)
+		tag, err := tx.Exec(r.Context(), "DELETE FROM conversations c WHERE id = $1 AND "+condition+u.Access.ConversationsSQL("c", u.Number), id)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return errConversation
+			return missing
 		}
 		return audit.Record(r.Context(), tx, u.Actor(), audit.Entry{Action: audit.ConversationDeleted, Subject: strconv.FormatInt(id, 10)})
 	})
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"id": strconv.FormatInt(id, 10), "object": "conversation", "deleted": true})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"id": strconv.FormatInt(id, 10), "object": object, "deleted": true})
 	return nil
 }
 
@@ -811,7 +871,7 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 	missing := &httpapi.Error{Status: http.StatusNotFound, Code: "conversation_part_or_message_not_found", Message: "There is no such part or message in this conversation."}
 	err = s.change(w, r, u, id, func(ctx context.Context, tx pgx.Tx, t *talk) error {
 		var redactable, already bool
-		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END, redacted
+		err := tx.QueryRow(ctx, `SELECT redacted OR CASE WHEN kind = 'source' THEN author_type IN ('user', 'lead') ELSE kind='ticket_field' OR body IS NOT NULL OR EXISTS (SELECT FROM conversation_files WHERE part_id = $2) END, redacted
 			FROM conversation_parts WHERE conversation_id = $1 AND id = $2 AND (kind = 'source') = $3`, id, partID, body.Type == "source").Scan(&redactable, &already)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return missing
@@ -849,7 +909,7 @@ func (s *Service) redact(w http.ResponseWriter, r *http.Request, u auth.User) er
 			}
 		}
 		t.changed = true
-		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, choice = NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
+		_, err = tx.Exec(ctx, "UPDATE conversation_parts SET body = NULL, body_text = NULL, options = NULL, choice = NULL, ticket_value=NULL,ticket_value_before=NULL, redacted = true, updated_at = now() WHERE id = $1", partID)
 		if err != nil || already {
 			return err
 		}
@@ -885,6 +945,9 @@ func (s *Service) addContact(w http.ResponseWriter, r *http.Request, u auth.User
 		by = teammate(number)
 	}
 	return s.change(w, r, u, pathID(r), func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		if t.internal {
+			return httpapi.Fail(400, "Contacts cannot be added to internal tickets.")
+		}
 		if body.Customer.Customer != nil {
 			from, err := body.Customer.Customer.find(ctx, tx, t.id)
 			if err != nil {
@@ -957,4 +1020,10 @@ func (s *Service) removeContact(w http.ResponseWriter, r *http.Request, u auth.U
 		_, err = t.add(ctx, tx, part{kind: "participant_removed", author: teammate(number)})
 		return err
 	})
+}
+
+// LockContact serializes creation by normalized email before locking conversations.
+func LockContact(ctx context.Context, tx pgx.Tx, email string) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('mailbox_contact'), hashtext($1))`, email)
+	return err
 }

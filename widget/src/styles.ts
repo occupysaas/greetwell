@@ -199,7 +199,8 @@ export function buildStyles(s: ResolvedWidgetSettings): string {
   padding: 4px;
 }
 .gw-row { padding: 4px 0; }
-.gw-day, .gw-typing {
+.gw-ticket { display: block; font-weight: 600; }
+.gw-day, .gw-typing, .gw-state {
   color: ${surfaceMuted};
   font-size: 13px;
   padding: 6px 0;

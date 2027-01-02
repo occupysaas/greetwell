@@ -13,6 +13,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/api"
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/mail"
 	"github.com/occupysaas/greetwell/internal/widgetauth"
 )
 
@@ -39,7 +40,8 @@ func (s *Service) VisitorRoutes(mux *http.ServeMux, visitors *widgetauth.Service
 var noChat = httpapi.Fail(http.StatusNotFound, "There is no such chat.")
 
 // Part ids give the order even when the sender supplied a date.
-const unseen = `p.author_type IN ('admin','bot') AND NOT p.by_email AND NOT p.redacted AND p.id>coalesce(cc.seen_part,0)`
+const unseen = `((p.kind='ticket_state' AND p.author_type='admin')
+	OR (p.kind<>'ticket_state' AND p.author_type IN ('admin','bot') AND NOT p.by_email)) AND NOT p.redacted AND p.id>coalesce(cc.seen_part,0)`
 
 var participant = ` FROM conversations c JOIN conversation_contacts cc
 	ON cc.conversation_id=c.id AND cc.contact_id=$1 WHERE ` + widgetauth.Conversations("c", 1)
@@ -59,27 +61,41 @@ func (s *Service) unread(w http.ResponseWriter, r *http.Request, v widgetauth.Vi
 	return nil
 }
 
-// Neither the order nor the preview may change with a private note.
+// State lines participate in paging, but only stand in for a missing message in the list.
 var chatSummary = `SELECT c.id, c.team, c.assignee, c.state='closed' AS closed,
 	(SELECT min(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id AND ` + unseen + `) AS unread,
-	(SELECT min(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id) AS oldest,
-	(SELECT max(p.id) FROM visitor_parts p WHERE p.conversation_id=c.id) AS newest` + participant
+	(SELECT min(id) FROM visitor_parts WHERE conversation_id=c.id) AS oldest,
+	(SELECT max(id) FROM visitor_parts WHERE conversation_id=c.id) AS newest,
+	(SELECT coalesce(max(id) FILTER (WHERE kind <> 'ticket_state'), max(id)) FROM visitor_parts WHERE conversation_id=c.id) AS preview` + participant
 
-const chatFields = `SELECT a.id::text,a.team,a.assignee,a.closed,a.unread,a.oldest,a.newest,p.created_at,
-	CASE WHEN p.redacted THEN '' ELSE left(coalesce(p.body_text,''),120) END
-	FROM available a JOIN visitor_parts p ON p.id=a.newest`
+const chatFields = `SELECT a.id::text,a.team,a.assignee,a.closed,a.unread,a.oldest,a.newest,a.preview,p.created_at,
+	CASE WHEN p.redacted THEN '' ELSE left(coalesce(p.body_text,''),120) END,
+	y.name,s.category,s.customer_name,p.kind='ticket_state',(SELECT languages[1] FROM widget_settings)
+	FROM available a JOIN visitor_parts p ON p.id=a.preview
+	LEFT JOIN tickets k ON k.conversation_id=a.id LEFT JOIN ticket_types y ON y.id=k.type
+	LEFT JOIN ticket_states s ON s.id=k.state`
 
 type summary struct {
-	team, assignee *int64
-	chat           api.WidgetChat
-	unread         *int64
-	oldest, newest int64
+	team, assignee          *int64
+	chat                    api.WidgetChat
+	unread                  *int64
+	oldest, newest, preview int64
 }
 
 func readSummary(row pgx.Row) (summary, error) {
 	var a summary
 	var at time.Time
-	err := row.Scan(&a.chat.Id, &a.team, &a.assignee, &a.chat.Closed, &a.unread, &a.oldest, &a.newest, &at, &a.chat.Preview)
+	var typ, category, name *string
+	var stateOnly bool
+	var language string
+	err := row.Scan(&a.chat.Id, &a.team, &a.assignee, &a.chat.Closed, &a.unread, &a.oldest,
+		&a.newest, &a.preview, &at, &a.chat.Preview, &typ, &category, &name, &stateOnly, &language)
+	if typ != nil && category != nil {
+		a.chat.Ticket = &api.WidgetTicket{Name: *typ, State: api.WidgetState{Category: api.WidgetStateCategory(*category), Name: name}}
+		if stateOnly {
+			a.chat.Preview = mail.TicketState(language, *category, name)
+		}
+	}
 	a.chat.At = at.Unix()
 	a.chat.Unread = a.unread != nil
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -111,10 +127,10 @@ func (s *Service) chats(w http.ResponseWriter, r *http.Request, v widgetauth.Vis
 		if err != nil {
 			return err
 		}
-		before = a.newest
+		before = a.preview
 	}
 	rows, err := s.DB.Query(r.Context(), `WITH available AS (`+chatSummary+`) `+chatFields+`
-		WHERE $2::bigint=0 OR a.newest<$2 ORDER BY a.newest DESC LIMIT 21`, v.Contact, before)
+		WHERE $2::bigint=0 OR a.preview<$2 ORDER BY a.preview DESC LIMIT 21`, v.Contact, before)
 	if err != nil {
 		return err
 	}
@@ -221,7 +237,7 @@ func visitorMessages(ctx context.Context, db querier, contact string, id int64, 
 		order = " DESC"
 	}
 	rows, err := db.Query(ctx, `SELECT p.id::text,p.created_at,p.author_type,p.contact_id,p.admin_name,p.by_email,p.redacted,
-		p.body,p.body_text,p.options,p.choice,m.sent_id,
+		p.body,p.body_text,p.options,p.choice,m.sent_id,p.state_category,p.customer_name,
 		coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'type',f.content_type,
 			'size',octet_length(f.data),'width',f.width,'height',f.height) ORDER BY f.position)
 			FROM visitor_files f WHERE f.part_id=p.id),'[]')
@@ -235,10 +251,11 @@ func visitorMessages(ctx context.Context, db querier, contact string, id int64, 
 		var m api.WidgetMessage
 		var at time.Time
 		var author string
-		var who, name *string
+		var who, name, category, customer *string
 		var email, removed bool
 		var options []option
-		err := row.Scan(&m.Id, &at, &author, &who, &name, &email, &removed, &m.Html, &m.Text, &options, &m.Choice, &m.SentId, &m.Files)
+		err := row.Scan(&m.Id, &at, &author, &who, &name, &email, &removed, &m.Html, &m.Text,
+			&options, &m.Choice, &m.SentId, &category, &customer, &m.Files)
 		if err != nil {
 			return m, err
 		}
@@ -253,6 +270,9 @@ func visitorMessages(ctx context.Context, db querier, contact string, id int64, 
 			m.SentId = nil
 		}
 		switch {
+		case category != nil:
+			m.Kind = "state"
+			m.State = &api.WidgetState{Category: api.WidgetStateCategory(*category), Name: customer}
 		case email:
 			m.Kind = "email"
 		case removed:

@@ -55,6 +55,51 @@ func (e Conversations) Valid() bool {
 	}
 }
 
+// Defines values for DeskTicketStateCategory.
+const (
+	DeskTicketStateCategoryInProgress        DeskTicketStateCategory = "in_progress"
+	DeskTicketStateCategoryResolved          DeskTicketStateCategory = "resolved"
+	DeskTicketStateCategorySubmitted         DeskTicketStateCategory = "submitted"
+	DeskTicketStateCategoryWaitingOnCustomer DeskTicketStateCategory = "waiting_on_customer"
+)
+
+// Valid indicates whether the value is a known member of the DeskTicketStateCategory enum.
+func (e DeskTicketStateCategory) Valid() bool {
+	switch e {
+	case DeskTicketStateCategoryInProgress:
+		return true
+	case DeskTicketStateCategoryResolved:
+		return true
+	case DeskTicketStateCategorySubmitted:
+		return true
+	case DeskTicketStateCategoryWaitingOnCustomer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeskTicketTypeCategory.
+const (
+	DeskTicketTypeCategoryBackOffice DeskTicketTypeCategory = "Back-office"
+	DeskTicketTypeCategoryCustomer   DeskTicketTypeCategory = "Customer"
+	DeskTicketTypeCategoryTracker    DeskTicketTypeCategory = "Tracker"
+)
+
+// Valid indicates whether the value is a known member of the DeskTicketTypeCategory enum.
+func (e DeskTicketTypeCategory) Valid() bool {
+	switch e {
+	case DeskTicketTypeCategoryBackOffice:
+		return true
+	case DeskTicketTypeCategoryCustomer:
+		return true
+	case DeskTicketTypeCategoryTracker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -205,6 +250,69 @@ func (e InboxState) Valid() bool {
 	case InboxStateOpen:
 		return true
 	case InboxStateSnoozed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxTicketCategory.
+const (
+	InboxTicketCategoryBackOffice InboxTicketCategory = "Back-office"
+	InboxTicketCategoryCustomer   InboxTicketCategory = "Customer"
+	InboxTicketCategoryTracker    InboxTicketCategory = "Tracker"
+)
+
+// Valid indicates whether the value is a known member of the InboxTicketCategory enum.
+func (e InboxTicketCategory) Valid() bool {
+	switch e {
+	case InboxTicketCategoryBackOffice:
+		return true
+	case InboxTicketCategoryCustomer:
+		return true
+	case InboxTicketCategoryTracker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxViewTicket.
+const (
+	InboxViewTicketAny      InboxViewTicket = "any"
+	InboxViewTicketCustomer InboxViewTicket = "customer"
+	InboxViewTicketInternal InboxViewTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the InboxViewTicket enum.
+func (e InboxViewTicket) Valid() bool {
+	switch e {
+	case InboxViewTicketAny:
+		return true
+	case InboxViewTicketCustomer:
+		return true
+	case InboxViewTicketInternal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxViewChangeTicket.
+const (
+	InboxViewChangeTicketAny      InboxViewChangeTicket = "any"
+	InboxViewChangeTicketCustomer InboxViewChangeTicket = "customer"
+	InboxViewChangeTicketInternal InboxViewChangeTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the InboxViewChangeTicket enum.
+func (e InboxViewChangeTicket) Valid() bool {
+	switch e {
+	case InboxViewChangeTicketAny:
+		return true
+	case InboxViewChangeTicketCustomer:
+		return true
+	case InboxViewChangeTicketInternal:
 		return true
 	default:
 		return false
@@ -622,6 +730,81 @@ func (e SaveSegmentRequestPersonType) Valid() bool {
 	}
 }
 
+// Defines values for SaveTicketFieldKind.
+const (
+	SaveTicketFieldKindBoolean  SaveTicketFieldKind = "boolean"
+	SaveTicketFieldKindDatetime SaveTicketFieldKind = "datetime"
+	SaveTicketFieldKindDecimal  SaveTicketFieldKind = "decimal"
+	SaveTicketFieldKindInteger  SaveTicketFieldKind = "integer"
+	SaveTicketFieldKindList     SaveTicketFieldKind = "list"
+	SaveTicketFieldKindString   SaveTicketFieldKind = "string"
+)
+
+// Valid indicates whether the value is a known member of the SaveTicketFieldKind enum.
+func (e SaveTicketFieldKind) Valid() bool {
+	switch e {
+	case SaveTicketFieldKindBoolean:
+		return true
+	case SaveTicketFieldKindDatetime:
+		return true
+	case SaveTicketFieldKindDecimal:
+		return true
+	case SaveTicketFieldKindInteger:
+		return true
+	case SaveTicketFieldKindList:
+		return true
+	case SaveTicketFieldKindString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveTicketStateCategory.
+const (
+	SaveTicketStateCategoryInProgress        SaveTicketStateCategory = "in_progress"
+	SaveTicketStateCategoryResolved          SaveTicketStateCategory = "resolved"
+	SaveTicketStateCategorySubmitted         SaveTicketStateCategory = "submitted"
+	SaveTicketStateCategoryWaitingOnCustomer SaveTicketStateCategory = "waiting_on_customer"
+)
+
+// Valid indicates whether the value is a known member of the SaveTicketStateCategory enum.
+func (e SaveTicketStateCategory) Valid() bool {
+	switch e {
+	case SaveTicketStateCategoryInProgress:
+		return true
+	case SaveTicketStateCategoryResolved:
+		return true
+	case SaveTicketStateCategorySubmitted:
+		return true
+	case SaveTicketStateCategoryWaitingOnCustomer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveTicketTypeCategory.
+const (
+	SaveTicketTypeCategoryBackOffice SaveTicketTypeCategory = "Back-office"
+	SaveTicketTypeCategoryCustomer   SaveTicketTypeCategory = "Customer"
+	SaveTicketTypeCategoryTracker    SaveTicketTypeCategory = "Tracker"
+)
+
+// Valid indicates whether the value is a known member of the SaveTicketTypeCategory enum.
+func (e SaveTicketTypeCategory) Valid() bool {
+	switch e {
+	case SaveTicketTypeCategoryBackOffice:
+		return true
+	case SaveTicketTypeCategoryCustomer:
+		return true
+	case SaveTicketTypeCategoryTracker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SavedSegmentModel.
 const (
 	SavedSegmentModelCompany SavedSegmentModel = "company"
@@ -682,6 +865,36 @@ func (e TeamChangeDistribution) Valid() bool {
 	}
 }
 
+// Defines values for TicketFieldKind.
+const (
+	TicketFieldKindBoolean  TicketFieldKind = "boolean"
+	TicketFieldKindDatetime TicketFieldKind = "datetime"
+	TicketFieldKindDecimal  TicketFieldKind = "decimal"
+	TicketFieldKindInteger  TicketFieldKind = "integer"
+	TicketFieldKindList     TicketFieldKind = "list"
+	TicketFieldKindString   TicketFieldKind = "string"
+)
+
+// Valid indicates whether the value is a known member of the TicketFieldKind enum.
+func (e TicketFieldKind) Valid() bool {
+	switch e {
+	case TicketFieldKindBoolean:
+		return true
+	case TicketFieldKindDatetime:
+		return true
+	case TicketFieldKindDecimal:
+		return true
+	case TicketFieldKindInteger:
+		return true
+	case TicketFieldKindList:
+		return true
+	case TicketFieldKindString:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WidgetMessageFrom.
 const (
 	WidgetMessageFromMe    WidgetMessageFrom = "me"
@@ -707,6 +920,7 @@ func (e WidgetMessageFrom) Valid() bool {
 const (
 	WidgetMessageKindEmail   WidgetMessageKind = "email"
 	WidgetMessageKindRemoved WidgetMessageKind = "removed"
+	WidgetMessageKindState   WidgetMessageKind = "state"
 	WidgetMessageKindText    WidgetMessageKind = "text"
 )
 
@@ -716,6 +930,8 @@ func (e WidgetMessageKind) Valid() bool {
 	case WidgetMessageKindEmail:
 		return true
 	case WidgetMessageKindRemoved:
+		return true
+	case WidgetMessageKindState:
 		return true
 	case WidgetMessageKindText:
 		return true
@@ -934,6 +1150,30 @@ func (e WidgetSettingsInputPosition) Valid() bool {
 	case WidgetSettingsInputPositionLeft:
 		return true
 	case WidgetSettingsInputPositionRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetStateCategory.
+const (
+	WidgetStateCategoryInProgress        WidgetStateCategory = "in_progress"
+	WidgetStateCategoryResolved          WidgetStateCategory = "resolved"
+	WidgetStateCategorySubmitted         WidgetStateCategory = "submitted"
+	WidgetStateCategoryWaitingOnCustomer WidgetStateCategory = "waiting_on_customer"
+)
+
+// Valid indicates whether the value is a known member of the WidgetStateCategory enum.
+func (e WidgetStateCategory) Valid() bool {
+	switch e {
+	case WidgetStateCategoryInProgress:
+		return true
+	case WidgetStateCategoryResolved:
+		return true
+	case WidgetStateCategorySubmitted:
+		return true
+	case WidgetStateCategoryWaitingOnCustomer:
 		return true
 	default:
 		return false
@@ -3205,6 +3445,27 @@ func (e FindConversationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for FindConversationsParamsTicket.
+const (
+	FindConversationsParamsTicketAny      FindConversationsParamsTicket = "any"
+	FindConversationsParamsTicketCustomer FindConversationsParamsTicket = "customer"
+	FindConversationsParamsTicketInternal FindConversationsParamsTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the FindConversationsParamsTicket enum.
+func (e FindConversationsParamsTicket) Valid() bool {
+	switch e {
+	case FindConversationsParamsTicketAny:
+		return true
+	case FindConversationsParamsTicketCustomer:
+		return true
+	case FindConversationsParamsTicketInternal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListHelpArticlesParamsState.
 const (
 	ListHelpArticlesParamsStateDraft     ListHelpArticlesParamsState = "draft"
@@ -3217,6 +3478,27 @@ func (e ListHelpArticlesParamsState) Valid() bool {
 	case ListHelpArticlesParamsStateDraft:
 		return true
 	case ListHelpArticlesParamsStatePublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListInboxParamsTicket.
+const (
+	ListInboxParamsTicketAny      ListInboxParamsTicket = "any"
+	ListInboxParamsTicketCustomer ListInboxParamsTicket = "customer"
+	ListInboxParamsTicketInternal ListInboxParamsTicket = "internal"
+)
+
+// Valid indicates whether the value is a known member of the ListInboxParamsTicket enum.
+func (e ListInboxParamsTicket) Valid() bool {
+	switch e {
+	case ListInboxParamsTicketAny:
+		return true
+	case ListInboxParamsTicketCustomer:
+		return true
+	case ListInboxParamsTicketInternal:
 		return true
 	default:
 		return false
@@ -3373,6 +3655,24 @@ func (e AppSegmentsParamsModel) Valid() bool {
 	}
 }
 
+// Defines values for AddDeskTicketJSONBodyChannel.
+const (
+	AddDeskTicketJSONBodyChannelEmail     AddDeskTicketJSONBodyChannel = "email"
+	AddDeskTicketJSONBodyChannelMessenger AddDeskTicketJSONBodyChannel = "messenger"
+)
+
+// Valid indicates whether the value is a known member of the AddDeskTicketJSONBodyChannel enum.
+func (e AddDeskTicketJSONBodyChannel) Valid() bool {
+	switch e {
+	case AddDeskTicketJSONBodyChannelEmail:
+		return true
+	case AddDeskTicketJSONBodyChannelMessenger:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateConversation200JSONResponseBodyMessageType.
 const (
 	CreateConversation200JSONResponseBodyMessageTypeEmail    CreateConversation200JSONResponseBodyMessageType = "email"
@@ -3457,7 +3757,8 @@ type ContactDetails struct {
 	Duplicates []ContactSummary `json:"duplicates"`
 
 	// Network Opaque mark for the most recent visitor network, valid for 24 hours after the last message.
-	Network *string `json:"network"`
+	Network        *string `json:"network"`
+	PrivateTickets *bool   `json:"privateTickets,omitempty"`
 }
 
 // ContactSummary defines model for ContactSummary.
@@ -3474,6 +3775,13 @@ type ContactSummary struct {
 // ContactSummaryRole defines model for ContactSummary.Role.
 type ContactSummaryRole string
 
+// ConversationLinks defines model for ConversationLinks.
+type ConversationLinks = []struct {
+	Id     string       `json:"id"`
+	Ticket *InboxTicket `json:"ticket,omitempty"`
+	Title  string       `json:"title"`
+}
+
 // Conversations Which conversations someone sees. `team` is theirs, those of their teams, and those that have neither a team nor a person. `own` is theirs, and those that nobody has, unless they are in a team that the person is not in.
 type Conversations string
 
@@ -3488,6 +3796,55 @@ type Credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
+
+// DeskTicket defines model for DeskTicket.
+type DeskTicket struct {
+	Changes []struct {
+		Field *struct {
+			From any    `json:"from"`
+			Name string `json:"name"`
+			To   any    `json:"to"`
+		} `json:"field,omitempty"`
+		Part  string `json:"part"`
+		State *struct {
+			From *string `json:"from"`
+			To   string  `json:"to"`
+		} `json:"state,omitempty"`
+	} `json:"changes"`
+	Company *string           `json:"company"`
+	Fields  map[string]*any   `json:"fields"`
+	Links   ConversationLinks `json:"links"`
+	Number  string            `json:"number"`
+	State   string            `json:"state"`
+	Type    string            `json:"type"`
+}
+
+// DeskTicketState defines model for DeskTicketState.
+type DeskTicketState struct {
+	Archived     bool                    `json:"archived"`
+	Category     DeskTicketStateCategory `json:"category"`
+	CustomerName *string                 `json:"customerName"`
+	Id           string                  `json:"id"`
+	Name         *string                 `json:"name"`
+}
+
+// DeskTicketStateCategory defines model for DeskTicketState.Category.
+type DeskTicketStateCategory string
+
+// DeskTicketType defines model for DeskTicketType.
+type DeskTicketType struct {
+	Archived    bool                   `json:"archived"`
+	Category    DeskTicketTypeCategory `json:"category"`
+	Description string                 `json:"description"`
+	Fields      []TicketField          `json:"fields"`
+	Icon        string                 `json:"icon"`
+	Id          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	States      []string               `json:"states"`
+}
+
+// DeskTicketTypeCategory defines model for DeskTicketType.Category.
+type DeskTicketTypeCategory string
 
 // Error defines model for Error.
 type Error struct {
@@ -3541,10 +3898,11 @@ type FoundConversation struct {
 	EmailParts []InboxEmailPart `json:"emailParts"`
 
 	// Found The newest message with one of the words. Null if they are only in the title or in names, or in old messages.
-	Found *FoundMessage     `json:"found"`
-	Goes  *ReplyDestination `json:"goes"`
-	Id    string            `json:"id"`
-	Last  *InboxMessage     `json:"last"`
+	Found *FoundMessage      `json:"found"`
+	Goes  *ReplyDestination  `json:"goes"`
+	Id    string             `json:"id"`
+	Last  *InboxMessage      `json:"last"`
+	Links *ConversationLinks `json:"links,omitempty"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3562,10 +3920,11 @@ type FoundConversation struct {
 	State        InboxState `json:"state"`
 
 	// Tags Tags attached to the conversation.
-	Tags         []InboxName `json:"tags"`
-	Team         *InboxName  `json:"team"`
-	Title        string      `json:"title"`
-	WaitingSince *int        `json:"waitingSince"`
+	Tags         []InboxName  `json:"tags"`
+	Team         *InboxName   `json:"team"`
+	Ticket       *InboxTicket `json:"ticket"`
+	Title        string       `json:"title"`
+	WaitingSince *int         `json:"waitingSince"`
 }
 
 // FoundMessage defines model for FoundMessage.
@@ -3713,10 +4072,11 @@ type InboxItem struct {
 	} `json:"contacts"`
 
 	// EmailParts Email details per part: folded quoted text, files dropped over limits, or delivery errors. Always empty in lists: ask for the one conversation.
-	EmailParts []InboxEmailPart  `json:"emailParts"`
-	Goes       *ReplyDestination `json:"goes"`
-	Id         string            `json:"id"`
-	Last       *InboxMessage     `json:"last"`
+	EmailParts []InboxEmailPart   `json:"emailParts"`
+	Goes       *ReplyDestination  `json:"goes"`
+	Id         string             `json:"id"`
+	Last       *InboxMessage      `json:"last"`
+	Links      *ConversationLinks `json:"links,omitempty"`
 
 	// Mentioned A note mentions who asks, and they haven't looked at it yet.
 	Mentioned bool `json:"mentioned"`
@@ -3734,10 +4094,11 @@ type InboxItem struct {
 	State        InboxState `json:"state"`
 
 	// Tags Tags attached to the conversation.
-	Tags         []InboxName `json:"tags"`
-	Team         *InboxName  `json:"team"`
-	Title        string      `json:"title"`
-	WaitingSince *int        `json:"waitingSince"`
+	Tags         []InboxName  `json:"tags"`
+	Team         *InboxName   `json:"team"`
+	Ticket       *InboxTicket `json:"ticket"`
+	Title        string       `json:"title"`
+	WaitingSince *int         `json:"waitingSince"`
 }
 
 // InboxMessage What was written last, also if it is a note.
@@ -3767,6 +4128,18 @@ type InboxSort string
 // InboxState defines model for InboxState.
 type InboxState string
 
+// InboxTicket defines model for InboxTicket.
+type InboxTicket struct {
+	Category InboxTicketCategory `json:"category"`
+	Number   string              `json:"number"`
+	State    string              `json:"state"`
+	Title    string              `json:"title"`
+	Type     string              `json:"type"`
+}
+
+// InboxTicketCategory defines model for InboxTicket.Category.
+type InboxTicketCategory string
+
 // InboxView defines model for InboxView.
 type InboxView struct {
 	// Assignee `any`, `me`, `none` or the id of a teammate.
@@ -3782,8 +4155,14 @@ type InboxView struct {
 	State InboxState `json:"state"`
 
 	// Team `any`, `mine` for the teams that one is in, `none` or the id of a team.
-	Team string `json:"team"`
+	Team        string           `json:"team"`
+	Ticket      *InboxViewTicket `json:"ticket,omitempty"`
+	TicketState *string          `json:"ticketState,omitempty"`
+	TicketType  *string          `json:"ticketType,omitempty"`
 }
+
+// InboxViewTicket defines model for InboxView.Ticket.
+type InboxViewTicket string
 
 // InboxViewChange defines model for InboxViewChange.
 type InboxViewChange struct {
@@ -3796,8 +4175,14 @@ type InboxViewChange struct {
 	State InboxState `json:"state"`
 
 	// Team `any`, `mine` for the teams that one is in, `none` or the id of a team.
-	Team string `json:"team"`
+	Team        string                 `json:"team"`
+	Ticket      *InboxViewChangeTicket `json:"ticket,omitempty"`
+	TicketState *string                `json:"ticketState,omitempty"`
+	TicketType  *string                `json:"ticketType,omitempty"`
 }
+
+// InboxViewChangeTicket defines model for InboxViewChange.Ticket.
+type InboxViewChangeTicket string
 
 // InboxViews defines model for InboxViews.
 type InboxViews struct {
@@ -3944,7 +4329,8 @@ type NewInboxReply struct {
 	Goes *ReplyDestination `json:"goes"`
 
 	// Text Plain text.
-	Text string `json:"text"`
+	Text        string  `json:"text"`
+	TicketState *string `json:"ticketState,omitempty"`
 }
 
 // NewNote defines model for NewNote.
@@ -4379,6 +4765,50 @@ type SaveSegmentRequestModel string
 // SaveSegmentRequestPersonType defines model for SaveSegmentRequest.PersonType.
 type SaveSegmentRequestPersonType string
 
+// SaveTicketField defines model for SaveTicketField.
+type SaveTicketField struct {
+	Archived    *bool   `json:"archived,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Id          *string `json:"id,omitempty"`
+	Items       *[]struct {
+		Archived *bool   `json:"archived,omitempty"`
+		Id       *string `json:"id,omitempty"`
+		Text     string  `json:"text"`
+	} `json:"items,omitempty"`
+	Kind      SaveTicketFieldKind `json:"kind"`
+	Multiline *bool               `json:"multiline,omitempty"`
+	Name      string              `json:"name"`
+	Required  *bool               `json:"required,omitempty"`
+}
+
+// SaveTicketFieldKind defines model for SaveTicketField.Kind.
+type SaveTicketFieldKind string
+
+// SaveTicketState defines model for SaveTicketState.
+type SaveTicketState struct {
+	Archived     *bool                    `json:"archived,omitempty"`
+	Category     *SaveTicketStateCategory `json:"category,omitempty"`
+	CustomerName *string                  `json:"customerName"`
+	Name         *string                  `json:"name"`
+}
+
+// SaveTicketStateCategory defines model for SaveTicketState.Category.
+type SaveTicketStateCategory string
+
+// SaveTicketType defines model for SaveTicketType.
+type SaveTicketType struct {
+	Archived    *bool                   `json:"archived,omitempty"`
+	Category    *SaveTicketTypeCategory `json:"category,omitempty"`
+	Description *string                 `json:"description,omitempty"`
+	Fields      *[]SaveTicketField      `json:"fields,omitempty"`
+	Icon        *string                 `json:"icon,omitempty"`
+	Name        *string                 `json:"name,omitempty"`
+	States      *[]string               `json:"states,omitempty"`
+}
+
+// SaveTicketTypeCategory defines model for SaveTicketType.Category.
+type SaveTicketTypeCategory string
+
 // SavedReply defines model for SavedReply.
 type SavedReply struct {
 	Id   string `json:"id"`
@@ -4484,6 +4914,37 @@ type TeamChange struct {
 // TeamChangeDistribution How conversations are shared out: by hand, in turn, or to whoever has the fewest open ones.
 type TeamChangeDistribution string
 
+// TicketField defines model for TicketField.
+type TicketField struct {
+	Archived    bool            `json:"archived"`
+	BuiltIn     bool            `json:"builtIn"`
+	Description string          `json:"description"`
+	Id          string          `json:"id"`
+	Items       []TicketItem    `json:"items"`
+	Kind        TicketFieldKind `json:"kind"`
+	Multiline   bool            `json:"multiline"`
+	Name        string          `json:"name"`
+	Required    bool            `json:"required"`
+}
+
+// TicketFieldKind defines model for TicketField.Kind.
+type TicketFieldKind string
+
+// TicketItem defines model for TicketItem.
+type TicketItem struct {
+	Archived bool   `json:"archived"`
+	Id       string `json:"id"`
+	Text     string `json:"text"`
+}
+
+// TicketSettings defines model for TicketSettings.
+type TicketSettings struct {
+	// HasMailbox Whether an enabled default mailbox is available for new tickets.
+	HasMailbox *bool             `json:"hasMailbox,omitempty"`
+	States     []DeskTicketState `json:"states"`
+	Types      []DeskTicketType  `json:"types"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	Created  time.Time  `json:"created"`
@@ -4535,11 +4996,12 @@ type WidgetAway struct {
 // WidgetChat defines model for WidgetChat.
 type WidgetChat struct {
 	// At Seconds since 1970.
-	At      int64  `json:"at"`
-	Closed  bool   `json:"closed"`
-	Id      string `json:"id"`
-	Preview string `json:"preview"`
-	Unread  bool   `json:"unread"`
+	At      int64         `json:"at"`
+	Closed  bool          `json:"closed"`
+	Id      string        `json:"id"`
+	Preview string        `json:"preview"`
+	Ticket  *WidgetTicket `json:"ticket,omitempty"`
+	Unread  bool          `json:"unread"`
 }
 
 // WidgetFile defines model for WidgetFile.
@@ -4576,6 +5038,7 @@ type WidgetMessage struct {
 	Name    *string           `json:"name,omitempty"`
 	Options *[]WidgetOption   `json:"options,omitempty"`
 	SentId  *string           `json:"sentId,omitempty"`
+	State   *WidgetState      `json:"state,omitempty"`
 	Text    *string           `json:"text,omitempty"`
 }
 
@@ -4729,6 +5192,21 @@ type WidgetStart struct {
 	Files  *[]WidgetUpload `json:"files,omitempty"`
 	SentId string          `json:"sentId"`
 	Text   *string         `json:"text,omitempty"`
+}
+
+// WidgetState defines model for WidgetState.
+type WidgetState struct {
+	Category WidgetStateCategory `json:"category"`
+	Name     *string             `json:"name"`
+}
+
+// WidgetStateCategory defines model for WidgetState.Category.
+type WidgetStateCategory string
+
+// WidgetTicket defines model for WidgetTicket.
+type WidgetTicket struct {
+	Name  string      `json:"name"`
+	State WidgetState `json:"state"`
 }
 
 // WidgetUpload defines model for WidgetUpload.
@@ -7113,7 +7591,7 @@ type UpdateDataAttributeRequest1 = any
 type UpdateTicketRequest struct {
 	AdminId          *int            `json:"admin_id,omitempty"`
 	AssigneeId       *string         `json:"assignee_id,omitempty"`
-	CompanyId        *string         `json:"company_id,omitempty"`
+	CompanyId        *string         `json:"company_id"`
 	IsShared         *bool           `json:"is_shared,omitempty"`
 	Open             *bool           `json:"open,omitempty"`
 	SnoozedUntil     *int            `json:"snoozed_until,omitempty"`
@@ -7209,17 +7687,23 @@ type ExportContactParams struct {
 
 // FindConversationsParams defines parameters for FindConversations.
 type FindConversationsParams struct {
-	Q        string                        `form:"q" json:"q"`
-	State    *FindConversationsParamsState `form:"state,omitempty" json:"state,omitempty"`
-	Assignee *string                       `form:"assignee,omitempty" json:"assignee,omitempty"`
-	Team     *string                       `form:"team,omitempty" json:"team,omitempty"`
-	From     *int                          `form:"from,omitempty" json:"from,omitempty"`
-	To       *int                          `form:"to,omitempty" json:"to,omitempty"`
-	Cursor   *string                       `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Q           string                         `form:"q" json:"q"`
+	State       *FindConversationsParamsState  `form:"state,omitempty" json:"state,omitempty"`
+	Assignee    *string                        `form:"assignee,omitempty" json:"assignee,omitempty"`
+	Team        *string                        `form:"team,omitempty" json:"team,omitempty"`
+	From        *int                           `form:"from,omitempty" json:"from,omitempty"`
+	To          *int                           `form:"to,omitempty" json:"to,omitempty"`
+	Cursor      *string                        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Ticket      *FindConversationsParamsTicket `form:"ticket,omitempty" json:"ticket,omitempty"`
+	TicketType  *string                        `form:"ticketType,omitempty" json:"ticketType,omitempty"`
+	TicketState *string                        `form:"ticketState,omitempty" json:"ticketState,omitempty"`
 }
 
 // FindConversationsParamsState defines parameters for FindConversations.
 type FindConversationsParamsState string
+
+// FindConversationsParamsTicket defines parameters for FindConversations.
+type FindConversationsParamsTicket string
 
 // ListHelpArticlesParams defines parameters for ListHelpArticles.
 type ListHelpArticlesParams struct {
@@ -7242,11 +7726,30 @@ type ListInboxParams struct {
 	Cursor    *string     `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Tag Only conversations with this tag id.
-	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+	Tag         *string                `form:"tag,omitempty" json:"tag,omitempty"`
+	Ticket      *ListInboxParamsTicket `form:"ticket,omitempty" json:"ticket,omitempty"`
+	TicketType  *string                `form:"ticketType,omitempty" json:"ticketType,omitempty"`
+	TicketState *string                `form:"ticketState,omitempty" json:"ticketState,omitempty"`
 }
+
+// ListInboxParamsTicket defines parameters for ListInbox.
+type ListInboxParamsTicket string
 
 // AddInboxReply409JSONResponseBodyErrorCode defines model for AddInboxReply409JSONResponseBody.Error.Code.
 type AddInboxReply409JSONResponseBodyErrorCode string
+
+// MakeDeskTicketJSONBody defines body for MakeDeskTicket for application/json ContentType.
+type MakeDeskTicketJSONBody struct {
+	Fields map[string]*any `json:"fields"`
+	Type   string          `json:"type"`
+}
+
+// ChangeDeskTicketJSONBody defines body for ChangeDeskTicket for application/json ContentType.
+type ChangeDeskTicketJSONBody struct {
+	Company *string          `json:"company"`
+	Fields  *map[string]*any `json:"fields,omitempty"`
+	State   *string          `json:"state,omitempty"`
+}
 
 // ListLogParams defines parameters for ListLog.
 type ListLogParams struct {
@@ -7406,6 +7909,18 @@ type AppSegmentsParams struct {
 
 // AppSegmentsParamsModel defines parameters for AppSegments.
 type AppSegmentsParamsModel string
+
+// AddDeskTicketJSONBody defines body for AddDeskTicket for application/json ContentType.
+type AddDeskTicketJSONBody struct {
+	Channel *AddDeskTicketJSONBodyChannel `json:"channel,omitempty"`
+	Contact string                        `json:"contact"`
+	Fields  map[string]*any               `json:"fields"`
+	Link    *string                       `json:"link,omitempty"`
+	Type    string                        `json:"type"`
+}
+
+// AddDeskTicketJSONBodyChannel defines model for AddDeskTicketJSONBody.Channel.
+type AddDeskTicketJSONBodyChannel string
 
 // SearchArticlesParams defines parameters for SearchArticles.
 type SearchArticlesParams struct {
@@ -7597,7 +8112,7 @@ type CreateTicketJSONBody_Contacts_Item struct {
 type UpdateTicketJSONBody struct {
 	AdminId           *int            `json:"admin_id,omitempty"`
 	AssigneeId        *string         `json:"assignee_id,omitempty"`
-	CompanyId         *string         `json:"company_id,omitempty"`
+	CompanyId         *string         `json:"company_id"`
 	IsShared          *bool           `json:"is_shared,omitempty"`
 	Open              *bool           `json:"open,omitempty"`
 	SkipNotifications *bool           `json:"skip_notifications,omitempty"`
@@ -7703,6 +8218,12 @@ type AddInboxNoteJSONRequestBody = NewNote
 // AddInboxReplyJSONRequestBody defines body for AddInboxReply for application/json ContentType.
 type AddInboxReplyJSONRequestBody = NewInboxReply
 
+// MakeDeskTicketJSONRequestBody defines body for MakeDeskTicket for application/json ContentType.
+type MakeDeskTicketJSONRequestBody MakeDeskTicketJSONBody
+
+// ChangeDeskTicketJSONRequestBody defines body for ChangeDeskTicket for application/json ContentType.
+type ChangeDeskTicketJSONRequestBody ChangeDeskTicketJSONBody
+
 // CreateMailboxJSONRequestBody defines body for CreateMailbox for application/json ContentType.
 type CreateMailboxJSONRequestBody = MailboxInput
 
@@ -7765,6 +8286,21 @@ type AddTeamJSONRequestBody = TeamChange
 
 // ChangeTeamJSONRequestBody defines body for ChangeTeam for application/json ContentType.
 type ChangeTeamJSONRequestBody = TeamChange
+
+// AddTicketStateJSONRequestBody defines body for AddTicketState for application/json ContentType.
+type AddTicketStateJSONRequestBody = SaveTicketState
+
+// ChangeTicketStateJSONRequestBody defines body for ChangeTicketState for application/json ContentType.
+type ChangeTicketStateJSONRequestBody = SaveTicketState
+
+// AddTicketTypeJSONRequestBody defines body for AddTicketType for application/json ContentType.
+type AddTicketTypeJSONRequestBody = SaveTicketType
+
+// ChangeTicketTypeJSONRequestBody defines body for ChangeTicketType for application/json ContentType.
+type ChangeTicketTypeJSONRequestBody = SaveTicketType
+
+// AddDeskTicketJSONRequestBody defines body for AddDeskTicket for application/json ContentType.
+type AddDeskTicketJSONRequestBody AddDeskTicketJSONBody
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

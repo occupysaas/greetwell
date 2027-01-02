@@ -54,7 +54,8 @@ watch(() => session.status, (status) => {
 const leaving = ref(false)
 let answer: ((leave: boolean) => void) | undefined
 router.beforeEach((to, from) => {
-  if (to.path === from.path || !hasUnsaved()) return
+  // Another conversation is another page, though its address differs only in the query.
+  if (to.path === from.path && to.query.conversation === from.query.conversation || !hasUnsaved()) return
   answer?.(false)
   leaving.value = true
   return new Promise<boolean>((resolve) => (answer = resolve))

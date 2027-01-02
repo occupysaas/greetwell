@@ -85,7 +85,13 @@ func TestChatEmailDefaults(t *testing.T) {
 	c.check("NOT to_customer FROM presence WHERE id = 'tab'")
 	c.check("seen_part IS NULL AND seen_at IS NULL FROM conversation_contacts")
 	c.check("NOT by_email FROM customer_parts WHERE kind = 'source'")
-	c.check("column_name = 'by_email' FROM information_schema.columns WHERE table_name = 'customer_parts' ORDER BY ordinal_position DESC LIMIT 1")
+	c.check("may_email FROM conversation_parts WHERE kind='source'")
+	for _, view := range []string{"customer_parts", "visitor_parts", "emailable_parts"} {
+		c.check("string_agg(column_name,',' ORDER BY ordinal_position)='id,conversation_id,kind,author_type,contact_id,admin_name,body,body_text,options,choice,redacted,created_at,by_email,state_category,customer_name' FROM information_schema.columns WHERE table_name=$1", view)
+	}
+	for _, view := range []string{"customer_files", "visitor_files"} {
+		c.check("string_agg(column_name,',' ORDER BY ordinal_position)='id,part_id,position,name,content_type,width,height,data,created_at' FROM information_schema.columns WHERE table_name=$1", view)
+	}
 	c.check("NOT goes_by_email(-1)")
 	id := c.answer()
 	c.exec("INSERT INTO widget_messages VALUES ($1, 'sent', $2)", c.lead, id)
@@ -272,7 +278,7 @@ func TestFinishedDuringEmailDelivery(t *testing.T) {
 			c.exec("UPDATE email_outbox SET send_at = now(), attempts = $1", tc.attempts)
 			if tc.readError {
 				// Fail the worker's first read so it takes the retry path.
-				c.exec("ALTER VIEW customer_parts RENAME TO unavailable_parts")
+				c.exec("ALTER VIEW emailable_parts RENAME TO unavailable_parts")
 			}
 
 			// The worker releases the claim transaction before reading the part.

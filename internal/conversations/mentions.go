@@ -94,9 +94,10 @@ func (s *Service) inboxPart(ctx context.Context, text string, files []attachedFi
 
 func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnownUpTo[struct {
-		Text  string               `json:"text"`
-		Files []attachedFile       `json:"files"`
-		Goes  compat.Field[string] `json:"goes"`
+		Text        string               `json:"text"`
+		Files       []attachedFile       `json:"files"`
+		TicketState compat.Field[string] `json:"ticketState"`
+		Goes        compat.Field[string] `json:"goes"`
 	}](w, r, largestReply)
 	if err != nil {
 		return err
@@ -118,6 +119,9 @@ func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User
 		if err != nil {
 			return err
 		}
+		if t.internal {
+			return httpapi.Fail(400, "Only notes are allowed on internal tickets.")
+		}
 		// Read after taking the lock so no customer message can slip in before the answer.
 		var same bool
 		if err = tx.QueryRow(ctx, "SELECT ("+destination+") IS NOT DISTINCT FROM $2::text FROM conversations c WHERE c.id=$1", id, body.Goes.Value).Scan(&same); err != nil {
@@ -125,6 +129,29 @@ func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User
 		}
 		if !same {
 			return changed
+		}
+		if body.TicketState.Sent {
+			if t.ticket == nil || body.TicketState.Value == nil {
+				return httpapi.Fail(400, "Choose a state of this type.")
+			}
+			typ, err := t.ticketType(ctx, tx, t.ticket.kind)
+			if err != nil {
+				return err
+			}
+			to, err := chosenState(typ, body.TicketState.Value)
+			if err != nil {
+				return err
+			}
+			t.onState = s.OnTicketState
+			change := part{author: p.author}
+			if err = t.transition(ctx, tx, &change, to, nil, nil); err != nil {
+				return err
+			}
+			if change.kind != "" {
+				if _, err = t.add(ctx, tx, change); err != nil {
+					return err
+				}
+			}
 		}
 		if written, err = s.addAnswer(ctx, tx, t, p); err != nil {
 			return err

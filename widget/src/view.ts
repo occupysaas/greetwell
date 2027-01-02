@@ -1,10 +1,23 @@
-import type { Chat, ChatState } from './chat'
+import { canMarkSeen, type Chat, type ChatState } from './chat'
 import type { Identity } from './identity'
 import { MESSAGES, type LocaleCode } from './i18n'
 import { rich } from './rich'
 
 type Message = ChatState['messages'][number]
 type Delivered = Extract<Message, { id: string }>
+type Ticket = NonNullable<ChatState['chats'][number]['ticket']>
+
+function stateName(state: Delivered['state'], words: typeof MESSAGES.en) {
+  if (!state) return ''
+  if (state.name) return state.name
+  switch (state.category) {
+    case 'submitted': return words.ticketSubmitted
+    case 'in_progress': return words.ticketInProgress
+    case 'waiting_on_customer': return words.ticketWaiting
+    case 'resolved': return words.ticketResolved
+    default: return state.category
+  }
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') {
   const node = document.createElement(tag)
@@ -115,6 +128,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
   let newest: bigint | undefined
   let history = true
   const options = element('div', 'gw-options')
+  const heading = element('div', 'gw-ticket')
   const closed = element('p')
   const typing = element('div', 'gw-typing')
   const address = element('div', 'gw-address')
@@ -270,16 +284,30 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
     if (e.key === 'Enter' && !e.isComposing && state.open) saveEmail()
   }
 
+  function describe(node: HTMLElement, ticket: Ticket) {
+    node.replaceChildren(authored(ticket.name), ' · ', authored(stateName(ticket.state, m)))
+  }
+
   function showStart(focus: boolean) {
     const previous = (start.getRootNode() as ShadowRoot).activeElement
     const index = [...start.querySelectorAll('button')].findIndex(b => b === previous)
-    function entry(text: string, id?: string, unread?: boolean) {
+    function entry(preview: string, id?: string, unread?: boolean, ticket?: Ticket) {
       const item = button('', () => {
         returnTo = id
         if (id) chat.show(id)
         else chat.compose()
       }, id ? 'gw-item' : 'gw-new')
-      item.append(id ? authored(text) : text)
+      if (ticket) {
+        const summary = element('span')
+        const title = element('span', 'gw-ticket')
+        describe(title, ticket)
+        summary.append(title)
+        // A ticket without messages has the state as its preview in the server's language.
+        if (preview && !Object.values(MESSAGES).some(words => stateName(ticket.state, words) === preview)) {
+          summary.append(authored(preview))
+        }
+        item.append(summary)
+      } else item.append(id ? authored(preview || m.chat) : preview)
       if (chat.failed(id)) item.append(element('strong', '', m.failed))
       if (unread) item.append(dot(m.unread))
       return item
@@ -289,7 +317,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
     start.replaceChildren(compose)
     if (state.chats.length) start.append(element('h3', '', m.past))
     for (const c of state.chats) {
-      const item = entry(c.preview || m.chat, c.id, c.unread)
+      const item = entry(c.preview, c.id, c.unread, c.ticket)
       if (c.id === returnTo) target = item
       start.append(item)
     }
@@ -328,6 +356,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
     const divider = element('div', 'gw-day')
     node.append(divider)
     node.append(bubble)
+    if (message.id) node.dataset.id = message.id
     if (message.status) {
       bubble.classList.add('gw-mine')
       bubble.append(authored(message.text ?? state.messages.flatMap(x => x.status ? [] : x.options ?? [])
@@ -342,8 +371,10 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
         chat.retry(message.sentId)
         toEnd()
       }))
+    } else if (message.kind === 'state') {
+      bubble.className = 'gw-state'
+      bubble.append(authored(stateName(message.state, m)))
     } else {
-      node.dataset.id = message.id
       if (message.from === 'me') bubble.classList.add('gw-mine')
       const date = new Date(message.at * 1000)
       const time = element('time', '', date.toLocaleTimeString(format, { hour: '2-digit', minute: '2-digit' }))
@@ -400,7 +431,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
     if (bottom <= top) return
     for (let i = state.messages.length - 1; i >= 0; i--) {
       const message = state.messages[i]!
-      if (message.status || message.from !== 'team' || message.kind !== 'text') continue
+      if (message.status || !canMarkSeen(message)) continue
       if (BigInt(message.id) < BigInt(state.firstUnread)) continue
       const rect = rows.get(message.id)?.node.getBoundingClientRect()
       if (!rect?.height) continue
@@ -431,6 +462,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
   resize.observe(content)
 
   function announcement(message: Delivered, node: HTMLElement) {
+    if (message.kind === 'state') return stateName(message.state, m)
     const name = sender(message)
     if (message.kind !== 'text') return name + ' ' + (message.kind === 'email' ? m.emailed : m.removed)
     const copy = node.querySelector('.gw-text')!.cloneNode(true) as HTMLElement
@@ -504,7 +536,10 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
         options.append(choice)
       }
     }
-    closed.textContent = state.current?.closed ? m.closed : ''
+    const ticket = state.current?.ticket
+    if (ticket) describe(heading, ticket)
+    else heading.replaceChildren()
+    closed.textContent = state.current?.closed && ticket?.state.category !== 'resolved' ? m.closed : ''
     typing.replaceChildren()
     if (state.typing) {
       const [before, after] = m.typing.split('{name}')
@@ -573,7 +608,7 @@ export function createView(body: HTMLElement, launcher: HTMLElement, chat: Chat,
       } else if (!created) {
         field.readOnly = false
         if (!writer.contains(field)) writer.prepend(field)
-        body.replaceChildren(away, notice, log, arrivals, options, closed, typing, address, files, writer)
+        body.replaceChildren(away, notice, heading, log, arrivals, options, closed, typing, address, files, writer)
       }
     }
     if (writer.isConnected) {

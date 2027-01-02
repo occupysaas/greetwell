@@ -19,6 +19,27 @@ async function call(method: string, path: string, body?: unknown) {
 const own = '/api/greetwell/1'
 /** Requests that the contract alone can't make up. */
 const examples: Partial<Record<OperationId, { path?: Record<string, string>; body?: unknown; before?: [string, string, unknown] }>> = {
+  addDeskTicket: { body: { type: '1000', contact: contactId(1), fields: { _default_title_: 'Check' } } },
+  makeDeskTicket: { path: { id: '101' }, body: { type: '1000', fields: { _default_title_: 'Check' } } },
+  getDeskTicket: { path: { id: '101' } },
+  changeDeskTicket: { path: { id: '101' }, body: { state: '2' } },
+  linkTicket: { path: { id: '1003', other: '101' } },
+  unlinkTicket: { path: { id: '101', other: '1003' } },
+  replyTicket: { path: { ticket_id: '101' }, body: { type: 'admin', admin_id: '1', message_type: 'note', body: 'Check' } },
+  deleteTicket: { path: { ticket_id: '101' } },
+  attachTagToTicket: { path: { ticket_id: '101' }, body: { id: '1', admin_id: '1' } },
+  detachTagFromTicket: { path: { ticket_id: '101', tag_id: '1' } },
+  searchTickets: { body: { query: { field: 'category', operator: '=', value: 'request' } } },
+  convertConversationToTicket: { path: { conversation_id: '101' }, body: { ticket_type_id: '1000' } },
+  createTicket: { body: { ticket_type_id: '1000', contacts: [{ id: contactId(1) }] } },
+  getTicket: { path: { ticket_id: '101' }, before: ['POST', '/conversations/101/convert', { ticket_type_id: '1000' }] },
+  updateTicket: { path: { ticket_id: '101' }, before: ['POST', '/conversations/101/convert', { ticket_type_id: '1000' }], body: { ticket_state_id: '4', company_id: null } },
+  changeTicketType: { path: { id: '1000' }, before: ['POST', `${own}/ticket-types`, { name: 'Repair' }], body: { name: 'Returns' } },
+  changeTicketState: { path: { id: '1' }, body: { name: 'New' } },
+  getTicketType: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }] },
+  updateTicketType: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }], body: { name: 'Returns' } },
+  createTicketTypeAttribute: { path: { ticket_type_id: '1000' }, before: ['POST', '/ticket_types', { name: 'Repair' }], body: { name: 'Size', description: '', data_type: 'integer' } },
+  updateTicketTypeAttribute: { path: { ticket_type_id: '1000', attribute_id: '1001' }, before: ['POST', '/ticket_types', { name: 'Repair' }], body: { required_to_create: true } },
   signIn: { body: { email: ada.email, password: 'correct horse' } },
   startWidgetChat: { body: { sentId: 'first-message-01', text: 'Hello' } },
   replyWidgetChat: { path: { id: '101' }, body: { sentId: 'reply-message-02', text: 'Thanks' } },
@@ -133,6 +154,16 @@ describe('every operation answers as the contract says', () => {
   it.each(operationList.filter((o) => !redirects.has(o.id)))('$id', async (operation) => {
     const { id, method, path, parameters, status } = operation
     const example = examples[id]
+    if (['convertConversationToTicket', 'createTicket', 'getTicket', 'updateTicket', 'makeDeskTicket', 'addDeskTicket'].includes(id)) await call('POST', '/ticket_types', { name: 'Repair' })
+    if (['getDeskTicket', 'changeDeskTicket', 'replyTicket', 'deleteTicket', 'attachTagToTicket', 'detachTagFromTicket', 'searchTickets'].includes(id)) {
+      await call('POST', '/ticket_types', { name: 'Repair' })
+      await call('POST', '/conversations/101/convert', { ticket_type_id: '1000' })
+      if (id === 'detachTagFromTicket') await call('POST', '/tickets/101/tags', { id: '1', admin_id: '1' })
+    }
+    if (id === 'linkTicket' || id === 'unlinkTicket') {
+      await call('POST', '/ticket_types', { name: 'Check', category: 'Tracker' })
+      await call('POST', '/tickets', { ticket_type_id: '1000', contacts: [{ id: contactId(1) }] })
+    }
     if (example?.before) await call(...example.before)
     const value = (p: (typeof parameters)[number]) => String(sample(p.schema as Schema))
     const address = path.replace(/\{(\w+)\}/g, (_, name) => example?.path?.[name] ?? value(parameters.find((p) => p.name === name)!))
@@ -261,4 +292,88 @@ it('blocks a visitor and lifts the network separately', async () => {
   expect((await call('DELETE', networks + '/' + group.id)).status).toBe(204)
   expect((await call('GET', networks)).body.networks).toEqual([])
   expect((await call('GET', path)).body.blocked).toBe(true)
+})
+
+it('shares ticket settings between both APIs', async () => {
+  const type = await call('POST', '/ticket_types', { name: 'Repair' })
+  const saved = await call('PUT', `${own}/ticket-types/${type.body.id}`, { name: 'Returns' })
+  expect(saved.body.fields.map((f: { name: string }) => f.name)).toEqual(['_default_title_', '_default_description_'])
+  expect((await call('GET', '/ticket_types')).body.data[0].name).toBe('Returns')
+})
+
+it('keeps archived ticket items with the same text as an active item', async () => {
+  const items = [{ text: 'Large', archived: true }, { text: 'Large' }]
+  const saved = await call('POST', `${own}/ticket-types`, { name: 'Repair', fields: [{ name: 'Size', kind: 'list', items }] })
+  expect(saved.body.fields[2].items.map((item: { archived: boolean }) => item.archived)).toEqual([true, false])
+})
+
+it('keeps ticket state and fields after conversion', async () => {
+  await call('POST', '/ticket_types', { name: 'Repair' })
+  await call('POST', '/conversations/101/convert', { ticket_type_id: '1000', attributes: { _default_title_: 'Private' } })
+  expect((await call('POST', '/tickets', { ticket_type_id: '1000', contacts: [] })).status).toBe(400)
+  expect((await call('PUT', '/tickets/101', { ticket_state_id: '4', open: true })).status).toBe(400)
+  await call('PUT', '/tickets/101', { ticket_state_id: '4' })
+  expect((await call('GET', '/tickets/101')).body).toMatchObject({
+    id: '101', ticket_attributes: { _default_title_: 'Private' }, ticket_state: { category: 'resolved' }, open: false,
+  })
+  expect((await call('PUT', '/tickets/101', { open: true })).body.ticket_state.category).toBe('in_progress')
+})
+
+it('shows internal work only in the inbox and tickets', async () => {
+  const type = await call('POST', '/ticket_types', { name: 'Investigation', category: 'Back-office' })
+  const added = await call('POST', own + '/tickets', { type: type.body.id, fields: { _default_title_: 'Private' }, contact: contactId(1), link: '101' })
+  const id = added.body.id
+  expect((await call('GET', own + '/inbox?ticket=internal')).body.conversations[0].ticket.title).toBe('Private')
+  expect((await call('GET', '/conversations')).body.conversations.map((c: { id: string }) => c.id)).not.toContain(id)
+  expect((await call('GET', '/tickets/' + id)).body.linked_objects.total_count).toBe(1)
+  expect((await call('DELETE', own + '/inbox/101/links/' + id)).status).toBe(204)
+  expect((await call('GET', own + '/inbox/' + id + '/ticket')).body.links).toEqual([])
+})
+
+it('keeps ticket changes and private replies in the mock', async () => {
+  const type = await call('POST', '/ticket_types', { name: 'Check', category: 'Tracker' })
+  const added = await call('POST', '/tickets', { ticket_type_id: type.body.id, contacts: [{ id: contactId(1) }] })
+  const id = added.body.id
+  const path = own + '/inbox/' + id + '/ticket'
+  const edit = await call('PUT', path, { fields: { _default_title_: 'Check brakes' }, company: '501', state: '2' })
+  expect(edit.body.company).toBe('501')
+  expect(edit.body.changes.at(-1).state).toEqual({ from: '1', to: '2' })
+  expect((await call('GET', own + '/conversation-search?q=brakes')).body.conversations[0].id).toBe(id)
+  expect((await call('POST', '/conversations/' + id + '/reply', { type: 'admin', admin_id: '1', message_type: 'comment', body: 'Hello' })).status).toBe(400)
+})
+
+it('previews and keeps a tracker without the deleted contact', async () => {
+  const type = await call('POST', '/ticket_types', { name: 'Incident', category: 'Tracker' })
+  const added = await call('POST', '/tickets', { ticket_type_id: type.body.id, contacts: [{ id: contactId(1) }] })
+  expect((await call('GET', own + '/contacts/' + contactId(1) + '/deletion')).body.keptTickets).toBe(1)
+  await call('DELETE', '/contacts/' + contactId(1))
+  expect((await call('GET', '/tickets/' + added.body.id)).body.contacts.contacts).toEqual([])
+})
+
+it('reports every missing required ticket field by id', async () => {
+  const type = (await call('POST', own + '/ticket-types', { name: 'Repair', fields: [{ name: 'Size', kind: 'string', required: true }] })).body
+  const path = own + '/inbox/101/ticket'
+  const check = (reply: Awaited<ReturnType<typeof call>>) => {
+    expect(reply.status).toBe(400)
+    expect(Object.keys(reply.body.error.fields).sort()).toEqual([type.fields[0].id, type.fields[2].id].sort())
+  }
+  check(await call('POST', own + '/tickets', { type: type.id, contact: contactId(1), fields: {} }))
+  check(await call('POST', path, { type: type.id, fields: {} }))
+  expect((await call('POST', path, { type: type.id, fields: { _default_title_: 'Repair', Size: 'Small' } })).status).toBe(200)
+  check(await call('PUT', path, { fields: { _default_title_: null, Size: '' } }))
+  expect((await call('GET', path)).body.fields.Size).toBe('Small')
+})
+
+it('checks the reply destination before changing the ticket state', async () => {
+  await call('POST', '/ticket_types', { name: 'Repair' })
+  await call('POST', '/conversations/101/convert', { ticket_type_id: '1000' })
+  const path = `${own}/inbox/101`
+  const reply = (goes: string | null, ticketState: string, text = 'Fixed') =>
+    call('POST', path + '/replies', { text, goes, ticketState })
+  expect((await reply('email', '4')).status).toBe(409)
+  expect((await reply(null, '99')).status).toBe(400)
+  expect((await reply(null, '4', '')).status).toBe(400)
+  expect((await call('GET', path)).body.ticket.state).toBe('1')
+  expect((await reply(null, '4')).status).toBe(201)
+  expect((await call('GET', path)).body).toMatchObject({ ticket: { state: '4' }, state: 'closed', last: { text: 'Fixed' } })
 })

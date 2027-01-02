@@ -179,7 +179,7 @@ func (e *export) read(ctx context.Context) error {
 			ARRAY(SELECT used_at FROM visitor_sessions WHERE contact_id = c.id ORDER BY used_at),
 			ARRAY(SELECT t.name FROM contact_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.contact_id = c.id ORDER BY lower(t.name), t.id),
 			ARRAY(SELECT m.id FROM merged_contacts m WHERE m.into_id = c.id ORDER BY m.id),
-			(SELECT count(*) FROM contact_notes n WHERE n.contact_id = c.id) + (SELECT count(*) FROM conversation_parts p WHERE `+private+`)
+			(SELECT count(*) FROM contact_notes n WHERE n.contact_id = c.id) + (SELECT count(*) FROM conversation_parts p JOIN conversations chat ON chat.id=p.conversation_id WHERE NOT chat.internal AND `+private+`)
 		FROM contacts c LEFT JOIN users u ON u.number = c.owner WHERE c.id = $1`, e.id).
 		Scan(&c.ID, &c.Role, &c.ExternalID, &c.Email, &c.Phone, &c.Name, &c.Avatar, &c.Owner, &c.Unsubscribed, &c.Spam, &c.Bounced, &c.Archived, &c.Blocked,
 			&c.SignedUp, &c.LastSeen, &c.Created, &c.Updated, &c.CustomAttributes, &c.WidgetLastUsed, &c.Tags, &c.Merged, &c.LeftOut)
@@ -262,6 +262,13 @@ type message struct {
 }
 
 type talk struct {
+	Ticket *struct {
+		Type  string `json:"type"`
+		State struct {
+			Category string  `json:"category"`
+			Name     *string `json:"name"`
+		} `json:"state"`
+	} `json:"ticket,omitempty"`
 	SeenAt  *time.Time `json:"seenAt"`
 	ID      string     `json:"id"`
 	Subject string     `json:"subject,omitempty"`
@@ -277,7 +284,7 @@ const said = "(p.body_text <> '' OR p.redacted OR p.kind IN ('source', 'comment'
 // each goes through the conversations, with what the customer can see. It keeps only one
 // message in memory, because a conversation can be very long.
 func (e *export) each(ctx context.Context, begin func(talk) error, do func(message) error, end func() error) error {
-	rows, err := e.tx.Query(ctx, "SELECT id FROM conversations WHERE id IN "+theirs+" ORDER BY created_at, id", e.id)
+	rows, err := e.tx.Query(ctx, "SELECT id FROM conversations WHERE NOT internal AND id IN "+theirs+" ORDER BY created_at, id", e.id)
 	if err != nil {
 		return err
 	}
@@ -291,7 +298,9 @@ func (e *export) each(ctx context.Context, begin func(talk) error, do func(messa
 		if err := e.tx.QueryRow(ctx, `SELECT coalesce((SELECT c.subject FROM customer_parts p WHERE p.conversation_id = c.id AND p.kind = 'source' AND `+readable+`), ''), c.state, c.created_at,
 				(SELECT seen_at FROM conversation_contacts WHERE conversation_id = c.id AND contact_id = $1),
 				(SELECT count(*) FROM customer_parts p WHERE p.conversation_id = c.id AND p.author_type IN ('user', 'lead') AND p.contact_id IS DISTINCT FROM $1 AND `+said+`)
-			FROM conversations c WHERE c.id = $2`, e.id, id).Scan(&t.Subject, &t.State, &t.Created, &t.SeenAt, &t.LeftOut); err != nil {
+			 ,(SELECT jsonb_build_object('type',y.name,'state',jsonb_build_object('category',s.category,'name',s.customer_name)) FROM tickets k
+ JOIN ticket_types y ON y.id=k.type JOIN ticket_states s ON s.id=k.state WHERE k.conversation_id=c.id AND EXISTS(SELECT FROM conversation_contacts cc WHERE cc.conversation_id=c.id AND cc.contact_id=$1))
+ FROM conversations c WHERE c.id = $2`, e.id, id).Scan(&t.Subject, &t.State, &t.Created, &t.SeenAt, &t.LeftOut, &t.Ticket); err != nil {
 			return err
 		}
 		if err := begin(t); err != nil {
@@ -499,6 +508,31 @@ type note struct {
 
 // private writes what only teammates see.
 func (e *export) private(ctx context.Context) error {
+	tickets, err := e.tx.Query(ctx, `SELECT jsonb_build_object('id',k.conversation_id::text,'number',k.number::text,'type',y.name,'category',y.category,'state',coalesce(s.name,s.category),'company',k.company_id,
+ 'fields',coalesce((SELECT jsonb_object_agg(f.name,k.fields->f.id::text) FROM ticket_fields f WHERE f.type=k.type AND k.fields ? f.id::text),'{}'),
+ 'changes',coalesce((SELECT jsonb_agg(jsonb_build_object('field',f.name,'from',p.ticket_value_before,'to',p.ticket_value) ORDER BY p.id) FROM conversation_parts p JOIN ticket_fields f ON f.id=p.ticket_field WHERE p.conversation_id=k.conversation_id AND NOT p.redacted),'[]'))
+ FROM tickets k JOIN ticket_types y ON y.id=k.type JOIN ticket_states s ON s.id=k.state WHERE k.conversation_id IN `+theirs+" ORDER BY k.number", e.id)
+	if err != nil {
+		return err
+	}
+	var history *array
+	if err := stream(e, tickets, pgx.RowTo[json.RawMessage], func(ticket json.RawMessage) error {
+		if history == nil {
+			w, err := e.create("private/tickets.json", zip.Deflate)
+			if err != nil {
+				return err
+			}
+			history = &array{w: w, indent: "  "}
+		}
+		return history.add(ticket)
+	}); err != nil {
+		return err
+	}
+	if history != nil {
+		if err := history.end(); err != nil {
+			return err
+		}
+	}
 	w, err := e.create("private/notes.json", zip.Deflate)
 	if err != nil {
 		return err

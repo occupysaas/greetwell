@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { checkPage, colleague, open, unique } from './helpers'
+import { add, checkPage, colleague, open, unique } from './helpers'
 
 // Keep chat in this file so changes to shared widget settings finish before it starts.
 test.describe('Widget settings and identity', () => {
@@ -357,6 +357,83 @@ test.describe('Website chat', () => {
   })
 
   // All visitor writes are in this file. Keep them sequential on the shared network.
+  for (const language of ['en', 'he']) {
+    test('a visitor follows a repair without seeing the linked ticket in ' + language, async ({ page, browser, baseURL }) => {
+      const he = language === 'he'
+      const repair = 'תיקון אופניים Bicycle repair ' + unique()
+      const batch = 'Faulty batch ' + unique()
+      const teammate = await (await browser.newContext({ baseURL, storageState: 'e2e/.session.json' })).newPage()
+      const other = await colleague(browser, baseURL!)
+      try {
+        await add(teammate, '/api/greetwell/1/ticket-types', { name: repair, category: 'Customer' })
+        await add(teammate, '/api/greetwell/1/ticket-types', { name: batch, category: 'Tracker' })
+        await start(page, '/' + language)
+        const question = 'My chain slips ' + unique()
+        const path = '/app/inbox?assignee=any&conversation=' + await write(page, question)
+
+        async function make(user: Page, action: string, type: string, title: string) {
+          await open(user, path, language)
+          const conversation = user.getByRole('dialog').first()
+          await expect(conversation.getByText(question, { exact: true })).toBeVisible()
+          await conversation.getByRole('button', { name: action, exact: true }).press('Enter')
+          const form = user.getByRole('dialog', { name: action, exact: true })
+          await form.getByRole('combobox').first().selectOption({ label: type })
+          await user.keyboard.press('Tab')
+          await expect(form.getByLabel(he ? 'כותרת' : 'Title')).toBeFocused()
+          await user.keyboard.type(title)
+          if (user === teammate) await checkPage(user)
+          await form.locator('button[type=submit]').press('Enter')
+          await expect(form).toHaveCount(0)
+          return conversation
+        }
+
+        const conversation = await make(teammate, he ? 'הפיכה לפנייה' : 'Make a ticket', repair, 'Private estimate')
+        const panel = conversation.locator('section').filter({ has: teammate.getByRole('heading', { name: repair }) }).last()
+        const state = panel.getByLabel(he ? 'מצב' : 'State', { exact: true })
+        await expect(state).toBeVisible()
+        await checkPage(teammate)
+        const reply = conversation.locator('form')
+        const choice = reply.getByLabel(he ? 'מצב' : 'State', { exact: true })
+        await choice.press('End')
+        await choice.press('ArrowUp')
+        await expect(choice.locator('option:checked')).toHaveText(he ? 'בהמתנה ללקוח' : 'Waiting on customer')
+        await reply.locator('textarea').pressSequentially('Which model?')
+        await reply.getByRole('button', { name: he ? 'שליחת תשובה' : 'Send reply', exact: true }).press('Enter')
+
+        const ticket = page.locator('.gw-ticket')
+        await expect(page.getByText('Which model?', { exact: true })).toBeVisible()
+        await expect(ticket).toContainText(repair)
+        await expect(ticket).toContainText(he ? 'ממתינים לתשובתך' : 'Waiting on you')
+        await reach(page, page.getByRole('textbox'))
+        await page.keyboard.type('City bike')
+        await page.keyboard.press('Enter')
+        await expect(state.locator('option:checked')).toHaveText(he ? 'בטיפול' : 'In progress')
+        await state.press('End')
+        const resolved = he ? 'נפתר' : 'Resolved'
+        await expect(ticket).toContainText(resolved)
+
+        const linked = await make(other, he ? 'פנייה פנימית חדשה' : 'New internal ticket', batch, 'Private recall')
+        await expect(linked.getByRole('link', { name: batch })).toBeVisible()
+        // Fetch the chat and the list again after the link has been saved. The widget stays open.
+        await page.reload()
+        const chat = page.getByRole('dialog')
+        await expect(page.locator('.gw-state').last()).toHaveText(resolved)
+        await expect(chat).not.toContainText(batch)
+        await expect(chat).not.toContainText('Private')
+        await checkPage(page)
+        await activate(page, page.getByRole('button', { name: he ? 'חזרה' : 'Back', exact: true }))
+        await expect(page.getByRole('button', { name: new RegExp(repair) })).toContainText(resolved)
+        await expect(ticket).toHaveCount(1)
+        await expect(chat).not.toContainText(batch)
+        await expect(chat).not.toContainText('Private')
+        await checkPage(page)
+      } finally {
+        await other.context().close()
+        await teammate.context().close()
+      }
+    })
+  }
+
   for (const language of ['en', 'he']) {
     test('a teammate blocks a network and an administrator lifts it in ' + language, async ({ page, browser, baseURL, request }) => {
       const he = language === 'he'

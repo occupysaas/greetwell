@@ -16,6 +16,14 @@ Check [your proxy settings](docs/install.md) so network limits and blocking work
 If you run a reverse proxy, [turn off buffering for the live stream](docs/widget-identity.md#live-updates).
 A visitor who later starts a separate email thread may appear as two contacts.
 
+You can now [turn a conversation into a ticket](docs/tickets.md), follow a request through
+to resolution and link private work to it. Customers can follow progress in chat and get
+email when you need an answer or finish the work.
+
+After upgrading, an administrator can add the first type under **Team → Tickets**.
+Until then the inbox stays as it was. If you delete old conversations automatically,
+a later change to a ticket starts its [retention period](docs/privacy.md#old-conversations) again.
+
 ## 0.1.0-rc.1
 
 A first preview, to try out. It isn't ready for real customers yet: there is no website widget, no answering by email and

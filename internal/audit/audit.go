@@ -15,6 +15,13 @@ import (
 type Action string
 
 const (
+	TicketTypeAdded    Action = "ticket_type_added"
+	TicketTypeChanged  Action = "ticket_type_changed"
+	TicketFieldAdded   Action = "ticket_field_added"
+	TicketFieldChanged Action = "ticket_field_changed"
+	TicketStateAdded   Action = "ticket_state_added"
+	TicketStateChanged Action = "ticket_state_changed"
+
 	ContactExported      Action = "contact_exported"
 	ContactDeleted       Action = "contact_deleted"
 	ContactMerged        Action = "contact_merged"
@@ -49,7 +56,7 @@ const (
 var kinds = map[string][]Action{
 	"data":     {ContactExported, ContactDeleted, ContactMerged, ConversationDeleted, ConversationsExpired, TextRedacted, CompanyDeleted},
 	"access":   {NetworkBlocked, NetworkUnblocked, PersonAdded, PersonChanged, RoleAdded, RoleChanged, RoleDeleted, TeamAdded, TeamChanged, TeamDeleted, TokenCreated, TokenDeleted},
-	"settings": {RetentionChanged, MailboxAdded, MailboxChanged, MailboxDeleted, WidgetChanged, WidgetSecretCreated, WidgetSecretDeleted},
+	"settings": {TicketTypeAdded, TicketTypeChanged, TicketFieldAdded, TicketFieldChanged, TicketStateAdded, TicketStateChanged, RetentionChanged, MailboxAdded, MailboxChanged, MailboxDeleted, WidgetChanged, WidgetSecretCreated, WidgetSecretDeleted},
 }
 
 // Actor is who does something.

@@ -41,7 +41,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 }
 
 // old is true for conversations c that go after $1 days. Others are still in use.
-const old = "c.state = 'closed' AND c.active_at < now() - make_interval(days => $1)"
+const old = "c.state = 'closed' AND greatest(c.active_at,(SELECT changed_at FROM tickets WHERE conversation_id=c.id)) < now() - make_interval(days => $1)"
 
 func (s *Service) show(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	var out struct {
@@ -192,8 +192,17 @@ func clean(ctx context.Context, db *pgxpool.Pool) (n int, err error) {
 		if err != nil {
 			return err
 		}
-		// Locking looks at the conversation again: a customer may just have written.
-		tag, err := tx.Exec(ctx, `DELETE FROM conversations WHERE id IN (SELECT c.id FROM conversations c WHERE `+old+` ORDER BY c.active_at LIMIT $2 FOR UPDATE SKIP LOCKED)`, *days, step)
+		rows, err := tx.Query(ctx, `SELECT c.id FROM conversations c WHERE `+old+` ORDER BY c.active_at LIMIT $2 FOR UPDATE SKIP LOCKED`, *days, step)
+		if err != nil {
+			return err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return err
+		}
+		// A link can change only the ticket between the snapshot and the lock.
+		// Read it again with a fresh snapshot while holding the conversation.
+		tag, err := tx.Exec(ctx, `DELETE FROM conversations c WHERE c.id=ANY($2) AND `+old, *days, ids)
 		if err != nil {
 			return err
 		}

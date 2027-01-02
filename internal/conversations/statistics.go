@@ -170,7 +170,7 @@ func sum(steps []step, h *hours) *statistics {
 				waiting = &s.at
 			}
 			out.LastContactReply = unix(s.at)
-		case s.public && s.author == "admin":
+		case s.public && s.kind != "ticket_state" && s.author == "admin":
 			out.LastReply = unix(s.at)
 			if waiting != nil {
 				replies = append(replies, h.took(*waiting, s.at, false))

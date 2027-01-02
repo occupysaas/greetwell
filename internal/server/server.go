@@ -28,6 +28,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/retention"
 	"github.com/occupysaas/greetwell/internal/sla"
 	"github.com/occupysaas/greetwell/internal/teams"
+	"github.com/occupysaas/greetwell/internal/tickets"
 	widgetapi "github.com/occupysaas/greetwell/internal/widget"
 	"github.com/occupysaas/greetwell/internal/widgetauth"
 )
@@ -107,6 +108,7 @@ func routes(c Config, accounts *auth.Service) (*http.ServeMux, error) {
 	people := &contacts.Service{DB: c.DB, Auth: accounts}
 	people.Routes(mux)
 	(&teams.Service{DB: c.DB, Auth: accounts}).Routes(mux)
+	(&tickets.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	talks := &conversations.Service{
 		Email:    c.Email,
 		DB:       c.DB,
@@ -115,6 +117,7 @@ func routes(c Config, accounts *auth.Service) (*http.ServeMux, error) {
 	}
 	if c.Email {
 		talks.OnPublicReply = mailbox.EnqueueReply
+		talks.OnTicketState = mailbox.EnqueueState
 		talks.OnCustomerActivity = mailbox.CancelHandoff
 		talks.OnSeen = mailbox.SawAnswers
 		talks.OnAddress = mailbox.AddressTyped
