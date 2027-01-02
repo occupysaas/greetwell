@@ -102,13 +102,13 @@ func (e DeskTicketTypeCategory) Valid() bool {
 
 // Defines values for HealthStatus.
 const (
-	Ok HealthStatus = "ok"
+	HealthStatusOk HealthStatus = "ok"
 )
 
 // Valid indicates whether the value is a known member of the HealthStatus enum.
 func (e HealthStatus) Valid() bool {
 	switch e {
-	case Ok:
+	case HealthStatusOk:
 		return true
 	default:
 		return false
@@ -171,6 +171,7 @@ func (e IgnoredEmailReason) Valid() bool {
 
 // Defines values for InboundEmailResultStatus.
 const (
+	Checked   InboundEmailResultStatus = "checked"
 	Created   InboundEmailResultStatus = "created"
 	Duplicate InboundEmailResultStatus = "duplicate"
 	Ignored   InboundEmailResultStatus = "ignored"
@@ -180,6 +181,8 @@ const (
 // Valid indicates whether the value is a known member of the InboundEmailResultStatus enum.
 func (e InboundEmailResultStatus) Valid() bool {
 	switch e {
+	case Checked:
+		return true
 	case Created:
 		return true
 	case Duplicate:
@@ -460,6 +463,174 @@ func (e LogEntrySource) Valid() bool {
 	case LogEntrySourceServer:
 		return true
 	case LogEntrySourceToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailboxCheckDmarcState.
+const (
+	MailboxCheckDmarcStateMissing MailboxCheckDmarcState = "missing"
+	MailboxCheckDmarcStateOk      MailboxCheckDmarcState = "ok"
+	MailboxCheckDmarcStatePending MailboxCheckDmarcState = "pending"
+	MailboxCheckDmarcStateSeveral MailboxCheckDmarcState = "several"
+	MailboxCheckDmarcStateUnknown MailboxCheckDmarcState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MailboxCheckDmarcState enum.
+func (e MailboxCheckDmarcState) Valid() bool {
+	switch e {
+	case MailboxCheckDmarcStateMissing:
+		return true
+	case MailboxCheckDmarcStateOk:
+		return true
+	case MailboxCheckDmarcStatePending:
+		return true
+	case MailboxCheckDmarcStateSeveral:
+		return true
+	case MailboxCheckDmarcStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailboxCheckLetterState.
+const (
+	MailboxCheckLetterStateArrived MailboxCheckLetterState = "arrived"
+	MailboxCheckLetterStateLost    MailboxCheckLetterState = "lost"
+	MailboxCheckLetterStateNotSent MailboxCheckLetterState = "not_sent"
+	MailboxCheckLetterStateRefused MailboxCheckLetterState = "refused"
+	MailboxCheckLetterStateWaiting MailboxCheckLetterState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MailboxCheckLetterState enum.
+func (e MailboxCheckLetterState) Valid() bool {
+	switch e {
+	case MailboxCheckLetterStateArrived:
+		return true
+	case MailboxCheckLetterStateLost:
+		return true
+	case MailboxCheckLetterStateNotSent:
+		return true
+	case MailboxCheckLetterStateRefused:
+		return true
+	case MailboxCheckLetterStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailboxCheckMxState.
+const (
+	MailboxCheckMxStateAddressOnly MailboxCheckMxState = "address_only"
+	MailboxCheckMxStateMissing     MailboxCheckMxState = "missing"
+	MailboxCheckMxStateOk          MailboxCheckMxState = "ok"
+	MailboxCheckMxStatePending     MailboxCheckMxState = "pending"
+	MailboxCheckMxStateRefusesMail MailboxCheckMxState = "refuses_mail"
+	MailboxCheckMxStateUnknown     MailboxCheckMxState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MailboxCheckMxState enum.
+func (e MailboxCheckMxState) Valid() bool {
+	switch e {
+	case MailboxCheckMxStateAddressOnly:
+		return true
+	case MailboxCheckMxStateMissing:
+		return true
+	case MailboxCheckMxStateOk:
+		return true
+	case MailboxCheckMxStatePending:
+		return true
+	case MailboxCheckMxStateRefusesMail:
+		return true
+	case MailboxCheckMxStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailboxCheckResult.
+const (
+	MailboxCheckResultAttention  MailboxCheckResult = "attention"
+	MailboxCheckResultIncomplete MailboxCheckResult = "incomplete"
+	MailboxCheckResultReady      MailboxCheckResult = "ready"
+	MailboxCheckResultWaiting    MailboxCheckResult = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MailboxCheckResult enum.
+func (e MailboxCheckResult) Valid() bool {
+	switch e {
+	case MailboxCheckResultAttention:
+		return true
+	case MailboxCheckResultIncomplete:
+		return true
+	case MailboxCheckResultReady:
+		return true
+	case MailboxCheckResultWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailboxCheckSignatureState.
+const (
+	MailboxCheckSignatureStateInvalid     MailboxCheckSignatureState = "invalid"
+	MailboxCheckSignatureStateMissing     MailboxCheckSignatureState = "missing"
+	MailboxCheckSignatureStateOk          MailboxCheckSignatureState = "ok"
+	MailboxCheckSignatureStateOtherDomain MailboxCheckSignatureState = "other_domain"
+	MailboxCheckSignatureStatePending     MailboxCheckSignatureState = "pending"
+	MailboxCheckSignatureStateUnknown     MailboxCheckSignatureState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MailboxCheckSignatureState enum.
+func (e MailboxCheckSignatureState) Valid() bool {
+	switch e {
+	case MailboxCheckSignatureStateInvalid:
+		return true
+	case MailboxCheckSignatureStateMissing:
+		return true
+	case MailboxCheckSignatureStateOk:
+		return true
+	case MailboxCheckSignatureStateOtherDomain:
+		return true
+	case MailboxCheckSignatureStatePending:
+		return true
+	case MailboxCheckSignatureStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailboxCheckSpfState.
+const (
+	MailboxCheckSpfStateAnyone  MailboxCheckSpfState = "anyone"
+	MailboxCheckSpfStateMissing MailboxCheckSpfState = "missing"
+	MailboxCheckSpfStateOk      MailboxCheckSpfState = "ok"
+	MailboxCheckSpfStatePending MailboxCheckSpfState = "pending"
+	MailboxCheckSpfStateSeveral MailboxCheckSpfState = "several"
+	MailboxCheckSpfStateUnknown MailboxCheckSpfState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MailboxCheckSpfState enum.
+func (e MailboxCheckSpfState) Valid() bool {
+	switch e {
+	case MailboxCheckSpfStateAnyone:
+		return true
+	case MailboxCheckSpfStateMissing:
+		return true
+	case MailboxCheckSpfStateOk:
+		return true
+	case MailboxCheckSpfStatePending:
+		return true
+	case MailboxCheckSpfStateSeveral:
+		return true
+	case MailboxCheckSpfStateUnknown:
 		return true
 	default:
 		return false
@@ -4261,16 +4432,67 @@ type LogEntrySource string
 
 // Mailbox A configured support email address.
 type Mailbox struct {
-	Address             string `json:"address"`
-	CreatedAt           int    `json:"created_at"`
-	Enabled             bool   `json:"enabled"`
-	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
-	Id                  string `json:"id"`
-	IsDefault           bool   `json:"is_default"`
-	Name                string `json:"name"`
-	ReplyDomain         string `json:"reply_domain"`
-	UpdatedAt           int    `json:"updated_at"`
+	Address             string        `json:"address"`
+	Check               *MailboxCheck `json:"check"`
+	CreatedAt           int           `json:"created_at"`
+	Enabled             bool          `json:"enabled"`
+	HandoffDelaySeconds int           `json:"handoff_delay_seconds"`
+	Id                  string        `json:"id"`
+	IsDefault           bool          `json:"is_default"`
+	Name                string        `json:"name"`
+	ReplyDomain         string        `json:"reply_domain"`
+	UpdatedAt           int           `json:"updated_at"`
 }
+
+// MailboxCheck defines model for MailboxCheck.
+type MailboxCheck struct {
+	Dmarc struct {
+		Found  string                 `json:"found"`
+		Name   string                 `json:"name"`
+		Policy string                 `json:"policy"`
+		State  MailboxCheckDmarcState `json:"state"`
+	} `json:"dmarc"`
+	Letter struct {
+		Detail string                  `json:"detail"`
+		Reason string                  `json:"reason"`
+		State  MailboxCheckLetterState `json:"state"`
+	} `json:"letter"`
+	Mx struct {
+		Found string              `json:"found"`
+		Name  string              `json:"name"`
+		State MailboxCheckMxState `json:"state"`
+	} `json:"mx"`
+	Result    MailboxCheckResult `json:"result"`
+	Signature struct {
+		Detail string                     `json:"detail"`
+		Domain string                     `json:"domain"`
+		State  MailboxCheckSignatureState `json:"state"`
+	} `json:"signature"`
+	Spf struct {
+		Found string               `json:"found"`
+		Name  string               `json:"name"`
+		State MailboxCheckSpfState `json:"state"`
+	} `json:"spf"`
+	StartedAt int `json:"started_at"`
+}
+
+// MailboxCheckDmarcState defines model for MailboxCheck.Dmarc.State.
+type MailboxCheckDmarcState string
+
+// MailboxCheckLetterState defines model for MailboxCheck.Letter.State.
+type MailboxCheckLetterState string
+
+// MailboxCheckMxState defines model for MailboxCheck.Mx.State.
+type MailboxCheckMxState string
+
+// MailboxCheckResult defines model for MailboxCheck.Result.
+type MailboxCheckResult string
+
+// MailboxCheckSignatureState defines model for MailboxCheck.Signature.State.
+type MailboxCheckSignatureState string
+
+// MailboxCheckSpfState defines model for MailboxCheck.Spf.State.
+type MailboxCheckSpfState string
 
 // MailboxInput defines model for MailboxInput.
 type MailboxInput struct {
@@ -4289,11 +4511,12 @@ type MailboxList struct {
 
 // MailboxWithToken defines model for MailboxWithToken.
 type MailboxWithToken struct {
-	Address             string `json:"address"`
-	CreatedAt           int    `json:"created_at"`
-	Enabled             bool   `json:"enabled"`
-	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
-	Id                  string `json:"id"`
+	Address             string        `json:"address"`
+	Check               *MailboxCheck `json:"check"`
+	CreatedAt           int           `json:"created_at"`
+	Enabled             bool          `json:"enabled"`
+	HandoffDelaySeconds int           `json:"handoff_delay_seconds"`
+	Id                  string        `json:"id"`
 
 	// IngestToken One-time bearer token for delivering inbound mail to this mailbox.
 	IngestToken string `json:"ingest_token"`

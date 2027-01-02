@@ -26,6 +26,7 @@ type Server struct {
 
 	mu        sync.Mutex
 	messages  []Message
+	first     chan struct{}
 	answers   map[string]string
 	authMech  string
 	authUser  string
@@ -63,7 +64,7 @@ func New(t *testing.T) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Addr: ln.Addr().String(), answers: map[string]string{}}
+	s := &Server{first: make(chan struct{}), Addr: ln.Addr().String(), answers: map[string]string{}}
 	t.Cleanup(func() { _ = ln.Close() })
 	go func() {
 		for {
@@ -76,6 +77,9 @@ func New(t *testing.T) *Server {
 	}()
 	return s
 }
+
+// FirstMessage closes when the server accepts its first message.
+func (s *Server) FirstMessage() <-chan struct{} { return s.first }
 
 // Messages returns what arrived so far.
 func (s *Server) Messages() []Message {
@@ -201,6 +205,9 @@ func (s *Server) serve(raw net.Conn) {
 		}
 		if command == "." && answer != "" && answer[0] == '2' {
 			s.messages = append(s.messages, m)
+			if len(s.messages) == 1 {
+				close(s.first)
+			}
 		}
 		s.mu.Unlock()
 		return answer != "" && conn.PrintfLine("%s", answer) == nil

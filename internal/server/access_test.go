@@ -218,3 +218,14 @@ func TestRoles(t *testing.T) {
 	ada.want(404, "DELETE", rolesPath+"/"+id, "")
 	ada.want(404, "PUT", rolesPath+"/"+id, `{"name":"x","conversations":"all","permissions":[]}`)
 }
+
+func TestMailboxCheckAccess(t *testing.T) {
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	token := ada.want(201, "POST", tokensPath, `{"name":"Script"}`).at("token").(string)
+	for _, c := range []*client{s.signIn("mei@example.com"), s.withToken("ada@example.com", token)} {
+		c.want(403, "GET", "/api/greetwell/1/mailboxes", "")
+		c.want(403, "POST", "/api/greetwell/1/mailboxes/1/check", "")
+	}
+	ada.want(404, "POST", "/api/greetwell/1/mailboxes/999/check", "")
+}

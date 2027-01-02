@@ -167,7 +167,7 @@ export const seed = () => {
       { id: '1', at: start, person: null, source: 'command', token: null, action: 'person_added', subject: '1', label: 'Ada Bello', count: null, changes: [{ field: 'administrator', before: 'false', after: 'true' }] },
     ] as Schemas['LogEntry'][],
     mailboxes: [
-      { id: '61', name: 'Support', address: 'support@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: true, handoff_delay_seconds: 120, created_at: start, updated_at: start },
+      { id: '61', name: 'Support', address: 'support@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: true, handoff_delay_seconds: 120, check: null, created_at: start, updated_at: start },
     ] as Schemas['Mailbox'][],
     ignoredEmails: [
       { id: '71', mailbox_id: '61', message_id: 'ooo@example.com', from_address: 'rosa@example.com', to_address: 'support@example.com', subject: 'Out of office', reason: 'auto_submitted', detail: 'Auto-Submitted: auto-replied', created_at: start + 300 },

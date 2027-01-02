@@ -90,6 +90,7 @@ var unlogged = []string{
 	"POST /api/greetwell/1/help/collections", "PUT /api/greetwell/1/help/collections/order", "PUT /api/greetwell/1/help/collections/{id}", "DELETE /api/greetwell/1/help/collections/{id}",
 	"POST /api/greetwell/1/help/articles", "PUT /api/greetwell/1/help/articles/order", "PUT /api/greetwell/1/help/articles/{id}", "DELETE /api/greetwell/1/help/articles/{id}",
 	"POST /api/greetwell/1/mailboxes/{id}/inbound",
+	"POST /api/greetwell/1/mailboxes/{id}/check", // Nothing else depends on a diagnostic result.
 }
 
 func TestLog(t *testing.T) {

@@ -145,6 +145,7 @@ const examples: Partial<Record<OperationId, { path?: Record<string, string>; bod
   createMailbox: { body: { name: 'Billing', address: 'billing@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: false, handoff_delay_seconds: 120 } },
   updateMailbox: { path: { id: '61' }, body: { name: 'Support Desk', address: 'support@example.com', reply_domain: 'mail.example.com', enabled: true, is_default: true, handoff_delay_seconds: 90 } },
   deleteMailbox: { path: { id: '61' } },
+  checkMailbox: { path: { id: '61' } },
   rotateMailboxToken: { path: { id: '61' } },
   ingestMailboxEmail: { path: { id: '61' }, body: { raw: 'From: rosa@example.com\r\nTo: support@example.com\r\nSubject: Hi\r\n\r\nHello\r\n' } },
 }

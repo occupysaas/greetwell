@@ -104,8 +104,7 @@ Without SMTP configured, Greetwell does not queue outbound replies in `email_out
 ## 3. Point DNS for inbound mail
 
 Add an `MX` record for your reply domain (or support domain) pointing to the host running
-Postfix, and ensure your SPF/DKIM records authorize the SMTP server configured in step 1 to
-send as `support@example.com`:
+Postfix. For example, use this record for `mail.example.com`.
 
 ```text
 mail.example.com.   IN MX 10 mx.example.com.
@@ -114,6 +113,9 @@ mail.example.com.   IN MX 10 mx.example.com.
 If `support@example.com` is on a separate corporate mail system (such as Google Workspace or
 Microsoft 365), either forward `support@example.com` to `support@mail.example.com` or set up
 a routing rule that delivers a copy to Postfix.
+
+Follow your mail provider's instructions to set up SPF and DKIM for your sending domain.
+After step 5, [check the mailbox](#check-a-mailbox).
 
 ## 4. Pipe mail from Postfix to `/inbound`
 
@@ -151,7 +153,7 @@ http_code=$(curl -sS --max-time 30 \
   --data-binary @- \
   "${GREETWELL_INBOUND_URL}") || exit 75
 
-# 2xx: delivered (created, replied, duplicate, or recorded in ignored_emails).
+# 2xx: delivered (created, replied, duplicate, checked, or ignored).
 # 400 and 413: this email is empty or too large, so the sender gets it back.
 # Anything else, such as a wrong token or a disabled mailbox, can be put right: exit 75
 # (EX_TEMPFAIL) makes Postfix keep the email and try again, for 5 days unless you change it.
@@ -219,4 +221,76 @@ systemctl reload postfix
    conversation.
 5. If an expected message does not appear in the inbox, check **Email → Ignored emails** as an
    administrator to see whether it was filtered (for example as `auto_submitted`, `bounce`, or
-   `parse_error`) and why.
+   `parse_error`) and why. A recognized test email returns `checked` and appears
+   only in the mailbox check.
+
+## Check a mailbox
+
+After the round trip, open **Email** as an administrator. Choose **Check** beside the
+mailbox, then **Details**. The page shows when the check started. No result stops
+answers from going out.
+
+Greetwell looks up public DNS records. It also sends a test email from the mailbox's
+address through the same mail server as your answers. It contains no customer data.
+It goes to an address like `reply+check-<code>@mail.example.com`.
+
+Your bridge must pass the full recipient address to Greetwell with the mailbox's token.
+Keep it in `To`, `Cc`, `Delivered-To`, `X-Original-To` or `Envelope-To`. The Postfix
+setup above adds `Delivered-To`. Without the address, Greetwell can't recognize the
+test email. A recognized test email creates no conversation. It must come from the
+mailbox or carry `Auto-Submitted: auto-generated`. A changed or ambiguous sender
+makes the signature invalid. The check accepts at most 256 KiB including up to
+64 KiB of headers. Other mail follows the ordinary delivery rules, including
+letters with expired or used codes. **Ignored emails** hides codes in addresses
+such as `reply+check-[redacted]@mail.example.com`.
+
+You can start one check per minute per mailbox. Only the newest code works, once,
+for 24 hours from the start of the check. A new check replaces the previous result.
+Changing the mailbox address or reply domain clears it.
+
+| Result | What to do |
+|---|---|
+| **Not checked yet** | Set up incoming mail, then choose **Check**. |
+| **Waiting for the test email** | Leave the page open to see updates. After 15 minutes without a reply, the result changes to **Needs attention**. Check the route back to Greetwell. A late arrival can still update the result while the code works. |
+| **Ready** | The email came back with a valid signature for your domain. All lookups finished without a problem. Read any advice and check again after changes. |
+| **Needs attention** | Open **Details**. Fix any problems below and check again. A known problem takes priority even if other checks are still running. |
+| **Not fully checked** | Wait for pending lookups. Try again if a lookup failed or the mail server was busy or unreachable. If the mailbox is disabled or SMTP isn't set up, only the records are checked. Enable the mailbox and set up SMTP to test delivery. |
+
+### Read the details
+
+- **Test email**. If the server refused the email, read its reply and check that it
+  accepts the mailbox's sender address. If the email never came back, check the
+  `reply+` route, recipient address and token in step 4.
+- **Signature (DKIM)**. A mail server signs a message with a private key. Recipients
+  use the domain's public key to check the signature. Greetwell checks up to five
+  signatures. One valid match is enough. For example, `send.example.com` and
+  `support.example.com` share the same organizational domain, `example.com`.
+  With `adkim=s` in DMARC, the signing domain must match the sender's domain exactly.
+  Ask your mail provider to sign for your domain if only another domain signed.
+  If the signature is invalid, look for changes after signing, such as an added footer.
+  Some servers skip signing local mail. If there's no signature, send an answer to
+  an account elsewhere and check the signature there.
+- **Who may send (SPF)**. This DNS record lists who may send mail for a domain.
+  Use your mail provider's instructions to publish one SPF record. Combine duplicates
+  and remove any rule that lets everyone send (`all` or `+all`). Greetwell can't
+  see which server finally delivers your mail. It doesn't follow `include` rules
+  or confirm that SPF allows that server.
+- **Rule for fakes (DMARC)**. This tells recipients what to do when neither SPF
+  nor DKIM confirms the domain in the From address. Greetwell looks for a policy at the
+  organizational domain if the sender's domain has no record. Keep just one record at each name.
+  If none applies, start with a TXT record of `v=DMARC1; p=none` at
+  `_dmarc.example.com` for `example.com`. This asks for no special action on failure.
+  With `p=quarantine` or `p=reject`, a missing or mismatched signature could send
+  answers to spam or cause recipients to refuse them.
+- **Receiving replies (MX)**. This record names a server that takes mail for the
+  reply domain. The number before the name gives its priority. Lower numbers come
+  first. Without MX, senders can try the domain's IP address. Add an MX record as
+  in step 3 if neither exists. If the domain says it takes no mail (`0 .`),
+  replace that record with the mail server's MX record. Remove `0 .` even if
+  another MX record already names the server.
+
+You can still see **Ready** if SPF or DMARC is missing or the reply domain has
+only an IP address. A failed lookup leaves a question open. It doesn't mean
+a record is missing. Even **Ready** can't promise an answer will reach someone's inbox.
+The check covers this mailbox only. It doesn't test the address for invitations or
+notifications.

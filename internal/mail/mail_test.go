@@ -87,6 +87,7 @@ func TestFailures(t *testing.T) {
 		setup func(*mailtest.Server)
 		want  error // nil for one that may be tried again
 	}{
+		{"sender refused", func(s *mailtest.Server) { s.Answer("MAIL", "553 sender refused") }, nil},
 		{"unknown address", func(s *mailtest.Server) { s.Answer("RCPT", "550 no such person") }, ErrRefused},
 		{"busy", func(s *mailtest.Server) { s.Answer("RCPT", "451 later") }, nil},
 		{"message refused", func(s *mailtest.Server) { s.Answer(".", "554 spam") }, ErrRefused},

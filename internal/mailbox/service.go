@@ -1,6 +1,7 @@
 package mailbox
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -20,6 +21,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/audit"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/httpapi"
+	"github.com/occupysaas/greetwell/internal/mail"
 )
 
 const (
@@ -33,6 +35,8 @@ const (
 // Service answers the mailbox management and inbound email HTTP operations.
 type Service struct {
 	DB               *pgxpool.Pool
+	Mail             *mail.Sender
+	Lookups          Lookups
 	Auth             *auth.Service
 	NotificationFrom string
 	SiteHost         string
@@ -45,6 +49,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+auth.Path+"/mailboxes", s.Auth.RequireAdministrator(s.create))
 	mux.HandleFunc("PUT "+auth.Path+"/mailboxes/{id}", s.Auth.RequireAdministrator(s.update))
 	mux.HandleFunc("DELETE "+auth.Path+"/mailboxes/{id}", s.Auth.RequireAdministrator(s.delete))
+	mux.HandleFunc("POST "+auth.Path+"/mailboxes/{id}/check", s.Auth.RequireAdministrator(s.check))
 	mux.HandleFunc("POST "+auth.Path+"/mailboxes/{id}/rotate-token", s.Auth.RequireAdministrator(s.rotateToken))
 	mux.HandleFunc("GET "+auth.Path+"/mailboxes/ignored", s.Auth.RequireAdministrator(s.listIgnored))
 	mux.HandleFunc("POST "+auth.Path+"/mailboxes/{id}/inbound", httpapi.Handle(s.inbound))
@@ -52,15 +57,16 @@ func (s *Service) Routes(mux *http.ServeMux) {
 
 // MailboxView is a mailbox as returned by the admin API (never includes secrets).
 type MailboxView struct {
-	ID                  string `json:"id"`
-	Name                string `json:"name"`
-	Address             string `json:"address"`
-	ReplyDomain         string `json:"reply_domain"`
-	Enabled             bool   `json:"enabled"`
-	IsDefault           bool   `json:"is_default"`
-	HandoffDelaySeconds int    `json:"handoff_delay_seconds"`
-	CreatedAt           int64  `json:"created_at"`
-	UpdatedAt           int64  `json:"updated_at"`
+	Check               *CheckView `json:"check"`
+	ID                  string     `json:"id"`
+	Name                string     `json:"name"`
+	Address             string     `json:"address"`
+	ReplyDomain         string     `json:"reply_domain"`
+	Enabled             bool       `json:"enabled"`
+	IsDefault           bool       `json:"is_default"`
+	HandoffDelaySeconds int        `json:"handoff_delay_seconds"`
+	CreatedAt           int64      `json:"created_at"`
+	UpdatedAt           int64      `json:"updated_at"`
 }
 
 // MailboxWithToken includes the one-time inbound webhook bearer token on create or rotate.
@@ -92,12 +98,11 @@ type mailboxInput struct {
 }
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) error {
-	rows, err := s.DB.Query(r.Context(), `SELECT id, name, address, reply_domain, enabled, is_default, handoff_delay_seconds, created_at, updated_at
-		FROM mailboxes ORDER BY is_default DESC, id ASC`)
+	rows, err := s.DB.Query(r.Context(), mailboxSelect+` ORDER BY is_default DESC, id ASC`)
 	if err != nil {
 		return err
 	}
-	items, err := pgx.CollectRows(rows, scanMailboxView)
+	items, err := pgx.CollectRows(rows, s.scanMailboxView)
 	if err != nil {
 		return err
 	}
@@ -141,10 +146,10 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 		row := tx.QueryRow(ctx, `INSERT INTO mailboxes
 			(name, address, reply_domain, reply_secret, ingest_secret_hash, enabled, is_default, handoff_delay_seconds)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-			RETURNING id, name, address, reply_domain, enabled, is_default, handoff_delay_seconds, created_at, updated_at`,
+			RETURNING id`,
 			name, address, replyDomain, replySecret, tokenHash, enabled, isDefault, delay)
 		var scanErr error
-		view, scanErr = scanMailboxViewRow(row)
+		view, scanErr = s.changedMailbox(ctx, tx, row)
 		if scanErr != nil {
 			var pg *pgconn.PgError
 			if errors.As(scanErr, &pg) && pg.Code == "23505" && pg.ConstraintName == "mailboxes_address_key" {
@@ -218,10 +223,10 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 		row := tx.QueryRow(ctx, `UPDATE mailboxes
 			SET name = $2, address = $3, reply_domain = $4, enabled = $5, is_default = $6, handoff_delay_seconds = $7, updated_at = now()
 			WHERE id = $1
-			RETURNING id, name, address, reply_domain, enabled, is_default, handoff_delay_seconds, created_at, updated_at`,
+			RETURNING id`,
 			id, name, address, replyDomain, enabled, isDefault, delay)
 		var scanErr error
-		view, scanErr = scanMailboxViewRow(row)
+		view, scanErr = s.changedMailbox(ctx, tx, row)
 		if scanErr != nil {
 			var pg *pgconn.PgError
 			if errors.As(scanErr, &pg) && pg.Code == "23505" && pg.ConstraintName == "mailboxes_address_key" {
@@ -291,10 +296,10 @@ func (s *Service) rotateToken(w http.ResponseWriter, r *http.Request, u auth.Use
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		row := tx.QueryRow(ctx, `UPDATE mailboxes SET ingest_secret_hash = $2, updated_at = now()
 			WHERE id = $1
-			RETURNING id, name, address, reply_domain, enabled, is_default, handoff_delay_seconds, created_at, updated_at`,
+			RETURNING id`,
 			id, tokenHash)
 		var scanErr error
-		view, scanErr = scanMailboxViewRow(row)
+		view, scanErr = s.changedMailbox(ctx, tx, row)
 		if errors.Is(scanErr, pgx.ErrNoRows) {
 			return httpapi.Fail(http.StatusNotFound, "There is no such mailbox.")
 		}
@@ -505,17 +510,37 @@ func generateIngestToken() (token string, hash []byte, err error) {
 	return token, sum[:], nil
 }
 
-func scanMailboxView(row pgx.CollectableRow) (MailboxView, error) {
-	return scanMailboxViewRow(row)
+const mailboxSelect = `SELECT id, name, address, reply_domain, enabled, is_default, handoff_delay_seconds, created_at, updated_at,
+	c.started_at, c.arrived_at, coalesce(c.not_sent, ''), coalesce(c.send_error, ''), c.signature, c.records
+	FROM mailboxes m LEFT JOIN mailbox_checks c ON c.mailbox_id = m.id`
+
+// Read after the trigger has discarded any check for the old address.
+func (s *Service) changedMailbox(ctx context.Context, tx pgx.Tx, row pgx.Row) (MailboxView, error) {
+	var id int64
+	if err := row.Scan(&id); err != nil {
+		return MailboxView{}, err
+	}
+	return s.mailboxView(tx.QueryRow(ctx, mailboxSelect+" WHERE id = $1", id))
 }
 
-func scanMailboxViewRow(row pgx.Row) (MailboxView, error) {
+func (s *Service) scanMailboxView(row pgx.CollectableRow) (MailboxView, error) {
+	return s.mailboxView(row)
+}
+
+func (s *Service) mailboxView(row pgx.Row) (MailboxView, error) {
+	var f facts
+	var started *time.Time
 	var v MailboxView
 	var id int64
 	var createdAt, updatedAt time.Time
-	err := row.Scan(&id, &v.Name, &v.Address, &v.ReplyDomain, &v.Enabled, &v.IsDefault, &v.HandoffDelaySeconds, &createdAt, &updatedAt)
+	err := row.Scan(&id, &v.Name, &v.Address, &v.ReplyDomain, &v.Enabled, &v.IsDefault, &v.HandoffDelaySeconds, &createdAt, &updatedAt,
+		&started, &f.arrived, &f.notSent, &f.sendError, &f.signature, &f.records)
 	if err != nil {
 		return v, err
+	}
+	if started != nil {
+		f.started = *started
+		v.Check = f.view(s.now(), ReplyDomain(v.Address, ""), ReplyDomain(v.Address, v.ReplyDomain))
 	}
 	v.ID = strconv.FormatInt(id, 10)
 	v.CreatedAt = createdAt.Unix()

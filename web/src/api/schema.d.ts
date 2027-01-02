@@ -1212,6 +1212,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/greetwell/1/mailboxes/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a mailbox’s sending domain and reply address */
+        post: operations["checkMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/greetwell/1/mailboxes/{id}/rotate-token": {
         parameters: {
             query?: never;
@@ -3459,6 +3476,42 @@ export interface components {
             intercom_compat: boolean;
             rtl_languages: string[];
         };
+        MailboxCheck: {
+            /** @enum {string} */
+            result: "waiting" | "ready" | "attention" | "incomplete";
+            started_at: number;
+            letter: {
+                /** @enum {string} */
+                state: "waiting" | "arrived" | "lost" | "refused" | "not_sent";
+                reason: string;
+                detail: string;
+            };
+            signature: {
+                /** @enum {string} */
+                state: "pending" | "ok" | "other_domain" | "missing" | "invalid" | "unknown";
+                domain: string;
+                detail: string;
+            };
+            spf: {
+                /** @enum {string} */
+                state: "pending" | "unknown" | "missing" | "ok" | "several" | "anyone";
+                name: string;
+                found: string;
+            };
+            dmarc: {
+                /** @enum {string} */
+                state: "pending" | "unknown" | "missing" | "ok" | "several";
+                name: string;
+                found: string;
+                policy: string;
+            };
+            mx: {
+                /** @enum {string} */
+                state: "pending" | "unknown" | "missing" | "ok" | "address_only" | "refuses_mail";
+                name: string;
+                found: string;
+            };
+        };
         /** @description A configured support email address. */
         Mailbox: {
             id: string;
@@ -3470,6 +3523,7 @@ export interface components {
             handoff_delay_seconds: number;
             created_at: number;
             updated_at: number;
+            check: components["schemas"]["MailboxCheck"] | null;
         };
         MailboxWithToken: components["schemas"]["Mailbox"] & {
             /** @description One-time bearer token for delivering inbound mail to this mailbox. */
@@ -3509,7 +3563,7 @@ export interface components {
         };
         InboundEmailResult: {
             /** @enum {string} */
-            status: "created" | "replied" | "duplicate" | "ignored";
+            status: "created" | "replied" | "duplicate" | "ignored" | "checked";
             conversation_id?: string;
             part_id?: string;
             reason?: components["schemas"]["IgnoredEmailReason"];
@@ -10388,6 +10442,64 @@ export interface operations {
             };
             /** @description There is no such mailbox. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox with its latest check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mailbox"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only administrators can check mailboxes. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such mailbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This mailbox was checked less than a minute ago. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
