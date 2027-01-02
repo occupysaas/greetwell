@@ -53,7 +53,8 @@ unread. The automatic change when the customer writes doesn't.
 
 Greetwell can email the type and state when you choose **Waiting on customer** or
 **Resolved**. In a chat it waits as long as for an unseen answer. In an email conversation
-it waits a minute. An answer can carry the news sooner. Seeing the change in chat or
+it waits a minute. An answer can carry the news sooner. If an
+answer is still waiting to go out, the notice waits and goes with it. Seeing the change in chat or
 changing the state again before delivery cancels the notice. See [ticket emails](email.md#ticket-emails).
 
 The title, description, other fields, assignments, notes and links stay with the team.
