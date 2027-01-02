@@ -6502,6 +6502,74 @@
         }
       }
     },
+    "/api/greetwell/1/mailboxes/{id}/check": {
+      "post": {
+        "operationId": "checkMailbox",
+        "summary": "Check a mailbox’s sending domain and reply address",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The mailbox with its latest check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mailbox"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrators can check mailboxes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such mailbox.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This mailbox was checked less than a minute ago.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/greetwell/1/mailboxes/{id}/rotate-token": {
       "post": {
         "operationId": "rotateMailboxToken",
@@ -12014,6 +12082,169 @@
           }
         }
       },
+      "MailboxCheck": {
+        "type": "object",
+        "required": [
+          "result",
+          "started_at",
+          "letter",
+          "signature",
+          "spf",
+          "dmarc",
+          "mx"
+        ],
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "ready",
+              "attention",
+              "incomplete"
+            ]
+          },
+          "started_at": {
+            "type": "integer"
+          },
+          "letter": {
+            "type": "object",
+            "required": [
+              "state",
+              "reason",
+              "detail"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "arrived",
+                  "lost",
+                  "refused",
+                  "not_sent"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          },
+          "signature": {
+            "type": "object",
+            "required": [
+              "state",
+              "domain",
+              "detail"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "ok",
+                  "other_domain",
+                  "missing",
+                  "invalid",
+                  "unknown"
+                ]
+              },
+              "domain": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          },
+          "spf": {
+            "type": "object",
+            "required": [
+              "state",
+              "name",
+              "found"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "unknown",
+                  "missing",
+                  "ok",
+                  "several",
+                  "anyone"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "found": {
+                "type": "string"
+              }
+            }
+          },
+          "dmarc": {
+            "type": "object",
+            "required": [
+              "state",
+              "name",
+              "found",
+              "policy"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "unknown",
+                  "missing",
+                  "ok",
+                  "several"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "found": {
+                "type": "string"
+              },
+              "policy": {
+                "type": "string"
+              }
+            }
+          },
+          "mx": {
+            "type": "object",
+            "required": [
+              "state",
+              "name",
+              "found"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "unknown",
+                  "missing",
+                  "ok",
+                  "address_only",
+                  "refuses_mail"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "found": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "Mailbox": {
         "type": "object",
         "description": "A configured support email address.",
@@ -12026,7 +12257,8 @@
           "is_default",
           "handoff_delay_seconds",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "check"
         ],
         "properties": {
           "id": {
@@ -12057,6 +12289,16 @@
           },
           "updated_at": {
             "type": "integer"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailboxCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -12226,7 +12468,8 @@
               "created",
               "replied",
               "duplicate",
-              "ignored"
+              "ignored",
+              "checked"
             ]
           },
           "conversation_id": {

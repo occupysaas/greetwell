@@ -1103,6 +1103,7 @@ export const handlers: Handlers = {
     const ts = now()
     if (body.is_default) state.mailboxes.forEach((m) => { m.is_default = false })
     const mb: Schemas['Mailbox'] = {
+      check: null,
       id: String(state.nextId++),
       name: body.name,
       address: body.address.toLowerCase(),
@@ -1119,6 +1120,7 @@ export const handlers: Handlers = {
   updateMailbox: ({ state, params, body }) => {
     const mb = find(state.mailboxes, params.id)
     if (body.is_default) state.mailboxes.forEach((m) => { if (m.id !== mb.id) m.is_default = false })
+    if (mb.address !== body.address.toLowerCase() || mb.reply_domain !== (body.reply_domain ?? '').toLowerCase()) mb.check = null
     Object.assign(mb, {
       name: body.name,
       address: body.address.toLowerCase(),
@@ -1134,6 +1136,22 @@ export const handlers: Handlers = {
     const mb = find(state.mailboxes, params.id)
     state.mailboxes = state.mailboxes.filter((m) => m.id !== mb.id)
     return undefined
+  },
+  checkMailbox: ({ state, params }) => {
+    const mb = find(state.mailboxes, params.id)
+    const started_at = now()
+    if (mb.check && started_at - mb.check.started_at < 60) throw new ApiError(429, 'Wait a minute before checking this mailbox again.')
+    const domain = mb.address.split('@')[1]!
+    mb.check = {
+      started_at,
+      result: mb.enabled ? 'ready' : 'incomplete',
+      letter: { state: mb.enabled ? 'arrived' : 'not_sent', reason: mb.enabled ? '' : 'disabled', detail: '' },
+      signature: { state: mb.enabled ? 'ok' : 'pending', domain: mb.enabled ? domain : '', detail: '' },
+      spf: { state: 'missing', name: domain, found: '' },
+      dmarc: { state: 'ok', name: '_dmarc.' + domain, found: 'v=DMARC1; p=reject', policy: 'reject' },
+      mx: { state: 'ok', name: mb.reply_domain || domain, found: '10 mx.example.com.' },
+    }
+    return mb
   },
   rotateMailboxToken: ({ state, params }) => {
     const mb = find(state.mailboxes, params.id)

@@ -45,6 +45,11 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 		return IngestResult{}, httpapi.Fail(http.StatusRequestEntityTooLarge, "The email message is too large.")
 	}
 	msg, parseErr := ParseRaw(raw)
+	if ok, err := s.tested(ctx, mailboxID, raw, msg); err != nil {
+		return IngestResult{}, err
+	} else if ok {
+		return IngestResult{Status: "checked"}, nil
+	}
 
 	var result IngestResult
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
@@ -101,6 +106,12 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 			AllMailboxAddresses: allAddrs,
 		}
 		if reason, detail, ignored := ClassifyIgnored(msg, opts); ignored {
+			// Suppress replays as usual without publishing their codes in Ignored emails.
+			if (reason == ReasonSelfSender || reason == ReasonAutoSubmitted) &&
+				strings.EqualFold(msg.Headers.Get("Auto-Submitted"), "auto-generated") && checkCode(msg) != "" {
+				result = IngestResult{Status: "ignored", Reason: reason}
+				return nil
+			}
 			ignoredID, err := recordIgnored(ctx, tx, mb.id, msg, reason, detail)
 			if err != nil {
 				return err

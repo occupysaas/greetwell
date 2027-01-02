@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/greetwell/internal/articles"
@@ -21,6 +22,7 @@ import (
 	"github.com/occupysaas/greetwell/internal/files"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/live"
+	"github.com/occupysaas/greetwell/internal/mail"
 	"github.com/occupysaas/greetwell/internal/mailbox"
 	"github.com/occupysaas/greetwell/internal/notifications"
 	"github.com/occupysaas/greetwell/internal/replies"
@@ -47,7 +49,10 @@ type Config struct {
 	URL  string
 	OIDC auth.OIDCConfig
 	// Email says whether the server sends emails.
-	Email bool
+	Email      bool
+	Mail       *mail.Sender
+	Lookups    mailbox.Lookups
+	MailboxNow func() time.Time
 	// NotificationFrom is the bare SMTP From address used for teammate
 	// notifications (N1), so inbound replies to it are suppressed.
 	NotificationFrom string
@@ -127,7 +132,7 @@ func routes(c Config, accounts *auth.Service) (*http.ServeMux, error) {
 	if u, err := url.Parse(c.URL); err == nil {
 		siteHost = u.Hostname()
 	}
-	(&mailbox.Service{DB: c.DB, Auth: accounts, NotificationFrom: c.NotificationFrom, SiteHost: siteHost}).Routes(mux)
+	(&mailbox.Service{DB: c.DB, Mail: c.Mail, Lookups: c.Lookups, Now: c.MailboxNow, Auth: accounts, NotificationFrom: c.NotificationFrom, SiteHost: siteHost}).Routes(mux)
 	(&export.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&retention.Service{DB: c.DB, Auth: accounts}).Routes(mux)
 	(&widgetapi.Service{DB: c.DB, Auth: accounts, Files: c.Widget}).Routes(mux)
