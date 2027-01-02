@@ -15,6 +15,7 @@ import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useCursorList } from '../ui/cursorList'
 import { useTabs } from '../ui/tabs'
+import MailboxCheck from './MailboxCheck.vue'
 import MailboxForm from './MailboxForm.vue'
 
 // Email mailboxes and administrator audit view of ignored inbound emails.
@@ -28,7 +29,9 @@ useTabs(() => [
 const mailboxes = shallowRef<Schemas['Mailbox'][]>([])
 const state = ref<'loading' | 'failed' | 'done'>('loading')
 
+let revision = 0
 async function loadMailboxes() {
+  revision++
   state.value = 'loading'
   const res = await api.GET('/api/greetwell/1/mailboxes').catch(() => undefined)
   mailboxes.value = res?.data?.mailboxes ?? []
@@ -36,7 +39,37 @@ async function loadMailboxes() {
 }
 onMounted(loadMailboxes)
 
+function checked(updated: Schemas['Mailbox']) {
+  // A list request started before this check may still be on its way.
+  revision++
+  mailboxes.value = mailboxes.value.map(mb => mb.id === updated.id ? updated : mb)
+}
+
+// A problem with one record can hide a waiting letter in the overall result.
+const deadline = computed(() => Math.max(0, ...mailboxes.value.map(({ check }) => {
+  if (!check) return 0
+  const pending = [check.spf, check.dmarc, check.mx].some(record => record.state === 'pending')
+  return check.letter.state === 'waiting' || pending ? (check.started_at + 900) * 1000 : 0
+})))
+
+let refreshing = false
+watch([deadline, tab, state], ([until, active, loaded], _, cleanup) => {
+  if (active !== 'mailboxes' || loaded !== 'done' || until <= Date.now()) return
+  const timer = window.setInterval(async () => {
+    // Read once at the deadline so the server can report a lost letter.
+    if (Date.now() >= until) window.clearInterval(timer)
+    if (document.visibilityState !== 'visible' || refreshing) return
+    refreshing = true
+    const before = revision
+    const res = await api.GET('/api/greetwell/1/mailboxes').catch(() => undefined)
+    refreshing = false
+    if (before === revision && res?.data) mailboxes.value = res.data.mailboxes
+  }, 5000)
+  cleanup(() => window.clearInterval(timer))
+})
+
 const freshToken = shallowRef<Schemas['MailboxWithToken']>()
+const newMailbox = ref(false)
 const copied = ref(false)
 async function copyToken() {
   if (!freshToken.value) return
@@ -61,7 +94,8 @@ function askRotate(mb: Schemas['Mailbox']) {
   chosen.value = mb
   rotating.value = true
 }
-function showCreated(created: Schemas['MailboxWithToken']) {
+function showToken(created: Schemas['MailboxWithToken'], isNew: boolean) {
+  newMailbox.value = isNew
   freshToken.value = created
   copied.value = false
 }
@@ -69,7 +103,7 @@ function showCreated(created: Schemas['MailboxWithToken']) {
 const removeMailbox = () => api.DELETE('/api/greetwell/1/mailboxes/{id}', { params: { path: { id: chosen.value!.id } } })
 async function rotateMailboxToken() {
   const res = await api.POST('/api/greetwell/1/mailboxes/{id}/rotate-token', { params: { path: { id: chosen.value!.id } } })
-  if (res.data) showCreated(res.data)
+  if (res.data) showToken(res.data, false)
   return res
 }
 
@@ -115,10 +149,11 @@ watch([tab, reasonFilter], ([active]) => {
     <section v-if="freshToken" role="status" class="mb-4 border-2 border-accent p-4" data-ingest-token>
       <p class="font-bold">{{ t('email.tokenShownOnce', { address: freshToken.address }) }}</p>
       <p class="mt-2 font-mono text-sm break-all"><bdi dir="ltr">{{ freshToken.ingest_token }}</bdi></p>
-      <p class="mt-1 text-sm text-muted">
+      <p class="mt-1 text-sm text-muted wrap-anywhere">
         {{ t('email.inboundEndpoint') }}:
         <code dir="ltr">/api/greetwell/1/mailboxes/{{ freshToken.id }}/inbound</code>
       </p>
+      <p v-if="newMailbox" class="mt-2">{{ t('mailCheck.next') }}</p>
       <div class="mt-3 flex flex-wrap gap-2">
         <AppButton @click="copyToken">{{ copied ? t('email.tokenCopied') : t('email.copyToken') }}</AppButton>
         <AppButton @click="freshToken = undefined">{{ t('email.dismissToken') }}</AppButton>
@@ -137,7 +172,7 @@ watch([tab, reasonFilter], ([active]) => {
         <div class="min-w-0 grow">
           <p class="font-bold wrap-anywhere"><bdi>{{ mb.name }}</bdi></p>
           <p class="text-muted wrap-anywhere"><bdi dir="ltr">{{ mb.address }}</bdi></p>
-          <p class="text-sm text-muted">
+          <p class="text-sm text-muted wrap-anywhere">
             {{ t('email.handoffSummary', { seconds: mb.handoff_delay_seconds }) }}
             <template v-if="mb.reply_domain"> · <bdi dir="ltr">{{ mb.reply_domain }}</bdi></template>
           </p>
@@ -147,6 +182,7 @@ watch([tab, reasonFilter], ([active]) => {
         <AppButton :aria-label="`${t('action.edit')}: ${mb.name}`" @click="openForm(mb)">{{ t('action.edit') }}</AppButton>
         <AppButton :aria-label="`${t('email.rotateToken')}: ${mb.name}`" @click="askRotate(mb)">{{ t('email.rotateToken') }}</AppButton>
         <AppButton variant="danger" :aria-label="`${t('action.delete')}: ${mb.name}`" @click="askDelete(mb)">{{ t('action.delete') }}</AppButton>
+        <MailboxCheck :mailbox="mb" @checked="checked" />
       </li>
     </ul>
   </TabPanel>
@@ -180,7 +216,7 @@ watch([tab, reasonFilter], ([active]) => {
     <ListPager :list="ignored" />
   </TabPanel>
 
-  <MailboxForm v-model:open="editing" :mailbox="chosen" @saved="loadMailboxes" @created="showCreated" />
+  <MailboxForm v-model:open="editing" :mailbox="chosen" @saved="loadMailboxes" @created="showToken($event, true)" />
   <ConfirmDialog
     v-model:open="deleting"
     :title="t('email.deleteTitle')"
