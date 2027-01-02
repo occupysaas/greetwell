@@ -1,7 +1,7 @@
 # E2: Send from the customer's own domain, design
 
 - **Issue:** [#24](https://github.com/occupysaas/greetwell/issues/24)
-- **Status:** Draft. The maintainer chose way B and "warn, never block" on 2027-01-01.
+- **Status:** Approved by the maintainer on 2027-01-01.
 - **Needs:** E1, merged. Built on V6 (#15), whose pull request is open. **Unblocks:** I2.
 
 ## Goal
