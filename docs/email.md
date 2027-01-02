@@ -153,7 +153,7 @@ http_code=$(curl -sS --max-time 30 \
   --data-binary @- \
   "${GREETWELL_INBOUND_URL}") || exit 75
 
-# 2xx: delivered (created, replied, duplicate, or recorded in ignored_emails).
+# 2xx: delivered (created, replied, duplicate, checked, or ignored).
 # 400 and 413: this email is empty or too large, so the sender gets it back.
 # Anything else, such as a wrong token or a disabled mailbox, can be put right: exit 75
 # (EX_TEMPFAIL) makes Postfix keep the email and try again, for 5 days unless you change it.
@@ -221,7 +221,8 @@ systemctl reload postfix
    conversation.
 5. If an expected message does not appear in the inbox, check **Email → Ignored emails** as an
    administrator to see whether it was filtered (for example as `auto_submitted`, `bounce`, or
-   `parse_error`) and why.
+   `parse_error`) and why. A recognized test email returns `checked` and appears
+   only in the mailbox check.
 
 ## Check a mailbox
 
@@ -236,7 +237,12 @@ It goes to an address like `reply+check-<code>@mail.example.com`.
 Your bridge must pass the full recipient address to Greetwell with the mailbox's token.
 Keep it in `To`, `Cc`, `Delivered-To`, `X-Original-To` or `Envelope-To`. The Postfix
 setup above adds `Delivered-To`. Without the address, Greetwell can't recognize the
-test email. A recognized test email creates no conversation.
+test email. A recognized test email creates no conversation. It must come from the
+mailbox or carry `Auto-Submitted: auto-generated`. A changed or ambiguous sender
+makes the signature invalid. The check accepts at most 256 KiB including up to
+64 KiB of headers. Other mail follows the ordinary delivery rules, including
+letters with expired or used codes. **Ignored emails** hides codes in addresses
+such as `reply+check-[redacted]@mail.example.com`.
 
 You can start one check per minute per mailbox. Only the newest code works, once,
 for 24 hours from the start of the check. A new check replaces the previous result.
@@ -279,7 +285,9 @@ Changing the mailbox address or reply domain clears it.
 - **Receiving replies (MX)**. This record names a server that takes mail for the
   reply domain. The number before the name gives its priority. Lower numbers come
   first. Without MX, senders can try the domain's IP address. Add an MX record as
-  in step 3 if neither exists or if the record says the domain takes no mail (`0 .`).
+  in step 3 if neither exists. If the domain says it takes no mail (`0 .`),
+  replace that record with the mail server's MX record. Remove `0 .` even if
+  another MX record already names the server.
 
 You can still see **Ready** if SPF or DMARC is missing or the reply domain has
 only an IP address. A failed lookup leaves a question open. It doesn't mean

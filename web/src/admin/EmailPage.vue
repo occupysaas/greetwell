@@ -29,9 +29,9 @@ useTabs(() => [
 const mailboxes = shallowRef<Schemas['Mailbox'][]>([])
 const state = ref<'loading' | 'failed' | 'done'>('loading')
 
-let revision = 0
+const revision = ref(0)
 async function loadMailboxes() {
-  revision++
+  revision.value++
   state.value = 'loading'
   const res = await api.GET('/api/greetwell/1/mailboxes').catch(() => undefined)
   mailboxes.value = res?.data?.mailboxes ?? []
@@ -39,10 +39,14 @@ async function loadMailboxes() {
 }
 onMounted(loadMailboxes)
 
-function checked(updated: Schemas['Mailbox']) {
+async function checked(updated: Schemas['Mailbox'], before: number) {
+  const changed = before !== revision.value
   // A list request started before this check may still be on its way.
-  revision++
-  mailboxes.value = mailboxes.value.map(mb => mb.id === updated.id ? updated : mb)
+  const mine = ++revision.value
+  // Read the list without hiding it, so focus and open details stay.
+  const res = changed ? await api.GET('/api/greetwell/1/mailboxes').catch(() => undefined) : undefined
+  if (mine !== revision.value) return
+  mailboxes.value = res?.data?.mailboxes ?? mailboxes.value.map(mb => mb.id === updated.id ? updated : mb)
 }
 
 // A problem with one record can hide a waiting letter in the overall result.
@@ -52,20 +56,36 @@ const deadline = computed(() => Math.max(0, ...mailboxes.value.map(({ check }) =
   return check.letter.state === 'waiting' || pending ? (check.started_at + 900) * 1000 : 0
 })))
 
-let refreshing = false
 watch([deadline, tab, state], ([until, active, loaded], _, cleanup) => {
-  if (active !== 'mailboxes' || loaded !== 'done' || until <= Date.now()) return
-  const timer = window.setInterval(async () => {
-    // Read once at the deadline so the server can report a lost letter.
-    if (Date.now() >= until) window.clearInterval(timer)
-    if (document.visibilityState !== 'visible' || refreshing) return
+  if (!until || active !== 'mailboxes' || loaded !== 'done') return
+  const controller = new AbortController()
+  let refreshing = false
+  let failures = 0
+  // Allow a full wait from the first read, even when the clocks disagree.
+  let remaining = 15 * 60 / 5 + 3
+  async function refresh() {
+    if (document.visibilityState !== 'visible' || refreshing || controller.signal.aborted) return
     refreshing = true
-    const before = revision
-    const res = await api.GET('/api/greetwell/1/mailboxes').catch(() => undefined)
+    const before = revision.value
+    const res = await api.GET('/api/greetwell/1/mailboxes', { signal: controller.signal }).catch(() => undefined)
     refreshing = false
-    if (before === revision && res?.data) mailboxes.value = res.data.mailboxes
-  }, 5000)
-  cleanup(() => window.clearInterval(timer))
+    if (controller.signal.aborted || before !== revision.value) return
+    if (res?.data) {
+      failures = 0
+      revision.value++
+      mailboxes.value = res.data.mailboxes
+    } else if (Date.now() >= until) {
+      failures++
+    }
+    if (--remaining === 0 || failures >= 3) window.clearInterval(timer)
+  }
+  const timer = window.setInterval(refresh, 5000)
+  document.addEventListener('visibilitychange', refresh)
+  cleanup(() => {
+    controller.abort()
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', refresh)
+  })
 })
 
 const freshToken = shallowRef<Schemas['MailboxWithToken']>()
@@ -182,7 +202,7 @@ watch([tab, reasonFilter], ([active]) => {
         <AppButton :aria-label="`${t('action.edit')}: ${mb.name}`" @click="openForm(mb)">{{ t('action.edit') }}</AppButton>
         <AppButton :aria-label="`${t('email.rotateToken')}: ${mb.name}`" @click="askRotate(mb)">{{ t('email.rotateToken') }}</AppButton>
         <AppButton variant="danger" :aria-label="`${t('action.delete')}: ${mb.name}`" @click="askDelete(mb)">{{ t('action.delete') }}</AppButton>
-        <MailboxCheck :mailbox="mb" @checked="checked" />
+        <MailboxCheck :mailbox="mb" :revision="revision" @checked="checked" />
       </li>
     </ul>
   </TabPanel>

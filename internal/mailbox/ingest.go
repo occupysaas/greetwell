@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,12 +107,6 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 			AllMailboxAddresses: allAddrs,
 		}
 		if reason, detail, ignored := ClassifyIgnored(msg, opts); ignored {
-			// Suppress replays as usual without publishing their codes in Ignored emails.
-			if (reason == ReasonSelfSender || reason == ReasonAutoSubmitted) &&
-				strings.EqualFold(msg.Headers.Get("Auto-Submitted"), "auto-generated") && checkCode(msg) != "" {
-				result = IngestResult{Status: "ignored", Reason: reason}
-				return nil
-			}
 			ignoredID, err := recordIgnored(ctx, tx, mb.id, msg, reason, detail)
 			if err != nil {
 				return err
@@ -265,7 +260,10 @@ func loadAllMailboxAddresses(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
+var checkAddress = regexp.MustCompile(`(?i)(reply\+check-)[a-z2-7]{26}`)
+
 func recordIgnored(ctx context.Context, tx pgx.Tx, mailboxID int64, msg ParsedMessage, reason, detail string) (int64, error) {
+	redact := func(value string) string { return checkAddress.ReplaceAllString(value, "${1}[redacted]") }
 	toAddr := ""
 	if len(msg.ToAddresses) > 0 {
 		toAddr = msg.ToAddresses[0]
@@ -274,7 +272,7 @@ func recordIgnored(ctx context.Context, tx pgx.Tx, mailboxID int64, msg ParsedMe
 	err := tx.QueryRow(ctx, `INSERT INTO ignored_emails
 		(mailbox_id, message_id, from_address, to_address, subject, reason, detail)
 		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		mailboxID, msg.MessageID, msg.FromAddress, toAddr, msg.Subject, reason, detail).Scan(&id)
+		mailboxID, redact(msg.MessageID), redact(msg.FromAddress), redact(toAddr), redact(msg.Subject), reason, redact(detail)).Scan(&id)
 	return id, err
 }
 

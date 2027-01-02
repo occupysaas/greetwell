@@ -137,9 +137,15 @@ func (c *checkSite) deliver(raw, want string) reply {
 	return r
 }
 
-func (c *checkSite) empty() {
+func (c *checkSite) empty(ignored int) {
 	c.t.Helper()
-	for _, table := range []string{"contacts", "conversations", "notifications", "email_outbox", "ignored_emails"} {
+	var total, redacted int
+	err := c.db.QueryRow(c.t.Context(), `SELECT count(*), count(*) FILTER
+   (WHERE to_address = 'reply+check-[redacted]@mail.example.com') FROM ignored_emails`).Scan(&total, &redacted)
+	if err != nil || total != ignored || redacted != ignored {
+		c.t.Fatalf("ignored emails: %d, redacted: %d, want %d, %v", total, redacted, ignored, err)
+	}
+	for _, table := range []string{"contacts", "conversations", "notifications", "email_outbox"} {
 		var count int
 		if err := c.db.QueryRow(c.t.Context(), "SELECT count(*) FROM "+table).Scan(&count); err != nil || count != 0 {
 			c.t.Fatalf("%s: %d, %v", table, count, err)
@@ -206,11 +212,12 @@ func TestMailboxCheckLetter(t *testing.T) {
 			if c.entries() != entries {
 				t.Fatal("check wrote an audit entry")
 			}
+			c.empty(0)
 			again := c.deliver(m.Data, "ignored")
 			if again.at("reason") != "self_sender" || c.check().at("signature", "state") != tc.signature {
 				t.Fatal("replayed letter changed result")
 			}
-			c.empty()
+			c.empty(1)
 			for _, r := range []reply{start, inbound, got, again, c.admin.want(200, "GET", boxes+"/ignored", "")} {
 				data, _ := json.Marshal(r.body)
 				if strings.Contains(string(data), code) {
@@ -259,7 +266,7 @@ func TestMailboxCheckCodes(t *testing.T) {
 	if c.check().at("letter", "state") != "lost" {
 		t.Fatal("expired code accepted")
 	}
-	c.empty()
+	c.empty(3)
 	if c.admin.want(200, "POST", c.path+"/rotate-token", "").at("check", "result") != "attention" {
 		t.Fatal("rotation lost check")
 	}
@@ -294,7 +301,7 @@ func TestMailboxCheckRefused(t *testing.T) {
 	if got.at("check", "result") != "attention" || got.at("check", "letter", "state") != "refused" || !strings.Contains(detail, "No such address") || len(detail) != 500 || strings.Contains(detail, "\t") {
 		t.Fatal(got.body)
 	}
-	c.empty()
+	c.empty(0)
 }
 
 func TestMailboxCheckInFlight(t *testing.T) {
@@ -347,7 +354,11 @@ func TestMailboxCheckInFlight(t *testing.T) {
 		} else if (reply{t, body}).at("check", "signature", "state") != "other_domain" || c.check().at("result") != "attention" {
 			t.Fatal(body)
 		}
-		c.empty()
+		if edit {
+			c.empty(1)
+		} else {
+			c.empty(0)
+		}
 	}
 }
 
@@ -366,7 +377,7 @@ func TestMailboxCheckNotSent(t *testing.T) {
 	if got := c.admin.want(200, "POST", c.path+"/check", ""); got.at("check", "letter", "state") != "refused" {
 		t.Fatal(got.body)
 	}
-	c.empty()
+	c.empty(0)
 }
 
 func TestMailboxCheckHebrew(t *testing.T) {
@@ -381,5 +392,92 @@ func TestMailboxCheckHebrew(t *testing.T) {
 	}
 	if m, err := mailbox.ParseRaw([]byte(raw)); err != nil || !strings.Contains(m.BodyText, "לבדוק את דומיין") {
 		t.Fatal(m.BodyText, err)
+	}
+}
+
+func TestMailboxCheckSender(t *testing.T) {
+	c := newCheckSite(t, &checkDNS{}, true)
+	for i, from := range []string{"rosa@example.org", "support@example.com, rosa@example.org", "support@example.com\r\nFrom: rosa@example.org"} {
+		c.seconds.Add(60)
+		c.admin.want(200, "POST", c.path+"/check", "")
+		m := c.smtp.Messages()[2*i]
+		raw := "From: " + from + "\r\nTo: " + m.To + "\r\n\r\nHelp\r\n"
+		if got := c.in.want(200, "POST", c.path+"/inbound", raw).at("status"); got == "checked" || i == 0 && got != "created" {
+			t.Errorf("consumed ordinary mail from %s", from)
+		}
+		c.seconds.Add(60)
+		c.admin.want(200, "POST", c.path+"/check", "")
+		raw = strings.Replace(raw, m.To, c.smtp.Messages()[2*i+1].To, 1)
+		c.deliver(c.sign("Auto-Submitted: Auto-Generated; owner=test\r\n"+raw, "example.com"), "checked")
+		got := c.check()
+		if got.at("signature", "state") != "invalid" || got.at("signature", "detail") != "The sender was changed." {
+			t.Error(got.body)
+		}
+	}
+}
+
+func TestMailboxCheckLimits(t *testing.T) {
+	c := newCheckSite(t, &checkDNS{}, true)
+	for i := range 2 {
+		c.seconds.Add(60)
+		c.admin.want(200, "POST", c.path+"/check", "")
+		m := c.smtp.Messages()[i]
+		raw := m.Data + strings.Repeat("a", 256<<10)
+		if i == 1 {
+			raw = "X-Long: " + strings.Repeat("a", 64<<10) + "\r\n" + m.Data
+		}
+		c.deliver(raw, "ignored")
+		c.deliver("From: support@example.com\r\nTo: "+m.To+"\r\n\r\nTest", "checked")
+	}
+}
+
+func TestMailboxCheckRedaction(t *testing.T) {
+	c := newCheckSite(t, &checkDNS{}, true)
+	const addr = "reply+check-abcdefghijklmnopqrstuvwxyz@example.org"
+	const safe = "reply+check-[redacted]@example.org"
+	c.deliver("From: "+addr+"\r\nTo: "+addr+"\r\nSubject: "+addr+"\r\nMessage-ID: <"+addr+">\r\nAuto-Submitted: auto-generated\r\n\r\nHelp", "ignored")
+	c.deliver("From: support@example.com\r\n"+addr+"\r\n\r\nHelp", "ignored")
+	var count int
+	if err := c.db.QueryRow(t.Context(), `SELECT count(*) FROM ignored_emails WHERE
+		(from_address=$1 AND to_address=$1 AND subject=$1 AND message_id=$1) OR
+		(reason='parse_error' AND strpos(detail,$1)>0)`, safe).Scan(&count); err != nil || count != 2 {
+		t.Error(count, err)
+	}
+}
+
+func TestMailboxCheckSMTP(t *testing.T) {
+	c := newCheckSite(t, &checkDNS{}, true)
+	for _, tc := range []struct{ command, answer string }{
+		{"connect", "554 Unavailable"},
+		{"connect", ""},
+		{"MAIL", "530 Login required"},
+		{"RCPT", "534 Login required"},
+		{"DATA", "535 Login required"},
+		{"MAIL", "538 Login required"},
+		{"RCPT", "451 Busy"},
+	} {
+		c.seconds.Add(60)
+		c.smtp.Answer(tc.command, tc.answer)
+		got := c.admin.want(200, "POST", c.path+"/check", "")
+		if got.at("check", "letter", "state") != "not_sent" || got.at("check", "letter", "reason") != "failed" || got.at("check", "letter", "detail") != tc.answer {
+			t.Error(got.at("check", "letter"))
+		}
+		c.smtp.Answer(tc.command, "ok")
+	}
+}
+
+func TestMailboxCheckIDNA(t *testing.T) {
+	c := newCheckSite(t, &checkDNS{}, true)
+	c.admin.want(200, "PUT", c.path, `{"name":"Help","address":"help@bücher.example","reply_domain":""}`)
+	c.admin.want(200, "POST", c.path+"/check", "")
+	m := c.smtp.Messages()[0]
+	if m.From != "help@bücher.example" || !strings.HasSuffix(m.To, "@bücher.example") {
+		t.Fatal("changed envelope")
+	}
+	const ascii = "xn--bcher-kva.example"
+	raw := strings.ReplaceAll(m.Data, "bücher.example", ascii)
+	c.deliver(c.sign(raw, ascii), "checked")
+	if c.check().at("signature", "state") != "ok" {
+		t.Error("ASCII return did not match")
 	}
 }

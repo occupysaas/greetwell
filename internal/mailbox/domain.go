@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-msgauth/dkim"
+	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
 )
 
@@ -50,30 +51,55 @@ func readRecords(ctx context.Context, l Lookups, domain, replyDomain string) Rec
 	var ip []net.IPAddr
 	var mxErr, ipErr error
 	var wg sync.WaitGroup
-	wg.Go(func() { r.SPF = readTXT(ctx, l, domain, "v=spf1") })
-	wg.Go(func() { r.DMARC = readTXT(ctx, l, "_dmarc."+domain, "v=dmarc1") })
-	if org := organization(domain); !strings.EqualFold(org, domain) {
-		wg.Go(func() { parent = readTXT(ctx, l, "_dmarc."+org, "v=dmarc1") })
+	ascii, err := idna.Lookup.ToASCII(domain)
+	if err != nil {
+		r.SPF.State, r.DMARC.State = "unknown", "unknown"
+	} else {
+		wg.Go(func() { r.SPF = readTXT(ctx, l, ascii, "v=spf1") })
+		wg.Go(func() { r.DMARC = readTXT(ctx, l, "_dmarc."+ascii, "v=dmarc1") })
+		if org := organization(ascii); org != ascii {
+			wg.Go(func() {
+				parent = readTXT(ctx, l, "_dmarc."+org, "v=dmarc1")
+				if display, err := idna.Lookup.ToUnicode(org); err == nil && strings.HasSuffix(domain, display) {
+					parent.Name = "_dmarc." + display
+				}
+			})
+		}
 	}
-	wg.Go(func() { mx, mxErr = l.LookupMX(ctx, replyDomain+".") })
-	wg.Go(func() { ip, ipErr = l.LookupIPAddr(ctx, replyDomain+".") })
+	reply, err := idna.Lookup.ToASCII(replyDomain)
+	if err != nil {
+		mxErr = err
+	} else {
+		wg.Go(func() { mx, mxErr = l.LookupMX(ctx, reply+".") })
+		wg.Go(func() { ip, ipErr = l.LookupIPAddr(ctx, reply+".") })
+	}
 	wg.Wait()
+	r.SPF.Name, r.DMARC.Name = domain, "_dmarc."+domain
 
-	if r.DMARC.State == "missing" && parent.Name != "" && parent.State != "missing" {
+	inherited := r.DMARC.State == "missing" && parent.Name != "" && parent.State != "missing"
+	if inherited {
 		r.DMARC = parent
 	}
 	if r.DMARC.State == "ok" {
+		var sp string
 		for tag := range strings.SplitSeq(strings.ToLower(r.DMARC.Found), ";") {
 			k, v, _ := strings.Cut(tag, "=")
-			v = strings.TrimSpace(v)
-			switch strings.TrimSpace(k) {
-			case "p":
+			k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+			switch k {
+			case "p", "sp":
 				if v == "reject" || v == "none" || v == "quarantine" {
-					r.Policy = v
+					if k == "sp" {
+						sp = v
+					} else {
+						r.Policy = v
+					}
 				}
 			case "adkim":
 				r.Strict = v == "s"
 			}
+		}
+		if inherited && sp != "" {
+			r.Policy = sp
 		}
 	}
 	r.DMARC.Found = cleanHeaderLine(r.DMARC.Found, 500)
@@ -89,11 +115,11 @@ func receivingRecord(replyDomain string, mx []*net.MX, mxErr error, ip []net.IPA
 		r.State = "unknown"
 	case len(mx) > 0:
 		r.State = "ok"
-		if len(mx) == 1 && mx[0].Host == "." {
-			r.State = "refuses_mail"
-		}
 		var hosts []string
 		for _, m := range mx {
+			if m.Host == "." {
+				r.State = "refuses_mail"
+			}
 			hosts = append(hosts, fmt.Sprintf("%d %s", m.Pref, m.Host))
 		}
 		r.Found = cleanHeaderLine(strings.Join(hosts, ", "), 500)
@@ -121,13 +147,19 @@ func readTXT(ctx context.Context, l Lookups, name, version string) Record {
 			}
 			state = "ok"
 			for _, term := range fields[1:] {
-				if term == "all" || term == "+all" {
+				switch term {
+				case "all", "+all":
 					state = "anyone"
+				case "-all", "~all", "?all":
+				default:
+					continue
 				}
+				break
 			}
 		} else {
 			first, _, _ := strings.Cut(s, ";")
-			if !strings.EqualFold(strings.TrimSpace(first), version) {
+			key, value, _ := strings.Cut(first, "=")
+			if !strings.EqualFold(strings.TrimSpace(key)+"="+strings.TrimSpace(value), version) {
 				continue
 			}
 			state = "ok"
@@ -140,18 +172,38 @@ func readTXT(ctx context.Context, l Lookups, name, version string) Record {
 	return Record{state, name, strings.Join(found, ", ")}
 }
 
-type Signature struct{ State, Domain, Detail string }
+type Signature struct {
+	State, Domain, Detail string
+	// DMARC may arrive after the signatures.
+	UnknownExact, UnknownRelated bool
+}
 
 func fits(signer, domain string, strict bool) bool {
-	return strings.EqualFold(signer, domain) || !strict && organization(signer) == organization(domain)
+	signer, e1 := idna.Lookup.ToASCII(signer)
+	domain, e2 := idna.Lookup.ToASCII(domain)
+	if e1 != nil || e2 != nil {
+		return false
+	}
+	return signer == domain || !strict && organization(signer) == organization(domain)
 }
 
 func readSignature(ctx context.Context, l Lookups, raw []byte, domain string) Signature {
+	if _, err := idna.Lookup.ToASCII(domain); err != nil {
+		return Signature{State: "unknown"}
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	checks, err := dkim.VerifyWithOptions(bytes.NewReader(raw), &dkim.VerifyOptions{
 		MaxVerifications: 5,
 		LookupTXT: func(name string) ([]string, error) {
+			selector, signer, ok := strings.Cut(name, "._domainkey.")
+			if ok {
+				ascii, err := idna.Lookup.ToASCII(signer)
+				if err != nil {
+					return nil, &net.DNSError{Err: "invalid domain", IsTemporary: true}
+				}
+				name = selector + "._domainkey." + ascii
+			}
 			txt, err := l.LookupTXT(ctx, name+".")
 			if notFound(err) {
 				return nil, nil
@@ -176,6 +228,7 @@ func readSignature(ctx context.Context, l Lookups, raw []byte, domain string) Si
 		related
 		exact
 	)
+	var unknownExact, unknownRelated bool
 	rank := missing
 	for _, v := range checks {
 		s := Signature{State: "valid", Domain: cleanHeaderLine(v.Domain, 500)}
@@ -187,6 +240,11 @@ func readSignature(ctx context.Context, l Lookups, raw []byte, domain string) Si
 			if dkim.IsTempFail(v.Err) {
 				s.State = "unknown"
 				score = unknown
+				if fits(v.Domain, domain, true) {
+					unknownExact = true
+				} else if fits(v.Domain, domain, false) {
+					unknownRelated = true
+				}
 			}
 			s.Detail = cleanHeaderLine(v.Err.Error(), 500)
 		case fits(v.Domain, domain, true):
@@ -198,6 +256,7 @@ func readSignature(ctx context.Context, l Lookups, raw []byte, domain string) Si
 			best, rank = s, score
 		}
 	}
+	best.UnknownExact, best.UnknownRelated = unknownExact, unknownRelated
 	return best
 }
 
@@ -226,10 +285,13 @@ func (f facts) result(now time.Time, domain string) (result, letter, signature s
 	signature = "pending"
 	if s := f.signature; s != nil {
 		signature = s.State
-		if s.State == "valid" {
+		strict := r != nil && r.Strict
+		if s.State == "valid" || s.State == "unknown" && s.Domain != "" {
 			signature = "other_domain"
-			if fits(s.Domain, domain, r != nil && r.Strict) {
+			if s.State == "valid" && fits(s.Domain, domain, strict) {
 				signature = "ok"
+			} else if s.UnknownExact || !strict && s.UnknownRelated || (s.State == "unknown" && fits(s.Domain, domain, strict)) {
+				signature = "unknown"
 			}
 		}
 	}

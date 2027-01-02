@@ -5,8 +5,8 @@ import { api, type Schemas } from '../api/client'
 import { showTime } from '../contacts/text'
 import AppButton from '../ui/AppButton.vue'
 
-const props = defineProps<{ mailbox: Schemas['Mailbox'] }>()
-const emit = defineEmits<{ checked: [mailbox: Schemas['Mailbox']] }>()
+const props = defineProps<{ mailbox: Schemas['Mailbox'], revision: number }>()
+const emit = defineEmits<{ checked: [mailbox: Schemas['Mailbox'], revision: number] }>()
 const { t } = useI18n()
 const check = computed(() => props.mailbox.check)
 const details = useId()
@@ -18,11 +18,12 @@ const copyMessage = ref('')
 
 async function start() {
   if (busy.value) return
+  const revision = props.revision
   busy.value = true
   error.value = ''
   const res = await api.POST('/api/greetwell/1/mailboxes/{id}/check', { params: { path: { id: props.mailbox.id } } }).catch(() => undefined)
   busy.value = false
-  if (res?.data) emit('checked', res.data)
+  if (res?.data) emit('checked', res.data, revision)
   else error.value = res?.response.status === 429 ? 'mailCheck.limit' : 'mailCheck.error'
 }
 

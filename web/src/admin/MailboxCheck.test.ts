@@ -196,7 +196,7 @@ it('checks by id, keeps focus and announces the new result once, then stops', as
   expect(fetch).toHaveBeenCalledTimes(4)
 })
 
-it('skips hidden tabs, survives a failed refresh and stops after 15 minutes', async () => {
+it('skips hidden tabs and stops when the server finishes', async () => {
   const check = waiting()
   check.result = 'attention'
   check.started_at -= 885
@@ -209,6 +209,7 @@ it('skips hidden tabs, survives a failed refresh and stops after 15 minutes', as
   await tick(5000)
   expect(fetch).toHaveBeenCalledTimes(2)
   expect(root.textContent).toContain('Needs attention')
+  fetch.mockResolvedValueOnce(Response.json({ mailboxes: [] }))
   await tick(20000)
   expect(fetch).toHaveBeenCalledTimes(3)
 })
@@ -259,4 +260,73 @@ it('leaves the whole rule available when clipboard access fails', async () => {
   await tick()
   expect(root.textContent).toContain('copy it manually')
   expect(root.querySelector('[data-mailbox] code')?.textContent).toBe('v=DMARC1; p=none')
+})
+
+it('reads immediately on return after a hidden deadline and removes the listener on leaving', async () => {
+  const check = waiting()
+  check.started_at -= 898
+  const { fetch } = await page(check)
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  await tick(10000)
+  visibility.mockReturnValue('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await tick()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  app!.unmount()
+  app = undefined
+  document.dispatchEvent(new Event('visibilitychange'))
+  await tick(5000)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('retries a final failure with a fast client clock, then gives up', async () => {
+  const check = waiting()
+  check.started_at -= 1000
+  const { fetch } = await page(check)
+  fetch.mockRejectedValue(new Error())
+  await tick(60000)
+  const calls = fetch.mock.calls.length
+  expect(calls).toBeGreaterThan(2)
+  await tick(60000)
+  expect(fetch).toHaveBeenCalledTimes(calls)
+})
+
+it('reads again when a previous read covered the deadline', async () => {
+  const check = waiting()
+  check.started_at -= 892
+  const { fetch, mailbox } = await page(check)
+  let resolve!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
+  await tick(10000)
+  resolve(Response.json({ mailboxes: [mailbox] }))
+  mailbox.check = ready()
+  await tick(5000)
+  expect(root.textContent).toContain('Ready')
+})
+
+it('reloads after a delayed check crosses a list update', async () => {
+  const { fetch, mailbox } = await page(waiting())
+  let resolve!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
+  button('Details: Help').click()
+  const start = button('Check: Help')
+  start.focus()
+  start.click()
+  mailbox.address = 'new@example.com'
+  mailbox.check = null
+  await tick(5000)
+  resolve(Response.json({ ...mailbox, address: 'old@example.com', check: ready() }))
+  await tick()
+  expect(root.textContent).toContain('new@example.com')
+  expect(fetch.mock.calls[3]?.[0].method).toBe('GET')
+  expect(document.activeElement).toBe(start)
+})
+
+it('keeps refreshing through an outage before the deadline', async () => {
+  const { fetch, mailbox } = await page(waiting())
+  for (let i = 0; i < 3; i++) fetch.mockRejectedValueOnce(new Error())
+  await tick(15000)
+  mailbox.check = ready()
+  await tick(5000)
+  expect(root.textContent).toContain('Ready')
 })

@@ -60,10 +60,15 @@ func (f facts) view(now time.Time, domain, reply string) *CheckView {
 	}
 	r := f.records
 	if r == nil {
+		state := "pending"
+		// A check runs for at most a minute. A restart may have interrupted it.
+		if !now.Before(f.started.Add(2 * time.Minute)) {
+			state = "unknown"
+		}
 		r = &Records{
-			SPF:   Record{State: "pending", Name: domain},
-			DMARC: Record{State: "pending", Name: "_dmarc." + domain},
-			MX:    Record{State: "pending", Name: reply},
+			SPF:   Record{State: state, Name: domain},
+			DMARC: Record{State: state, Name: "_dmarc." + domain},
+			MX:    Record{State: state, Name: reply},
 		}
 	}
 	v.SPF = recordView(r.SPF)
@@ -84,7 +89,7 @@ func (s *Service) lookups() Lookups {
 	if s.Lookups != nil {
 		return s.Lookups
 	}
-	return net.DefaultResolver
+	return &net.Resolver{PreferGo: true, StrictErrors: true}
 }
 
 const checkPrefix = replyPrefix + "check-"
@@ -144,26 +149,17 @@ func (s *Service) check(w http.ResponseWriter, r *http.Request, u auth.User) err
 	reply = ReplyDomain(address, reply)
 	records := make(chan Records, 1)
 	go func() { records <- readRecords(ctx, s.lookups(), ReplyDomain(address, ""), reply) }()
-	var refusal, detail string
+	var detail string
 	if reason == "" {
 		to := checkPrefix + code + "@" + reply
 		letter := checkLetter(started, address, to, language)
 		if err := s.Mail.SendRaw(ctx, address, to, letter); err != nil {
-			var answer *textproto.Error
-			switch {
-			case errors.Is(err, mail.ErrUnsure):
-				// It may be on its way.
-			case errors.Is(err, mail.ErrRefused) || errors.As(err, &answer) && answer.Code >= 500:
-				refusal = clean(err.Error(), code)
-			default:
-				// The mail server couldn't be reached or is busy. That says nothing about the domain.
-				reason, detail = "failed", clean(err.Error(), code)
-			}
+			reason, detail = sendFailure(err, code)
 		}
 	}
 	// Arrival writes different columns and may already have happened.
 	_, err = s.DB.Exec(ctx, `UPDATE mailbox_checks SET records = $3, send_error = nullif($4, ''), not_sent = nullif($5, '')
-		WHERE mailbox_id = $1 AND code_hash = $2`, id, hash[:], <-records, refusal+detail, reason)
+		WHERE mailbox_id = $1 AND code_hash = $2`, id, hash[:], <-records, detail, reason)
 	if err != nil {
 		return err
 	}
@@ -212,16 +208,56 @@ func checkCode(msg ParsedMessage) string {
 	return ""
 }
 
-// clean is for answers that can quote the address of the test email.
-func clean(text, code string) string { return cleanHeaderLine(redactCode(text, code), 500) }
+func sendFailure(err error, code string) (reason, detail string) {
+	if errors.Is(err, mail.ErrUnsure) {
+		return "", ""
+	} // It may be on its way.
+	// Connection and OAuth errors can contain private settings.
+	var answer *textproto.Error
+	if !errors.As(err, &answer) {
+		return "failed", ""
+	}
+	detail = cleanHeaderLine(redactCode(fmt.Sprintf("%d %s", answer.Code, answer.Msg), code), 500)
+	switch answer.Code {
+	case 530, 534, 535, 538: // Sign-in can fail even at an envelope command.
+		return "failed", detail
+	}
+	var sender mail.MailError
+	if answer.Code >= 500 && answer.Code < 600 && (errors.As(err, &sender) || errors.Is(err, mail.ErrRefused)) {
+		return "", detail
+	}
+	return "failed", detail
+}
 
 func redactCode(text, code string) string {
 	return regexp.MustCompile("(?i)"+regexp.QuoteMeta(code)).ReplaceAllString(text, "[redacted]")
 }
 
+func sameAddress(a, b string) bool {
+	local, domain, _ := strings.Cut(a, "@")
+	other, host, _ := strings.Cut(b, "@")
+	return strings.EqualFold(local, other) && (strings.EqualFold(domain, host) || fits(domain, host, true))
+}
+
+func checkHeaderSize(raw []byte) int {
+	offset := 0
+	for len(raw) > 0 {
+		line, rest, ok := bytes.Cut(raw, []byte("\n"))
+		if !ok {
+			return offset + len(raw)
+		}
+		offset += len(line) + 1
+		if len(line) == 0 || bytes.Equal(line, []byte("\r")) {
+			break
+		}
+		raw = rest
+	}
+	return offset
+}
+
 func (s *Service) tested(ctx context.Context, mailboxID int64, raw []byte, msg ParsedMessage) (bool, error) {
 	code := checkCode(msg)
-	if code == "" {
+	if code == "" || len(raw) > 256<<10 || checkHeaderSize(raw) > 64<<10 {
 		return false, nil
 	}
 	hash := sha256.Sum256([]byte(code))
@@ -239,10 +275,20 @@ func (s *Service) tested(ctx context.Context, mailboxID int64, raw []byte, msg P
 	if err != nil {
 		return false, err
 	}
-	if !slices.Contains(msg.EnvelopeTo, checkPrefix+code+"@"+ReplyDomain(address, reply)) {
+	to := checkPrefix + code + "@" + ReplyDomain(address, reply)
+	if !slices.ContainsFunc(msg.EnvelopeTo, func(addr string) bool { return sameAddress(addr, to) }) {
 		return false, nil
 	}
-	sig := readSignature(ctx, s.lookups(), raw, ReplyDomain(address, ""))
+	from, err := parseAddressList(msg.Headers.Get("From"))
+	own := len(msg.Headers["From"]) == 1 && err == nil && len(from) == 1 && sameAddress(from[0].Address, address)
+	mark, _, _ := strings.Cut(msg.Headers.Get("Auto-Submitted"), ";")
+	if !own && !strings.EqualFold(strings.TrimSpace(mark), "auto-generated") {
+		return false, nil
+	}
+	sig := Signature{State: "invalid", Detail: "The sender was changed."}
+	if own {
+		sig = readSignature(ctx, s.lookups(), raw, ReplyDomain(address, ""))
+	}
 	sig.Detail = redactCode(sig.Detail, code)
 	sig.Domain = redactCode(sig.Domain, code)
 	// A retry or a newer check can win while verification is in progress.

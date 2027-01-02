@@ -150,6 +150,11 @@ func (s *Sender) SendRaw(ctx context.Context, envelopeFrom, to string, data []by
 	return err
 }
 
+// MailError distinguishes MAIL from a failed greeting without changing retries.
+type MailError struct{ error }
+
+func (e MailError) Unwrap() error { return e.error }
+
 // deliver sends one message over one connection. fresh asks for a new access
 // token even if the one kept hasn't ended.
 func (s *Sender) deliver(ctx context.Context, envelopeFrom, to string, data []byte, fresh bool) error {
@@ -194,7 +199,7 @@ func (s *Sender) deliver(ctx context.Context, envelopeFrom, to string, data []by
 		}
 	}
 	if err := c.Mail(envelopeFrom); err != nil {
-		return err
+		return MailError{err}
 	}
 	if err := c.Rcpt(to); err != nil {
 		return refused(err)
