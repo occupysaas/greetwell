@@ -9,7 +9,7 @@ require (
 	filippo.io/age v1.4.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/emersion/go-msgauth v0.7.3
-	github.com/go-jose/go-jose/v4 v4.1.8
+	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/oapi-codegen/runtime v1.11.0
 	golang.org/x/crypto v0.62.0
