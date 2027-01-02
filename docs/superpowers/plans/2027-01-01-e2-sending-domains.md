@@ -57,11 +57,11 @@ Each has a test in the task named.
 - `type facts struct { started time.Time; arrived *time.Time; notSent, sendError string; signature *Signature; records *Records }` and `func (f facts) result(now time.Time, domain string) (result string, letter string, signature string)`. Results: `waiting`, `ready`, `attention`, `incomplete`. Letter: `waiting`, `arrived`, `lost`, `refused`, `not_sent`. Signature: `ok`, `other_domain`, `invalid`, `missing`, `unknown`, `pending`.
 
 **Steps:**
-- [ ] Tests for records, as a table: each state of each row in the spec. SPF: `v=spf1 -all`, other TXT records beside it, two SPF records, `all` and `+all` in any case. DMARC: on `mail.example.co.uk` the record of `example.co.uk` counts, its own comes first, `adkim=s`, `p=reject`. MX: `.` refuses, no MX but an address, neither. Not found, a failure and a timeout for each.
-- [ ] Tests for signatures, made with `dkim.Sign` and keys in the test: RSA and Ed25519, by the domain, by `mail.example.com` for `example.com` with and without strict, by another domain, two at once, body changed, `From` not signed, `l=` set, a key that is gone, a lookup that fails, none, and six.
-- [ ] Tests for the result: each line of the table in the spec, and 15 minutes to the second.
-- [ ] See them fail, build it, see them pass: `go test ./internal/mailbox -run 'Records|Signature|Result'`.
-- [ ] Run the licence check of CI for `./cmd/greetwell`. Commit.
+- [x] Tests for records, as a table: each state of each row in the spec. SPF: `v=spf1 -all`, other TXT records beside it, two SPF records, `all` and `+all` in any case. DMARC: on `mail.example.co.uk` the record of `example.co.uk` counts, its own comes first, `adkim=s`, `p=reject`. MX: `.` refuses, no MX but an address, neither. Not found, a failure and a timeout for each.
+- [x] Tests for signatures, made with `dkim.Sign` and keys in the test: RSA and Ed25519, by the domain, by `mail.example.com` for `example.com` with and without strict, by another domain, two at once, body changed, `From` not signed, `l=` set, a key that is gone, a lookup that fails, none, and six.
+- [x] Tests for the result: each line of the table in the spec, and 15 minutes to the second.
+- [x] See them fail, build it, see them pass: `go test ./internal/mailbox -run 'Records|Signature|Result'`.
+- [x] Run the licence check of CI for `./cmd/greetwell`. Commit.
 
 ### Task 2: The check
 
@@ -87,12 +87,12 @@ Each has a test in the task named.
 - `func (s *Service) tested(ctx, mailboxID int64, raw []byte, msg ParsedMessage) (bool, error)`, called in `Ingest` before its transaction. `IngestResult.Status` gets `"checked"`.
 
 **Steps:**
-- [ ] Tests through the server and `mailtest`, with the letter signed by the test and given to `/inbound`: it comes back signed and the result is `ready`. Unsigned, changed, by another domain. Late after 15 minutes, and after 24 hours. Twice, with an old code, at another mailbox, while the mailbox is disabled: these go the usual way, and the result stays.
-- [ ] None of them makes a conversation, contact, notification, line in the outbox or under Ignored emails. The letter has no `Reply-To` of a conversation, has `Auto-Submitted: auto-generated`, and goes from the mailbox's address.
-- [ ] The letter is back before the request ends. The address changes meanwhile. Two requests at once: one letter, one 429. The mail server refuses it, and its answer is shown. No mail server.
-- [ ] With `attention` and with lookups that all fail, an answer to a customer still goes out.
-- [ ] A teammate who isn't an administrator, and an API token, get what the other operations for mailboxes give them. Nothing shows the code.
-- [ ] See them fail, build it, see them pass. `npm run generate`, the contract tests, `go vet`. Commit.
+- [x] Tests through the server and `mailtest`, with the letter signed by the test and given to `/inbound`: it comes back signed and the result is `ready`. Unsigned, changed, by another domain. Late after 15 minutes, and after 24 hours. Twice, with an old code, at another mailbox, while the mailbox is disabled: these go the usual way, and the result stays.
+- [x] None of them makes a conversation, contact, notification, line in the outbox or under Ignored emails. The letter has no `Reply-To` of a conversation, has `Auto-Submitted: auto-generated`, and goes from the mailbox's address.
+- [x] The letter is back before the request ends. The address changes meanwhile. Two requests at once: one letter, one 429. The mail server refuses it, and its answer is shown. No mail server.
+- [x] With `attention` and with lookups that all fail, an answer to a customer still goes out.
+- [x] A teammate who isn't an administrator, and an API token, get what the other operations for mailboxes give them. Nothing shows the code.
+- [x] See them fail, build it, see them pass. `npm run generate`, the contract tests, `go vet`. Commit.
 
 ### Task 3: The page
 
@@ -101,19 +101,19 @@ Each has a test in the task named.
 **Consumes:** `Schemas['Mailbox']['check']` and `checkMailbox` from task 2.
 
 **Steps:**
-- [ ] Each mailbox has its result as a word, not only a colour, with its time, the button "Check: name", and "Details". After saving a new mailbox the page says that checking is the next step once incoming mail is set up.
-- [ ] Details: a list of the five rows. Each has a name, a word for its state, a sentence on what it means, and what to do. A record has its place, what is there now, and a button to copy the one to add: for DMARC the whole record, for the others the sentence says who knows it.
-- [ ] The sentences of the spec are there: SPF says what Greetwell can't know, a missing signature says when it is a false alarm, and with a policy of `quarantine` or `reject` and no fitting signature it says what will happen.
-- [ ] While it waits, the page reads the list again every 5 seconds, only in a visible tab, and stops after 15 minutes or when it is left. A new result is announced once. The focus stays where it is.
-- [ ] 429 says to wait a minute. Errors keep the last result.
-- [ ] Unit tests: every result and every state has its sentence, unknown text with `<b>` is shown as text, waiting stops. Then type check, `npm test`, `npm run check:locales`. Commit.
+- [x] Each mailbox has its result as a word, not only a colour, with its time, the button "Check: name", and "Details". After saving a new mailbox the page says that checking is the next step once incoming mail is set up.
+- [x] Details: a list of the five rows. Each has a name, a word for its state, a sentence on what it means, and what to do. A record has its place, what is there now, and a button to copy the one to add: for DMARC the whole record, for the others the sentence says who knows it.
+- [x] The sentences of the spec are there: SPF says what Greetwell can't know, a missing signature says when it is a false alarm, and with a policy of `quarantine` or `reject` and no fitting signature it says what will happen.
+- [x] While it waits, the page reads the list again every 5 seconds, only in a visible tab, and stops after 15 minutes or when it is left. A new result is announced once. The focus stays where it is.
+- [x] 429 says to wait a minute. Errors keep the last result.
+- [x] Unit tests: every result and every state has its sentence, unknown text with `<b>` is shown as text, waiting stops. Then type check, `npm test`, `npm run check:locales`. Commit.
 
 ### Task 4: The browser, and the documents
 
 **Files:** change `web/e2e/email.spec.ts`, `docs/{email,compat/decisions}.md`, `CHANGELOG.md`, `NOTICE` if the licence of the package asks for it.
 
 **Steps:**
-- [ ] Desktop and phone: an administrator checks a mailbox with the keyboard and reads the details, in English and Hebrew, at 320 pixels. Axe finds nothing. The test server has no mail server, so the records and letters for the other states come from a route in the test.
-- [ ] `docs/email.md`: "Check a mailbox" after the round trip, with each result, what to do, and what a check can't know. Step 3 points to it.
-- [ ] The decisions with the next free numbers: warn and never block, a test email instead of asking for a selector, what counts as Ready. The changelog.
-- [ ] Tick off this plan. Rebase or merge onto `main` once V6 is merged, renumber the migration if needed, run the tests of what changed, open the pull request with `Closes #24`, and wait for `gate`.
+- [x] Desktop and phone: an administrator checks a mailbox with the keyboard and reads the details, in English and Hebrew, at 320 pixels. Axe finds nothing. The test server has no mail server, so the records and letters for the other states come from a route in the test.
+- [x] `docs/email.md`: "Check a mailbox" after the round trip, with each result, what to do, and what a check can't know. Step 3 points to it.
+- [x] The decisions with the next free numbers: warn and never block, a test email instead of asking for a selector, what counts as Ready. The changelog.
+- [x] Tick off this plan. Rebase or merge onto `main` once V6 is merged, renumber the migration if needed, run the tests of what changed, open the pull request with `Closes #24`, and wait for `gate`.

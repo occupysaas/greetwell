@@ -397,7 +397,7 @@ func TestMailboxCheckHebrew(t *testing.T) {
 
 func TestMailboxCheckSender(t *testing.T) {
 	c := newCheckSite(t, &checkDNS{}, true)
-	for i, from := range []string{"rosa@example.org", "support@example.com, rosa@example.org", "support@example.com\r\nFrom: rosa@example.org"} {
+	for i, from := range []string{"rosa@example.org", "support@example.com, rosa@example.org", "support@example.com\r\nFrom: rosa@example.org", "support@example.com\r\nFrom : rosa@example.org"} {
 		c.seconds.Add(60)
 		c.admin.want(200, "POST", c.path+"/check", "")
 		m := c.smtp.Messages()[2*i]
@@ -437,6 +437,12 @@ func TestMailboxCheckRedaction(t *testing.T) {
 	const safe = "reply+check-[redacted]@example.org"
 	c.deliver("From: "+addr+"\r\nTo: "+addr+"\r\nSubject: "+addr+"\r\nMessage-ID: <"+addr+">\r\nAuto-Submitted: auto-generated\r\n\r\nHelp", "ignored")
 	c.deliver("From: support@example.com\r\n"+addr+"\r\n\r\nHelp", "ignored")
+	// The subject is cut off at 500 characters, within the code.
+	c.deliver("From: support@example.com\r\nSubject: "+strings.Repeat("x", 463)+addr+"\r\n\r\nHelp", "ignored")
+	var left int
+	if err := c.db.QueryRow(t.Context(), "SELECT count(*) FROM ignored_emails WHERE strpos(subject, 'abcdef') > 0").Scan(&left); err != nil || left != 0 {
+		t.Error(left, err)
+	}
 	var count int
 	if err := c.db.QueryRow(t.Context(), `SELECT count(*) FROM ignored_emails WHERE
 		(from_address=$1 AND to_address=$1 AND subject=$1 AND message_id=$1) OR

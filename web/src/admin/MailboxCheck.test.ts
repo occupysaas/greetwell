@@ -330,3 +330,35 @@ it('keeps refreshing through an outage before the deadline', async () => {
   await tick(5000)
   expect(root.textContent).toContain('Ready')
 })
+
+it('keeps the new address when the list can’t be read again after a delayed check', async () => {
+  const { fetch, mailbox } = await page(waiting())
+  let resolve!: (response: Response) => void
+  fetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
+  button('Check: Help').click()
+  const old = { ...mailbox, check: ready() }
+  mailbox.address = 'new@example.com'
+  mailbox.check = null
+  await tick(5000)
+  fetch.mockRejectedValueOnce(new Error())
+  resolve(Response.json(old))
+  await tick()
+  expect(root.textContent).toContain('new@example.com')
+  expect(root.textContent).toContain('Not checked yet')
+})
+
+it('still reads the end of the wait after many visits to the tab', async () => {
+  const check = waiting()
+  const { fetch, mailbox } = await page(check)
+  for (let i = 0; i < 10; i++) {
+    document.dispatchEvent(new Event('visibilitychange'))
+    await tick()
+  }
+  await tick(895_000)
+  mailbox.check = { ...check, result: 'attention', letter: { ...check.letter, state: 'lost' } }
+  await tick(5000)
+  expect(root.textContent).toContain('Needs attention')
+  const calls = fetch.mock.calls.length
+  await tick(60_000)
+  expect(fetch).toHaveBeenCalledTimes(calls)
+})

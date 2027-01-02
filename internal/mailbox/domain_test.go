@@ -369,3 +369,27 @@ func TestCheckSendFailure(t *testing.T) {
 		t.Error(reason, detail)
 	}
 }
+
+func TestSameAddress(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"Help@Example.com", "help@example.com", true},
+		{"help@bücher.example", "help@xn--bcher-kva.example", true},
+		{"help@ος.example", "help@οσ.example", false},
+		{"help@a_b.example", "help@a_b.example", true},
+		{"help@example.com", "help@mail.example.com", false},
+	} {
+		if sameAddress(c.a, c.b) != c.want {
+			t.Error(c)
+		}
+	}
+}
+
+func TestUnknownSignatureNamesNoOther(t *testing.T) {
+	f := facts{started: time.Unix(1, 0), signature: &Signature{State: "valid", Domain: "mailer.example.net", UnknownExact: true}}
+	if v := f.view(time.Unix(2, 0), "example.com", "example.com"); v.Signature.State != "unknown" || v.Signature.Domain != "" {
+		t.Errorf("%+v", v.Signature)
+	}
+}

@@ -46,7 +46,10 @@ async function checked(updated: Schemas['Mailbox'], before: number) {
   // Read the list without hiding it, so focus and open details stay.
   const res = changed ? await api.GET('/api/greetwell/1/mailboxes').catch(() => undefined) : undefined
   if (mine !== revision.value) return
-  mailboxes.value = res?.data?.mailboxes ?? mailboxes.value.map(mb => mb.id === updated.id ? updated : mb)
+  // Without a new list, never put an old address back.
+  const same = (mb: Schemas['Mailbox']) => mb.id === updated.id
+    && (!changed || mb.address === updated.address && mb.reply_domain === updated.reply_domain)
+  mailboxes.value = res?.data?.mailboxes ?? mailboxes.value.map(mb => same(mb) ? { ...mb, check: updated.check } : mb)
 }
 
 // A problem with one record can hide a waiting letter in the overall result.
@@ -63,11 +66,11 @@ watch([deadline, tab, state], ([until, active, loaded], _, cleanup) => {
   let failures = 0
   // Allow a full wait from the first read, even when the clocks disagree.
   let remaining = 15 * 60 / 5 + 3
-  async function refresh() {
+  async function refresh(scheduled: boolean) {
     if (document.visibilityState !== 'visible' || refreshing || controller.signal.aborted) return
     refreshing = true
     const before = revision.value
-    const res = await api.GET('/api/greetwell/1/mailboxes', { signal: controller.signal }).catch(() => undefined)
+    const res = await api.GET('/api/greetwell/1/mailboxes', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) }).catch(() => undefined)
     refreshing = false
     if (controller.signal.aborted || before !== revision.value) return
     if (res?.data) {
@@ -77,14 +80,17 @@ watch([deadline, tab, state], ([until, active, loaded], _, cleanup) => {
     } else if (Date.now() >= until) {
       failures++
     }
-    if (--remaining === 0 || failures >= 3) window.clearInterval(timer)
+    // Coming back to the tab reads once more without using up the wait.
+    if (scheduled) remaining--
+    if (remaining <= 0 || failures >= 3) window.clearInterval(timer)
   }
-  const timer = window.setInterval(refresh, 5000)
-  document.addEventListener('visibilitychange', refresh)
+  const timer = window.setInterval(() => refresh(true), 5000)
+  const shown = () => refresh(false)
+  document.addEventListener('visibilitychange', shown)
   cleanup(() => {
     controller.abort()
     window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', refresh)
+    document.removeEventListener('visibilitychange', shown)
   })
 })
 

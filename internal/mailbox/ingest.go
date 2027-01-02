@@ -260,7 +260,8 @@ func loadAllMailboxAddresses(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-var checkAddress = regexp.MustCompile(`(?i)(reply\+check-)[a-z2-7]{26}`)
+// A field may have been cut off within the code.
+var checkAddress = regexp.MustCompile(`(?i)(reply\+check-)[a-z2-7]+`)
 
 func recordIgnored(ctx context.Context, tx pgx.Tx, mailboxID int64, msg ParsedMessage, reason, detail string) (int64, error) {
 	redact := func(value string) string { return checkAddress.ReplaceAllString(value, "${1}[redacted]") }

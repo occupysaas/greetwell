@@ -11,6 +11,7 @@ import (
 	"mime/quotedprintable"
 	"net"
 	"net/http"
+	netmail "net/mail"
 	"net/textproto"
 	"regexp"
 	"slices"
@@ -57,6 +58,9 @@ func (f facts) view(now time.Time, domain, reply string) *CheckView {
 	v.Letter.Reason, v.Letter.Detail = f.notSent, f.sendError
 	if sig := f.signature; sig != nil {
 		v.Signature.Domain, v.Signature.Detail = sig.Domain, sig.Detail
+		if v.Signature.State == "unknown" && sig.State == "valid" {
+			v.Signature.Domain = "" // Another domain's. The one that counts couldn't be looked up.
+		}
 	}
 	r := f.records
 	if r == nil {
@@ -236,7 +240,18 @@ func redactCode(text, code string) string {
 func sameAddress(a, b string) bool {
 	local, domain, _ := strings.Cut(a, "@")
 	other, host, _ := strings.Cut(b, "@")
-	return strings.EqualFold(local, other) && (strings.EqualFold(domain, host) || fits(domain, host, true))
+	return strings.EqualFold(local, other) && (domain == host || fits(domain, host, true))
+}
+
+// senders counts the From fields. The signature's verifier also reads "From :" as one.
+func senders(h netmail.Header) int {
+	n := 0
+	for name, values := range h {
+		if strings.EqualFold(strings.TrimSpace(name), "From") {
+			n += len(values)
+		}
+	}
+	return n
 }
 
 func checkHeaderSize(raw []byte) int {
@@ -280,7 +295,7 @@ func (s *Service) tested(ctx context.Context, mailboxID int64, raw []byte, msg P
 		return false, nil
 	}
 	from, err := parseAddressList(msg.Headers.Get("From"))
-	own := len(msg.Headers["From"]) == 1 && err == nil && len(from) == 1 && sameAddress(from[0].Address, address)
+	own := senders(msg.Headers) == 1 && err == nil && len(from) == 1 && sameAddress(from[0].Address, address)
 	mark, _, _ := strings.Cut(msg.Headers.Get("Auto-Submitted"), ";")
 	if !own && !strings.EqualFold(strings.TrimSpace(mark), "auto-generated") {
 		return false, nil
