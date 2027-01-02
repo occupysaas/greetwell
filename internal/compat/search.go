@@ -263,8 +263,9 @@ func (q *Query) value(name string, k Kind, raw json.RawMessage) (string, error) 
 		value := strings.Trim(string(raw), `"`)
 		var n json.Number
 		if f, ok := decimal(raw); ok && json.Unmarshal([]byte(value), &n) == nil && n != "" {
-			if f == 0 {
-				n = "0" // also for an exponent that PostgreSQL refuses
+			// Too small for a comparison that is exact.
+			if digits, _, _ := strings.Cut(strings.ToLower(value), "e"); f == 0 && strings.ContainsAny(digits, "123456789") {
+				return "", WrongQuery("The value of %s is too small.", name)
 			}
 			return q.Arg(string(n)) + "::text::numeric", nil
 		}

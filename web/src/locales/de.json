@@ -838,6 +838,7 @@
   "tickets.email": "E-Mail",
   "tickets.export": "Wählen Sie private Notizen, um Ticketfelder und interne Tickets in den privaten Ordner aufzunehmen.",
   "tickets.field": "Feld",
+  "tickets.fieldArchived": "Dieses Feld wurde archiviert. Leeren Sie es oder stellen Sie den alten Wert wieder her, um den Rest zu speichern.",
   "tickets.fields": "Felder",
   "tickets.fill": "Füllen Sie dieses Feld aus.",
   "tickets.fixed": "Diese Art ist schon in Gebrauch. Die Kategorie bleibt daher gleich.",

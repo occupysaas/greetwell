@@ -838,6 +838,7 @@
   "tickets.email": "E-mail",
   "tickets.export": "Marque as notas privadas para incluir os campos dos tickets e os tickets internos na pasta privada.",
   "tickets.field": "Campo",
+  "tickets.fieldArchived": "Este campo foi arquivado. Esvazie-o ou restaure o valor anterior para salvar o resto.",
   "tickets.fields": "Campos",
   "tickets.fill": "Preencha este campo.",
   "tickets.fixed": "Este tipo já está em uso. A categoria não pode mais mudar.",

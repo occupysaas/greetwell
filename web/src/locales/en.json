@@ -838,6 +838,7 @@
   "tickets.email": "Email",
   "tickets.export": "To include ticket fields and internal tickets, select private notes. They go in the private folder.",
   "tickets.field": "Field",
+  "tickets.fieldArchived": "This field has been archived. Empty it or put back its old value to save the rest.",
   "tickets.fields": "Fields",
   "tickets.fill": "Fill this in.",
   "tickets.fixed": "This type is already in use. Its category can’t change.",

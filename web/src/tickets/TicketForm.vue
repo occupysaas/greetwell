@@ -26,6 +26,7 @@ let reviewedCompany = before?.company
 const display = useFieldValue()
 const redefine = useReload()
 const type = ref(before?.type ?? '')
+const draft = ref<Record<string, string>>({})
 const contact = ref(props.contact ?? '')
 const company = ref(before?.company ?? '')
 const channel = ref('messenger')
@@ -33,10 +34,11 @@ const choices = computed(() => props.settings.types.filter(row => !row.archived 
   (props.link ? row.category !== 'Customer' : !props.id || row.category === 'Customer')))
 const selected = computed(() => props.settings.types.find(row => row.id === type.value))
 const customer = computed(() => !props.id && selected.value?.category === 'Customer')
-const fields = computed(() => selected.value?.fields.filter(f => !f.archived) ?? [])
+// What was typed stays visible if the field is archived meanwhile.
+const typed = (f: Settings['types'][number]['fields'][number]) => draft.value[f.id] !== undefined && draft.value[f.id] !== inputValue(f, stored(before, f))
+const fields = computed(() => selected.value?.fields.filter(f => !f.archived || typed(f)) ?? [])
 const title = computed(() => t(before ? 'tickets.edit' : props.id ? 'tickets.make' : props.link ? 'tickets.newInternal' : 'tickets.new'))
 const errors = ref<Record<string, string>>({})
-const draft = ref<Record<string, string>>({})
 const problem = ref('')
 watch(type, () => {
   draft.value = Object.fromEntries(fields.value.map(f => [f.id, inputValue(f, stored(before, f))]))
@@ -56,6 +58,7 @@ function save() {
   const values = Object.fromEntries(changes.map(f => {
     const text = draft.value[f.id] ?? ''
     const value = fieldValue(f, text)
+    if (f.archived) wrong[f.id] = t('tickets.fieldArchived')
     if (typeof value === 'number' && !Number.isFinite(value)) wrong[f.id] = t('tickets.check')
     return [f.name, value]
   }))
