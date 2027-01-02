@@ -10,7 +10,7 @@ import SelectInput from '../ui/SelectInput.vue'
 import type { Choice } from '../ui/search'
 import LinkDialog from './LinkDialog.vue'
 import TicketForm from './TicketForm.vue'
-import { internal, stored, useTicketText, type Ticket } from './tickets'
+import { internal, stored, useReload, useTicketText, type Ticket } from './tickets'
 
 const props = defineProps<{ item: Schemas['InboxItem']; ticket?: Ticket; states: Choice[] }>()
 const emit = defineEmits<{ refresh: [] }>()
@@ -53,6 +53,7 @@ watch(() => props.item.ticket, (ticket, previous) => {
   }
 })
 const busy = ref(false)
+const redefine = useReload()
 const problem = ref('')
 async function change(body: { state: string } | { other: string }) {
   if (busy.value) return
@@ -63,6 +64,7 @@ async function change(body: { state: string } | { other: string }) {
     : api.PUT('/api/greetwell/1/inbox/{id}/ticket', { params: { path: { id } }, body })).catch(() => undefined)
   busy.value = false
   problem.value = result?.response.ok ? '' : t(result?.response.status === 409 ? 'tickets.conflict' : 'error.connection')
+  if (result?.response.status === 400) void redefine()
   emit('refresh')
 }
 </script>

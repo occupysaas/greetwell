@@ -92,6 +92,15 @@ func DeleteAll(ctx context.Context, db *pgxpool.Pool, in io.Reader) (deleted, al
 	if err := lines.Err(); err != nil {
 		return 0, 0, err
 	}
+	// Backup lists are sorted. Decide which Back-office tickets go before
+	// deleting any contact can remove the evidence of who shared them.
+	if _, err := db.Exec(ctx, `DELETE FROM conversations c USING tickets t,ticket_types k,conversation_contacts owner
+        WHERE c.internal AND t.conversation_id=c.id AND k.id=t.type AND k.category='Back-office'
+          AND owner.conversation_id=c.id AND owner.contact_id=ANY($1)
+          AND NOT EXISTS (SELECT FROM ticket_links l JOIN conversation_contacts cc ON cc.conversation_id=l.conversation
+              WHERE l.ticket=c.id AND NOT (cc.contact_id=ANY($1)))`, ids); err != nil {
+		return 0, len(ids), err
+	}
 	for _, id := range ids {
 		switch _, err := deleteOne(ctx, db, audit.Command, id); {
 		case err == nil:

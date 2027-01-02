@@ -50,7 +50,7 @@ func (t *talk) heardFrom(ctx context.Context, tx pgx.Tx) error {
 }
 
 func (t *talk) progress(ctx context.Context, tx pgx.Tx, by author) error {
-	typ, err := tickets.Load(ctx, tx, t.ticket.kind)
+	typ, err := t.ticketType(ctx, tx, t.ticket.kind)
 	if err != nil {
 		return err
 	}

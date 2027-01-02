@@ -110,6 +110,11 @@ func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		return httpapi.Fail(400, "Choose email or leave channel out.")
 	}
 	return s.ticketRequest(w, r, u, 0, func(ctx context.Context, tx pgx.Tx, t *talk) error {
+		if email != nil {
+			if err := LockContact(ctx, tx, *email); err != nil {
+				return err
+			}
+		}
 		var other int64
 		if body.Link != "" {
 			other, _ = httpapi.ParseID(body.Link)
@@ -157,6 +162,15 @@ func (s *Service) createTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		}
 		if err != nil {
 			return err
+		}
+		if body.Channel == "email" {
+			var allowed bool
+			if err := tx.QueryRow(ctx, "SELECT email IS NOT NULL AND NOT blocked AND NOT has_hard_bounced FROM contacts WHERE id=$1", with.id).Scan(&allowed); err != nil {
+				return err
+			}
+			if !allowed {
+				return httpapi.Invalid(map[string]string{"contact": "This contact cannot receive email."})
+			}
 		}
 		if _, err = tx.Exec(ctx, "INSERT INTO conversation_contacts(conversation_id,contact_id) VALUES($1,$2)", t.id, with.id); err != nil {
 			return err
@@ -212,7 +226,7 @@ func (t *talk) makeTicket(ctx context.Context, tx pgx.Tx, by author, raw string,
 	if _, err := tx.Exec(ctx, "SELECT id FROM ticket_types WHERE id=$1 FOR SHARE", id); err != nil {
 		return err
 	}
-	typ, err := tickets.Load(ctx, tx, id)
+	typ, err := t.ticketType(ctx, tx, id)
 	if err != nil {
 		return err
 	}
@@ -267,7 +281,12 @@ func (t *talk) setFields(ctx context.Context, tx pgx.Tx, by author, typ tickets.
 	for _, f := range typ.Fields {
 		key := strconv.FormatInt(f.ID, 10)
 		before, after := t.ticket.fields[key], values[key]
-		if bytes.Equal(before, after) {
+		// JSONB returns literal characters that json.Marshal escapes.
+		normalized, err := json.Marshal(before)
+		if err != nil {
+			return err
+		}
+		if bytes.Equal(before, after) || bytes.Equal(normalized, after) {
 			continue
 		}
 		changed = true
@@ -357,7 +376,7 @@ func (s *Service) updateTicket(w http.ResponseWriter, r *http.Request, u auth.Us
 		if body.Shared != nil && *body.Shared == t.internal {
 			return httpapi.Fail(400, "Sharing cannot be changed.")
 		}
-		typ, err := tickets.Load(ctx, tx, t.ticket.kind)
+		typ, err := t.ticketType(ctx, tx, t.ticket.kind)
 		if err != nil {
 			return err
 		}
@@ -438,7 +457,7 @@ func (s *Service) ticketRequest(w http.ResponseWriter, r *http.Request, u auth.U
 				return err
 			}
 			if desk(r) && r.Method == "POST" {
-				typ, e := tickets.Load(ctx, tx, t.ticket.kind)
+				typ, e := t.ticketType(ctx, tx, t.ticket.kind)
 				if e != nil {
 					return e
 				}
@@ -468,11 +487,28 @@ func (s *Service) ticketRequest(w http.ResponseWriter, r *http.Request, u auth.U
 	return nil
 }
 
+// Each request shares definitions across reads of the same type.
+type ticketTypes map[int64]tickets.Type
+
+func (t *talk) ticketType(ctx context.Context, tx pgx.Tx, id int64) (tickets.Type, error) {
+	if typ, ok := t.types[id]; ok {
+		return typ, nil
+	}
+	typ, err := tickets.Load(ctx, tx, id)
+	if err == nil {
+		if t.types == nil {
+			t.types = ticketTypes{}
+		}
+		t.types[id] = typ
+	}
+	return typ, err
+}
+
 type ticketObject = map[string]any
 
 func (t *talk) shownTicket(ctx context.Context, tx pgx.Tx, origin string, u auth.User) (ticketObject, error) {
 	k := t.ticket
-	typ, err := tickets.Load(ctx, tx, k.kind)
+	typ, err := t.ticketType(ctx, tx, k.kind)
 	if err != nil {
 		return nil, err
 	}

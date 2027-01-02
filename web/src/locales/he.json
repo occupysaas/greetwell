@@ -858,6 +858,7 @@
   "tickets.newInternal": "פנייה פנימית חדשה",
   "tickets.newState": "מצב חדש",
   "tickets.newType": "סוג חדש",
+  "tickets.noAddress": "איש הקשר הזה לא יכול לקבל דוא״ל. יש לבדוק את הכתובת או לבחור בצ׳אט.",
   "tickets.now": "עכשיו: {value}",
   "tickets.only": "פניות בלבד",
   "tickets.open": "הצגת הפנייה",

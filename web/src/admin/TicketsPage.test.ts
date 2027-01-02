@@ -117,6 +117,18 @@ it('shows active types first, preserves item IDs and archives without deleting',
   ])
 })
 
+it('leaves an unchanged list out of the request', async () => {
+  const put = vi.fn().mockResolvedValue(ok)
+  vi.spyOn(api, 'PUT').mockImplementation(put)
+  mount([repair])
+  await vi.waitFor(() => expect(button('Edit: Repair')).toBeTruthy())
+  await click('Edit: Repair')
+  await enter(inputs()[0]!, 'Fix')
+  await submit()
+  const sent = put.mock.calls[0]![1].body
+  expect(sent.name).toBe('Fix')
+  expect(JSON.parse(JSON.stringify(sent)).fields[1]).not.toHaveProperty('items')
+})
 it('focuses invalid values and keeps the draft when a used category is refused', async () => {
   const put = vi.fn().mockResolvedValue({ response: new Response(null, { status: 400 }), error: { error: { fields: { category: 'invalid' } } } })
   vi.spyOn(api, 'PUT').mockImplementation(put)

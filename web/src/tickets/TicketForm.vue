@@ -9,7 +9,7 @@ import SearchInput from '../ui/SearchInput.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import type { Choice } from '../ui/search'
 import TicketFields from './TicketFields.vue'
-import { fieldValue, inputValue, stored, useFieldValue, type Settings, type Ticket } from './tickets'
+import { fieldValue, inputValue, stored, useFieldValue, useReload, type Settings, type Ticket } from './tickets'
 
 const props = defineProps<{
   settings: Settings; id?: string; ticket?: Ticket; contact?: string; link?: string
@@ -24,6 +24,7 @@ const before = props.ticket
 const reviewed = new Map<string, Ticket['fields'][string] | undefined>()
 let reviewedCompany = before?.company
 const display = useFieldValue()
+const redefine = useReload()
 const type = ref(before?.type ?? '')
 const contact = ref(props.contact ?? '')
 const company = ref(before?.company ?? '')
@@ -50,7 +51,8 @@ function save() {
   const wrong: Record<string, string> = {}
   if (!selected.value) wrong.type = t('picker.choose')
   if (!props.id && !contact.value) wrong.contact = t('picker.choose')
-  const changes = fields.value.filter(f => draft.value[f.id] !== inputValue(f, stored(before, f)))
+  // A field can be new since the form was opened.
+  const changes = fields.value.filter(f => (draft.value[f.id] ?? inputValue(f, stored(before, f))) !== inputValue(f, stored(before, f)))
   const values = Object.fromEntries(changes.map(f => {
     const text = draft.value[f.id] ?? ''
     const value = fieldValue(f, text)
@@ -90,7 +92,9 @@ function save() {
       if (problems?.[f.id]) wrong[f.id] = t('tickets.fill')
       else if (problems && Object.hasOwn(problems, f.name)) wrong[f.id] = t('tickets.check')
     }
+    if (problems?.contact) wrong.channel = t('tickets.noAddress')
     errors.value = { ...wrong }
+    if (reply.response.status === 400) void redefine()
     return reply
   })
 }
@@ -109,7 +113,7 @@ function refused(status: number) {
     <FormField v-if="contacts && contacts.length > 1" :label="t('contacts.person')" :error="errors.contact">
       <SelectInput v-model="contact" :options="[{ value: '', label: '—' }, ...contacts]" />
     </FormField>
-    <FormField v-if="customer" :label="t('tickets.channel')">
+    <FormField v-if="customer" :label="t('tickets.channel')" :error="errors.channel">
       <SelectInput v-model="channel" :options="[{ value: 'messenger', label: t('tickets.chat') }, ...(settings.hasMailbox ? [{ value: 'email', label: t('tickets.email') }] : [])]" />
     </FormField>
     <p class="mb-4 font-bold">{{ t('tickets.private') }}</p>

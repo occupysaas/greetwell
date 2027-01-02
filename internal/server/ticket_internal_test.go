@@ -1,13 +1,16 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/occupysaas/greetwell/internal/api"
+	"github.com/occupysaas/greetwell/internal/contacts"
 	"github.com/occupysaas/greetwell/internal/mailbox"
 	"github.com/occupysaas/greetwell/internal/retention"
 )
@@ -521,4 +524,155 @@ func TestConversationInboxLinks(t *testing.T) {
 	equal(t, "hidden", before.at("links"), nil)
 	a.want(204, "DELETE", path+"/links/"+hidden, "")
 	equal(t, "no trace", member.want(200, "GET", path, "").at("links"), before.at("links"))
+}
+
+func TestTicketRetentionLink(t *testing.T) {
+	c, id := privateWork(t)
+	other := c.ada.begin(c.lead, "Another")
+	c.ada.talk(200, id, "parts", `{"message_type":"close","admin_id":1}`)
+	c.exec(`UPDATE tickets SET changed_at=now()-interval '90 days';
+ UPDATE conversations SET active_at=now()-interval '90 days';
+ UPDATE retention SET days=30,changed_at=now()-interval '2 days';
+ ALTER TABLE tickets RENAME TO stored_tickets;
+ CREATE FUNCTION pause_scan() RETURNS boolean LANGUAGE plpgsql AS $$
+ BEGIN PERFORM pg_advisory_xact_lock(42); RETURN true; END $$;
+ CREATE VIEW tickets AS SELECT * FROM stored_tickets WHERE pause_scan()`)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	tx, err := c.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(42)"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- retention.Clean(ctx, c.db) }()
+	// Let retention take its snapshot before committing the link.
+	for {
+		var waiting bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+	}
+	if _, err = tx.Exec(ctx, "INSERT INTO ticket_links VALUES($1,$2)", id, other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, "UPDATE stored_tickets SET changed_at=now() WHERE conversation_id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+	c.check("count(*)=2 FROM ticket_links")
+}
+
+func TestTicketRestoreSet(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		c, id := privateWork(t)
+		a := c.ada
+		b := a.contact(`{"email":"other@example.com"}`)
+		third := a.contact(`{"email":"third@example.com"}`)
+		c.exec("INSERT INTO ticket_links VALUES($1,$2)", id, a.begin(b, "Other"))
+		kept := a.want(200, "POST", "/tickets", `{"ticket_type_id":"2","contacts":[{"id":"`+c.lead+`"}],"conversation_to_link_id":"`+a.begin(third, "Stays")+`"}`).at("id").(string)
+		ids := []string{c.lead, b}
+		if reverse {
+			ids[0], ids[1] = ids[1], ids[0]
+		}
+		if _, _, err := contacts.DeleteAll(t.Context(), c.db, strings.NewReader(strings.Join(ids, "\n"))); err != nil {
+			t.Fatal(err)
+		}
+		a.want(404, "GET", "/tickets/"+id, "")
+		a.want(200, "GET", "/tickets/"+kept, "")
+	}
+}
+
+func TestTicketCompanyLock(t *testing.T) {
+	c := repairChat(t)
+	c.convertRepair()
+	ctx := t.Context()
+	tx, err := c.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "UPDATE tickets SET company_id=NULL; SET CONSTRAINTS ALL IMMEDIATE"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.db.Exec(ctx, "SELECT FROM conversations FOR NO KEY UPDATE NOWAIT"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTicketAddressLock(t *testing.T) {
+	c := repairChat(t)
+	c.exec(`CREATE FUNCTION require_address_lock() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN IF NOT EXISTS (SELECT FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory'
+ AND classid=hashtext('mailbox_contact')::oid AND objid=hashtext('new@example.com')::oid)
+ THEN RAISE EXCEPTION 'missing address lock'; END IF; RETURN NEW; END $$;
+ CREATE TRIGGER check_address BEFORE INSERT ON contacts FOR EACH ROW EXECUTE FUNCTION require_address_lock()`)
+	c.ada.want(200, "POST", "/tickets", `{"ticket_type_id":"1","contacts":[{"email":"New@example.com"}]}`)
+}
+
+func TestTicketMigrationConstraints(t *testing.T) {
+	c := repairChat(t)
+	c.check(`count(*)=10 AND NOT bool_or(convalidated) FROM pg_constraint WHERE conrelid IN
+ ('conversations'::regclass,'conversation_parts'::regclass,'email_outbox'::regclass,'inbox_views'::regclass)
+ AND (conname IN ('internal_without_widget_or_mailbox','only_customer_kinds_public','conversation_parts_kind_check','email_outbox_kind_check')
+ OR contype='f' AND (conname LIKE '%ticket%' OR conname='email_outbox_state_part_fkey'))`)
+}
+func TestTicketStateIndex(t *testing.T) {
+	c := repairChat(t)
+	c.check("EXISTS(SELECT FROM pg_indexes WHERE tablename='email_outbox' AND indexdef LIKE '%(state_part) WHERE (state_part IS NOT NULL)%')")
+}
+func TestTicketHistoryWindow(t *testing.T) {
+	c := repairChat(t)
+	c.convertRepair()
+	c.ticketState(3)
+	c.exec(`INSERT INTO conversation_parts(conversation_id,kind,public,author_type,state)
+ SELECT 1,'note',false,'admin','open' FROM generate_series(1,500)`)
+	r := c.ada.want(200, "GET", inboxPath+"/"+c.id+"/ticket", "")
+	equal(t, "old changes", len(r.at("changes").([]any)), 0)
+}
+func TestTicketSameText(t *testing.T) {
+	c := repairChat(t)
+	c.convertRepair()
+	for range 2 {
+		c.changeTicket(`{"ticket_attributes":{"_default_title_":"R&D"}}`)
+	}
+	c.check("count(*)=1 FROM conversation_parts WHERE kind='ticket_field' AND ticket_value='\"R&D\"'::jsonb")
+}
+func TestTicketPreciseDecimal(t *testing.T) {
+	c := repairChat(t)
+	f := c.ada.want(200, "POST", "/ticket_types/1/attributes", `{"name":"Amount","description":"","data_type":"decimal"}`)
+	c.convertRepair()
+	c.changeTicket(`{"ticket_attributes":{"Amount":1.00000000000000001}}`)
+	c.ada.want(200, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":">","value":1e-400000}}`)
+	c.ada.want(400, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":">","value":1e400000}}`)
+	for i, v := range []string{"1.00000000000000002", "1.00000000000000001"} {
+		r := c.ada.want(200, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":"=","value":`+v+`}}`)
+		equal(t, v, r.at("total_count"), float64(i))
+	}
+}
+
+func TestTicketSearchLoadsTypeOnce(t *testing.T) {
+	c := repairChat(t)
+	c.convertRepair()
+	c.standalone(c.lead, "messenger")
+	// Only the definitions read visible_on_create. The history reads the names.
+	c.exec(`ALTER TABLE ticket_fields RENAME TO stored_fields;
+ CREATE FUNCTION first_read(k bigint) RETURNS boolean STABLE LANGUAGE plpgsql AS $$
+ BEGIN IF current_setting('test.field_'||k,true)='read' THEN RAISE EXCEPTION 'field read twice'; END IF;
+ PERFORM set_config('test.field_'||k,'read',true); RETURN true; END $$;
+ CREATE VIEW ticket_fields AS SELECT id,type,position,name,description,kind,multiline,items,required,required_for_contacts,
+ visible_on_create AND first_read(id) AS visible_on_create,visible_to_contacts,built_in,archived,created_at,updated_at FROM stored_fields`)
+	r := c.ada.want(200, "POST", "/tickets/search", `{"query":{"field":"ticket_type_id","operator":"=","value":"1"}}`)
+	equal(t, "both", r.at("total_count"), 2.0)
 }

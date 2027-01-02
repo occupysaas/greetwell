@@ -23,7 +23,7 @@ function navigate(event: KeyboardEvent, index: number) {
 
 <template>
   <div role="tablist" :aria-label="label" class="flex max-w-full flex-wrap gap-x-1 border-b border-rule">
-    <AppButton v-for="(tab, i) in tabs" :id="`${id}-tab-${i}`" :key="tab.key" role="tab" variant="tab"
+    <AppButton v-for="(tab, i) in tabs" :id="`${id}-tab-${i}`" :key="tab.key" :data-tab="tab.key" role="tab" variant="tab"
       :aria-selected="active === tab.key" :aria-controls="`${id}-panel-${i}`" :tabindex="active === tab.key ? 0 : -1"
       class="shrink-0 focus-visible:-outline-offset-3" @click="active = tab.key" @keydown="navigate($event, i)">
       <bdi>{{ tab.label }}</bdi>

@@ -133,6 +133,7 @@ func (s *Service) CanSee(ctx context.Context, u auth.User, id string) error {
 
 // talk is a conversation while it is being changed. Its row is locked.
 type talk struct {
+	types           ticketTypes
 	ticket          *ticket
 	internal, quiet bool
 	onState         func(context.Context, pgx.Tx, int64, int64) error

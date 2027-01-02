@@ -71,7 +71,7 @@ async function open(category: 'Customer' | 'Tracker' | null, write = true, types
   document.body.append(root)
   app.component('RouterLink', {}).use(i18n).mount(root)
   await vi.waitFor(() => expect(root.querySelector('ol')).toBeTruthy())
-  return { sent, ticket, refresh }
+  return { sent, ticket, refresh, type, states }
 }
 
 it('lets a non-admin convert, with private fields and errors by id', async () => {
@@ -128,6 +128,21 @@ it('sends state with text, retaining both through failure and live changes', asy
   form.dispatchEvent(new Event('submit'))
   await vi.waitFor(() => expect(select.value).toBe(''))
   expect(area.value).toBe('')
+})
+it('reads the states again after a refused answer and keeps the text', async () => {
+  const { type, states } = await open('Customer')
+  const area = root.querySelector('textarea')!
+  const form = area.closest('form')!
+  const select = form.querySelector('select')!
+  await enter(area, 'Ready')
+  await enter(select, '2')
+  type.states = ['1']
+  states[0]!.name = 'Received'
+  form.dispatchEvent(new Event('submit'))
+  await vi.waitFor(() => expect(select.textContent).toContain('Received'))
+  expect(select.textContent).not.toContain('Finished')
+  expect(select.value).toBe('')
+  expect(area.value).toBe('Ready')
 })
 it('keeps a draft and explains competing edits', async () => {
   const { sent, refresh, ticket } = await open('Customer')

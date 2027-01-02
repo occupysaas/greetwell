@@ -102,8 +102,11 @@ function save() {
       return { ...(item.id && { id: item.id }), text, archived: item.archived }
     }) : undefined
     if (seen.size > 100 || (items?.length ?? 0) > 1000) problems['items' + f.key] = limit()
+    // The server keeps a list that is left out. All of them together can be too large to send.
+    const old = row?.fields.find(one => one.id === f.id)?.items.map(({ id, text, archived }) => ({ id, text, archived }))
+    const same = !!old && JSON.stringify(items) === JSON.stringify(old)
     return { ...(f.id && { id: f.id }), name: f.name, description: f.description, kind: f.kind,
-      multiline: f.kind === 'string' && f.multiline, required: f.required, archived: f.archived, items }
+      multiline: f.kind === 'string' && f.multiline, required: f.required, archived: f.archived, items: same ? undefined : items }
   })
   errors.value = problems
   if (Object.keys(problems).length) return

@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
+import { withoutAsking } from '../app/unsaved'
 import { useTeammates } from '../contacts/choices'
 import { useLive } from '../live/useLive'
 import { useDelayed } from '../contacts/delayed'
@@ -155,7 +156,8 @@ const list = useTemplateRef('list')
 const shownList = () => results.value ?? list.value?.[0]
 const part = computed(() => (typeof route.query.part === 'string' ? route.query.part : undefined))
 const id = computed(() => (typeof route.query.conversation === 'string' && /^[1-9]\d{0,17}$/.test(route.query.conversation) ? route.query.conversation : ''))
-const close = () => router.push({ path: '/inbox', query: place.value })
+// The dialog has asked before it closes.
+const close = () => withoutAsking(() => router.push({ path: '/inbox', query: place.value }))
 const open = computed({ get: () => !!id.value, set: (yes) => void (yes || close()) })
 const title = ref('')
 const dirty = ref(false)

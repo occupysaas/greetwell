@@ -24,13 +24,11 @@ const key: InjectionKey<ReturnType<typeof definitions>> = Symbol('ticket setting
 function definitions() {
   const settings = shallowRef<Settings>({ types: [], states: [] })
   let pending: Promise<void> | undefined
-  let failed = false
   const tried = new Set<string>()
   function load() {
     pending ??= api.GET('/api/greetwell/1/ticket-types').then(({ data }) => {
-      failed = !data?.types
       if (data?.types) settings.value = data
-    }).catch(() => { failed = true }).finally(() => { pending = undefined })
+    }).catch(() => {}).finally(() => { pending = undefined })
     return pending
   }
   async function check(rows: (Summary | undefined | null)[]) {
@@ -46,7 +44,7 @@ function definitions() {
     for (const id of missing) tried.add(id)
     await load()
   }
-  return { settings, load, check, retry: () => { if (failed) void load() } }
+  return { settings, load, check }
 }
 
 function useDefinitions(enabled = true) {
@@ -60,11 +58,14 @@ function useDefinitions(enabled = true) {
 
 export const useTickets = (enabled = true) => useDefinitions(enabled).settings
 
+/** Reads the definitions again after a refused save, where a page has any. */
+export const useReload = () => inject(key, null)?.load ?? (() => Promise.resolve())
+
 export const internal = (ticket: Schemas['InboxItem']['ticket']) => !!ticket && ticket.category !== 'Customer'
 export function useTicketText() {
   const { t } = useI18n()
   const { team } = useStateNames()
-  const { settings, check, retry } = useDefinitions()
+  const { settings, check, load } = useDefinitions()
   const type = (id: string) => settings.value.types.find(row => row.id === id)
   function state(id: string | null) {
     const found = settings.value.states.find(row => row.id === id)
@@ -75,7 +76,7 @@ export function useTicketText() {
   }
   const label = useFieldLabel()
   const value = useFieldValue()
-  return { settings, check, retry, type, state, summary, label, value }
+  return { settings, check, load, type, state, summary, label, value }
 }
 
 export function useFieldValue() {

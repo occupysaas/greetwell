@@ -26,8 +26,9 @@ import (
 const (
 	maxOutboxAttempts = 8
 	outboxLease       = 2 * time.Minute
-	maxOutboxAge      = 24 * time.Hour
-	maxReferences     = 20
+	// A day after the longest handoff delay, so that retries still fit.
+	maxOutboxAge  = (maxHandoffSec + 24*60*60) * time.Second
+	maxReferences = 20
 )
 
 // EnqueueReply schedules an outbound customer email for a teammate's public
@@ -237,6 +238,8 @@ type outboxJob struct {
 	attempts       int
 	createdAt      time.Time
 	now            time.Time
+	// While the row has this send_at, no other worker has taken it over.
+	lease time.Time
 }
 
 // SendDue sends every due row currently in email_outbox.
@@ -272,15 +275,15 @@ func (w Worker) SendDue(ctx context.Context) error {
 func (w Worker) claim(ctx context.Context) (outboxJob, error) {
 	var job outboxJob
 	err := pgx.BeginFunc(ctx, w.DB, func(tx pgx.Tx) error {
-		if w.Now != nil {
-			job.now = w.Now()
-		} else if err := tx.QueryRow(ctx, `SELECT now()`).Scan(&job.now); err != nil {
+		var err error
+		if job.now, err = w.clock(ctx, tx); err != nil {
 			return err
 		}
+		job.lease = job.now.Add(outboxLease)
 		// Only the conversation is locked here. A writer may have changed the
 		// outbox while we were finding it, so read the due row again below.
 		var ticket bool
-		err := tx.QueryRow(ctx, `SELECT c.id
+		err = tx.QueryRow(ctx, `SELECT c.id
 		FROM email_outbox e JOIN conversations c ON c.id=e.conversation_id
 		WHERE e.sent_at IS NULL AND e.cancelled_at IS NULL AND e.send_at<=$1
 		ORDER BY e.send_at,e.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`, job.now).Scan(&job.conversationID)
@@ -307,7 +310,7 @@ func (w Worker) claim(ctx context.Context) (outboxJob, error) {
 		job.id = due
 		err = tx.QueryRow(ctx, `UPDATE email_outbox SET attempts=attempts+1,send_at=$2,state_part=$3
 		WHERE id=$1 RETURNING mailbox_id, part_id, to_address, subject, kind, attempts, created_at`,
-			job.id, job.now.Add(outboxLease), job.statePart()).Scan(&job.mailboxID, &job.partID,
+			job.id, job.lease, job.statePart()).Scan(&job.mailboxID, &job.partID,
 			&job.toAddress, &job.subject, &job.kind, &job.attempts, &job.createdAt)
 		if err != nil || !ticket {
 			return err
@@ -322,6 +325,34 @@ func (w Worker) claim(ctx context.Context) (outboxJob, error) {
 		return err
 	})
 	return job, err
+}
+
+func (w Worker) clock(ctx context.Context, tx pgx.Tx) (now time.Time, err error) {
+	if w.Now != nil {
+		return w.Now(), nil
+	}
+	err = tx.QueryRow(ctx, `SELECT now()`).Scan(&now)
+	return now, err
+}
+
+// renew reports whether this worker may still send. Another one takes over after the lease.
+func (w Worker) renew(ctx context.Context, job *outboxJob) (held bool, err error) {
+	err = w.finish(ctx, *job, func(tx pgx.Tx) error {
+		now, err := w.clock(ctx, tx)
+		if err != nil {
+			return err
+		}
+		lease := now.Add(outboxLease)
+		result, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$3
+			WHERE (id=$1 OR part_id=$2) AND send_at=$4 AND sent_at IS NULL
+				AND EXISTS (SELECT FROM email_outbox WHERE id=$1 AND send_at=$4 AND sent_at IS NULL)`, job.id, job.statePart(), lease, job.lease)
+		if err != nil {
+			return err
+		}
+		held, job.lease = result.RowsAffected() > 0, lease
+		return nil
+	})
+	return held, err
 }
 
 type outboundAttachment struct {
@@ -484,6 +515,9 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 		return w.cancelJob(ctx, job, err.Error())
 	}
 
+	if held, err := w.renew(ctx, &job); err != nil || !held {
+		return err
+	}
 	sendErr := w.Mail.SendRaw(ctx, mb.address, job.toAddress, rawBytes)
 	switch {
 	case sendErr == nil:
@@ -492,7 +526,7 @@ func (w Worker) deliverOne(ctx context.Context, job outboxJob) error {
 		// SMTP might have accepted both. Retrying just the notice could duplicate it.
 		return w.finish(ctx, job, func(tx pgx.Tx) error {
 			_, err := tx.Exec(ctx, `UPDATE email_outbox SET cancelled_at=now(),last_error=$3
-				WHERE (id=$1 OR part_id=$2) AND sent_at IS NULL AND cancelled_at IS NULL`, job.id, job.statePart(), cleanHeaderLine(sendErr.Error(), 500))
+				WHERE (id=$1 OR part_id=$2) AND sent_at IS NULL AND cancelled_at IS NULL AND send_at=$4`, job.id, job.statePart(), cleanHeaderLine(sendErr.Error(), 500), job.lease)
 			return err
 		})
 	case errors.Is(sendErr, mail.ErrRefused), errors.Is(sendErr, mail.ErrUnsure):
@@ -509,6 +543,7 @@ func (w Worker) markSent(ctx context.Context, job outboxJob, mailboxID int64, fr
 		refs = []string{}
 	}
 	return w.finish(ctx, job, func(tx pgx.Tx) error {
+		// Whoever holds it by now, the letter is out.
 		if _, err := tx.Exec(ctx,
 			`UPDATE email_outbox SET sent_at = now(), cancelled_at = NULL, last_error = '' WHERE id = $1 OR part_id=$2`,
 			job.id, job.statePart()); err != nil {
@@ -544,7 +579,7 @@ func (w Worker) cancelJob(ctx context.Context, job outboxJob, reason string) err
 
 func (job outboxJob) cancel(ctx context.Context, tx pgx.Tx, reason string) error {
 	if _, err := tx.Exec(ctx, `UPDATE email_outbox SET cancelled_at=now(),last_error=$2,state_part=NULL
-		WHERE id=$1 AND cancelled_at IS NULL AND sent_at IS NULL`, job.id, cleanHeaderLine(reason, 500)); err != nil {
+		WHERE id=$1 AND cancelled_at IS NULL AND sent_at IS NULL AND send_at=$3`, job.id, cleanHeaderLine(reason, 500), job.lease); err != nil {
 		return err
 	}
 	return job.release(ctx, tx, time.Time{})
@@ -559,7 +594,7 @@ func (w Worker) retryJob(ctx context.Context, job outboxJob, cause error) error 
 	return w.finish(ctx, job, func(tx pgx.Tx) error {
 		retryAt := job.now.Add(pause)
 		result, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$2,last_error=$3,state_part=NULL
-			WHERE id=$1 AND cancelled_at IS NULL AND sent_at IS NULL`, job.id, retryAt, msg)
+			WHERE id=$1 AND cancelled_at IS NULL AND sent_at IS NULL AND send_at=$4`, job.id, retryAt, msg, job.lease)
 		if err != nil {
 			return err
 		}

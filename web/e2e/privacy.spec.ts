@@ -123,12 +123,11 @@ for (const [locale, theme, width] of [['en', 'light', 1280], ['he', 'dark', 1280
   test(`the tabs in ${locale}, ${theme}, ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await open(page, '/app/team', locale, theme)
-    const tabs = page.getByRole('tab')
-    for (const [i, ready] of [[5, page.locator('[data-retention]')], [6, page.locator('[data-action]').first()]] as const) {
-      await tabs.nth(i).click()
+    for (const [tab, ready] of [['privacy', page.locator('[data-retention]')], ['log', page.locator('[data-action]').first()]] as const) {
+      await page.locator(`[data-tab=${tab}]`).click()
       await expect(ready).toBeVisible()
       await checkPage(page)
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${locale}-${theme}-${width}-${i}.png` })
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${locale}-${theme}-${width}-${tab}.png` })
     }
   })
 }

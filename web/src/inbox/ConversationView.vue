@@ -38,8 +38,9 @@ const { t } = useI18n()
 const session = useSessionStore()
 const mayWrite = computed(() => session.may('write_conversations'))
 
-const { type, state: stateName, label, value, check, retry } = useTicketText()
-retry()
+const { type, state: stateName, label, value, check, load: define } = useTicketText()
+// Someone may have changed types or states since the page was opened.
+void define()
 const ticket = ref<Ticket>()
 const ticketFailed = ref(false)
 const kind = computed(() => type(ticket.value?.type ?? ''))

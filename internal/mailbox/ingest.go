@@ -128,8 +128,7 @@ func (s *Service) Ingest(ctx context.Context, mailboxID int64, raw []byte) (Inge
 		sender := strings.ToLower(strings.TrimSpace(msg.FromAddress))
 		// Serialize contact lookup/creation per normalized sender email so
 		// concurrent first-time emails never create duplicate lead rows.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('mailbox_contact'), hashtext($1))`,
-			sender); err != nil {
+		if err := conversations.LockContact(ctx, tx, sender); err != nil {
 			return err
 		}
 		// Strict 2-tier sender-verified threading:

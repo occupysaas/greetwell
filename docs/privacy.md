@@ -93,7 +93,8 @@ there too if they asked you to. If your site still signs tokens for them, writin
 
 Under **Team → Privacy**, an administrator can have closed conversations deleted 30 days to 10 years after their last
 message. For tickets, count from the last message or the last ticket change, whichever came later.
-Changing a field, state, company, link or assignment counts. Reading the ticket doesn't.
+Changing a field, state, company, link or assignment counts. Reading the ticket doesn't. Deleting a company or a linked
+conversation doesn't restart the clock, even though the ticket loses that company or link.
 By default Greetwell keeps closed conversations forever. The first deletion comes 24 hours after you change
 the setting. Open and snoozed conversations are never deleted, and contacts stay.
 

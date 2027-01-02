@@ -11,6 +11,7 @@ import SelectInput from '../ui/SelectInput.vue'
 import type { Choice } from '../ui/search'
 import TextArea from '../ui/TextArea.vue'
 import PickReply from './PickReply.vue'
+import { useReload } from '../tickets/tickets'
 import { asked, insertAt, stillNamed, suggested, type Colleague } from './mentions'
 
 // Writes to the customer, or a note for the team. Each keeps its own text, so that
@@ -26,6 +27,10 @@ const form = useTemplateRef<HTMLFormElement>('form')
 const picker = useTemplateRef<HTMLInputElement>('picker')
 const kind = ref<Kind>(props.internal ? 'note' : 'reply')
 const ticketState = ref('')
+const redefine = useReload()
+watch(() => props.states, (now) => {
+  if (!now.some((s) => s.value === ticketState.value)) ticketState.value = ''
+})
 // missing are the fields of a saved reply that had no value. mentions are who was chosen.
 type Draft = { text: string; files: File[]; missing: string[]; mentions: Colleague[] }
 const empty = (): Draft => ({ text: '', files: [], missing: [], mentions: [] })
@@ -152,6 +157,7 @@ async function send() {
     }
     failed.value = reply?.response.status === 400 ? t(reply.error?.error?.fields?.mentions ? 'mentions.refused' : 'inbox.refused') : t('error.connection')
     if (now === 'note') void loadColleagues()
+    else if (state && reply?.response.status === 400) void redefine()
     return
   }
   // What was typed since then stays.

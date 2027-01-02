@@ -7,4 +7,10 @@ export function useUnsaved(check: () => boolean) {
   checks.add(check)
   onScopeDispose(() => checks.delete(check))
 }
-export const hasUnsaved = () => [...checks].some((check) => check())
+let settled = false
+/** For a change of page after someone has already agreed to lose the changes. */
+export async function withoutAsking(go: () => Promise<unknown>) {
+  settled = true
+  await go().finally(() => (settled = false))
+}
+export const hasUnsaved = () => !settled && [...checks].some((check) => check())

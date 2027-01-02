@@ -442,6 +442,11 @@ func TestStateEmailClaim(t *testing.T) {
 				}
 				m.now = time.Now()
 				m.exec("UPDATE email_outbox SET send_at=now()-interval '1 minute'")
+				if when == "before" && event == "answer" {
+					// The notice waits for the answer's own time.
+					m.send(0)
+					m.now = m.now.Add(2 * time.Minute)
+				}
 				if when == "before" && (event == "seen" || event == "correct") {
 					m.send(0)
 				} else {
@@ -452,4 +457,59 @@ func TestStateEmailClaim(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestStateEmailLease(t *testing.T) {
+	m := newStateMail(t)
+	m.notice()
+	m.answer()
+	other := m.worker
+	m.worker.AfterClaim = func() {
+		m.now = m.now.Add(3 * time.Minute)
+		if err := other.SendDue(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.send(1)
+	m.check("count(*)=1 FROM email_messages WHERE direction='outbound'")
+}
+func TestStateEmailLaterAnswer(t *testing.T) {
+	for _, removed := range []bool{false, true} {
+		m := newStateMail(t)
+		m.notice()
+		id := m.answer()
+		m.exec("UPDATE email_outbox SET send_at=$1 WHERE kind='handoff'", m.now.Add(time.Minute))
+		m.send(0)
+		if removed {
+			m.ada.want(200, "POST", "/conversations/redact", fmt.Sprintf(`{"type":"conversation_part","conversation_id":%q,"conversation_part_id":"%d"}`, m.id, id))
+		}
+		m.now = m.now.Add(time.Minute)
+		data := m.send(1)
+		equal(t, "notice", strings.Contains(data, "Waiting on you"), true)
+		equal(t, "answer", strings.Contains(data, "Answer"), !removed)
+	}
+}
+func TestStateEmailMaximumDelay(t *testing.T) {
+	m := newStateMail(t)
+	m.exec("UPDATE mailboxes SET handoff_delay_seconds=86400")
+	m.notice()
+	m.answer()
+	m.now = m.now.Add(24 * time.Hour)
+	data := m.send(1)
+	equal(t, "both", strings.Contains(data, "Waiting on you") && strings.Contains(data, "Answer"), true)
+}
+func TestTicketNoRecipient(t *testing.T) {
+	c := repairChat(t)
+	c.ada.want(400, "POST", "/tickets", `{"ticket_type_id":"1","contacts":[{"id":"`+c.lead+`"}],"channel":"email"}`)
+	c.typeOK("reader@example.com")
+	id := c.standalone(c.lead, "email")
+	for _, field := range []string{"blocked", "has_hard_bounced"} {
+		c.exec("UPDATE contacts SET " + field + "=true")
+		c.ada.want(400, "POST", own+"/tickets", `{"type":"1","contact":"`+c.lead+`","fields":{"_default_title_":"Repair"},"channel":"email"}`)
+		c.exec("UPDATE contacts SET " + field + "=false")
+	}
+	c.exec("UPDATE contacts SET email=NULL")
+	c.ada.want(201, "POST", inboxPath+"/"+id+"/replies", `{"text":"Answer","goes":"email"}`)
+	item := c.ada.want(200, "GET", inboxPath+"/"+id, "")
+	equal(t, "send error", item.at("emailParts", 0, "sendError"), "no recipient")
 }

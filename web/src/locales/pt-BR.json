@@ -858,6 +858,7 @@
   "tickets.newInternal": "Novo ticket interno",
   "tickets.newState": "Novo estado",
   "tickets.newType": "Novo tipo",
+  "tickets.noAddress": "Este contato não pode receber e-mails. Confira o endereço ou escolha o chat.",
   "tickets.now": "Agora: {value}",
   "tickets.only": "Só tickets",
   "tickets.open": "Ver ticket",

@@ -19,6 +19,7 @@ const (
 	Text Kind = iota
 	Number
 	Float
+	Decimal
 	Date
 	Boolean
 	// Words is a text of which = finds one whole word.
@@ -203,7 +204,7 @@ func (q *Query) compareOne(f Filter, field SearchField) (string, error) {
 		}
 		return "(" + column + " IS DISTINCT FROM " + value + ")", nil
 	case "<", ">", "<=", ">=":
-		if field.Kind != Number && field.Kind != Float {
+		if field.Kind != Number && field.Kind != Float && field.Kind != Decimal {
 			return "", refused
 		}
 		value, err := q.value(f.Field, field.Kind, f.Value)
@@ -258,6 +259,16 @@ func (q *Query) value(name string, k Kind, raw json.RawMessage) (string, error) 
 			return q.Arg(n) + "::bigint", nil
 		}
 		return "", WrongQuery("The value of %s must be a whole number.", name)
+	case Decimal:
+		value := strings.Trim(string(raw), `"`)
+		var n json.Number
+		if f, ok := decimal(raw); ok && json.Unmarshal([]byte(value), &n) == nil && n != "" {
+			if f == 0 {
+				n = "0" // also for an exponent that PostgreSQL refuses
+			}
+			return q.Arg(string(n)) + "::text::numeric", nil
+		}
+		return "", WrongQuery("The value of %s must be a number.", name)
 	case Float:
 		if f, ok := decimal(raw); ok {
 			return q.Arg(f) + "::double precision", nil

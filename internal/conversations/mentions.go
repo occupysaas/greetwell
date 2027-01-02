@@ -14,7 +14,6 @@ import (
 	"github.com/occupysaas/greetwell/internal/compat"
 	"github.com/occupysaas/greetwell/internal/httpapi"
 	"github.com/occupysaas/greetwell/internal/notifications"
-	"github.com/occupysaas/greetwell/internal/tickets"
 )
 
 type colleague struct {
@@ -135,7 +134,7 @@ func (s *Service) inboxReply(w http.ResponseWriter, r *http.Request, u auth.User
 			if t.ticket == nil || body.TicketState.Value == nil {
 				return httpapi.Fail(400, "Choose a state of this type.")
 			}
-			typ, err := tickets.Load(ctx, tx, t.ticket.kind)
+			typ, err := t.ticketType(ctx, tx, t.ticket.kind)
 			if err != nil {
 				return err
 			}

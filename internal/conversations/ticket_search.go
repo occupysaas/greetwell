@@ -55,8 +55,8 @@ func (s *Service) searchTickets(w http.ResponseWriter, r *http.Request, u auth.U
 				field.Column += "::bigint"
 				field.Kind = compat.Number
 			case "decimal":
-				field.Column += "::double precision"
-				field.Kind = compat.Float
+				field.Column += "::numeric"
+				field.Kind = compat.Decimal
 			case "boolean":
 				field.Column += "::boolean"
 				field.Kind = compat.Boolean
@@ -88,12 +88,14 @@ func (s *Service) searchTickets(w http.ResponseWriter, r *http.Request, u auth.U
 		if err != nil {
 			return err
 		}
+		types := ticketTypes{}
 		var last int64
 		for _, id := range ids {
 			t, err := readTalk(ctx, tx, id, sees, false)
 			if err != nil {
 				return err
 			}
+			t.types = types
 			item, err := t.shownTicket(ctx, tx, s.Auth.Origin(r), u)
 			if err != nil {
 				return err

@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/greetwell/internal/auth"
 	"github.com/occupysaas/greetwell/internal/httpapi"
-	"github.com/occupysaas/greetwell/internal/tickets"
 )
 
 // The new conversation is private to this transaction. Lock its existing target first.
@@ -101,7 +100,7 @@ func visibleLinks(ctx context.Context, tx querier, u auth.User, id int64, app bo
 
 func (t *talk) deskTicket(ctx context.Context, tx pgx.Tx, u auth.User) (ticketObject, error) {
 	k := t.ticket
-	typ, err := tickets.Load(ctx, tx, k.kind)
+	typ, err := t.ticketType(ctx, tx, k.kind)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +115,9 @@ func (t *talk) deskTicket(ctx context.Context, tx pgx.Tx, u auth.User) (ticketOb
 	rows, err := tx.Query(ctx, `SELECT jsonb_build_object('part',p.id::text) ||
  CASE WHEN p.ticket_state IS NOT NULL THEN jsonb_build_object('state',jsonb_build_object('from',p.ticket_state_before::text,'to',p.ticket_state::text))
  ELSE jsonb_build_object('field',jsonb_build_object('name',f.name,'from',p.ticket_value_before,'to',p.ticket_value)) END
- FROM conversation_parts p LEFT JOIN ticket_fields f ON f.id=p.ticket_field WHERE p.conversation_id=$1 AND p.kind IN ('ticket_field','ticket_state') AND NOT p.redacted ORDER BY p.id`, t.id)
+ FROM (SELECT * FROM conversation_parts WHERE conversation_id=$1 AND kind<>'source'
+       ORDER BY created_at DESC,id DESC LIMIT $2) p LEFT JOIN ticket_fields f ON f.id=p.ticket_field
+ WHERE p.kind IN ('ticket_field','ticket_state') AND NOT p.redacted ORDER BY p.id`, t.id, mostParts)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func lockCopies(ctx context.Context, tx pgx.Tx, u auth.User, id int64) ([]int64,
 }
 
 func copyNote(ctx context.Context, tx pgx.Tx, u auth.User, t *talk, ids []int64, p part) error {
-	typ, err := tickets.Load(ctx, tx, t.ticket.kind)
+	typ, err := t.ticketType(ctx, tx, t.ticket.kind)
 	if err != nil {
 		return err
 	}

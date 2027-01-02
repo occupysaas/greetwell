@@ -316,11 +316,11 @@ func (s *Service) inboxOne(w http.ResponseWriter, r *http.Request, u auth.User) 
 				AND last_error NOT IN ('', 'redacted', 'dropped after backup restore')
 			UNION ALL
 			-- A deleted mailbox takes its outbox with it. Keep failed answers visible.
-			SELECT p.id, jsonb_build_object('part',p.id::text,'sendError','mailbox is disabled or deleted')
+			SELECT p.id, jsonb_build_object('part',p.id::text,'sendError',
+                CASE WHEN EXISTS (SELECT FROM mailboxes WHERE id=c.mailbox_id AND enabled) THEN 'no recipient' ELSE 'mailbox is disabled or deleted' END)
 			FROM emailable_parts p JOIN tickets k ON k.conversation_id=p.conversation_id
 			JOIN conversations c ON c.id=k.conversation_id
 			WHERE c.id=$1 AND k.channel='email' AND p.author_type='admin' AND p.kind<>'ticket_state' AND NOT p.redacted
-			  AND NOT EXISTS (SELECT FROM mailboxes WHERE id=c.mailbox_id AND enabled)
 			  AND NOT EXISTS (SELECT FROM email_messages WHERE part_id=p.id)
 			  AND NOT EXISTS (SELECT FROM email_outbox WHERE part_id=p.id)) parts`, id).Scan(&found[0].EmailParts); err != nil {
 		return err

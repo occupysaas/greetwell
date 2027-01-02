@@ -47,8 +47,11 @@ CREATE TABLE ticket_fields (
     UNIQUE (type,name) DEFERRABLE INITIALLY DEFERRED
 );
 
+-- Avoid scanning existing history under migration locks. The previous checks
+-- were stricter, existing conversations get internal=false and all new foreign
+-- keys start NULL. NOT VALID still checks new and changed rows.
 ALTER TABLE conversations ADD COLUMN internal boolean NOT NULL DEFAULT false,
-    ADD CONSTRAINT internal_without_widget_or_mailbox CHECK (NOT internal OR (NOT from_widget AND mailbox_id IS NULL));
+    ADD CONSTRAINT internal_without_widget_or_mailbox CHECK (NOT internal OR (NOT from_widget AND mailbox_id IS NULL)) NOT VALID;
 CREATE TABLE tickets (
     conversation_id bigint PRIMARY KEY REFERENCES conversations ON DELETE CASCADE,
     number bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
@@ -70,21 +73,25 @@ CREATE TABLE ticket_links (
 );
 CREATE INDEX ticket_links_conversation ON ticket_links(conversation);
 ALTER TABLE inbox_views ADD COLUMN ticket text NOT NULL DEFAULT '',
-    ADD COLUMN ticket_type bigint REFERENCES ticket_types, ADD COLUMN ticket_state bigint REFERENCES ticket_states;
+    ADD COLUMN ticket_type bigint, ADD COLUMN ticket_state bigint,
+    ADD FOREIGN KEY (ticket_type) REFERENCES ticket_types NOT VALID,
+    ADD FOREIGN KEY (ticket_state) REFERENCES ticket_states NOT VALID;
 
 ALTER TABLE conversation_parts DROP CONSTRAINT conversation_parts_kind_check,
     DROP CONSTRAINT conversation_parts_check,
     ADD CHECK (kind IN ('source','comment','note','quick_reply','open','close','snoozed','assignment',
-        'assign_and_reopen','participant_added','participant_removed','ticket_state','ticket_field')),
-    ADD CONSTRAINT only_customer_kinds_public CHECK (NOT public OR kind IN ('source','comment','quick_reply','open','close','ticket_state')),
+        'assign_and_reopen','participant_added','participant_removed','ticket_state','ticket_field')) NOT VALID,
+    ADD CONSTRAINT only_customer_kinds_public CHECK (NOT public OR kind IN ('source','comment','quick_reply','open','close','ticket_state')) NOT VALID,
     ADD COLUMN may_email boolean NOT NULL DEFAULT true,
-    ADD COLUMN ticket_state bigint REFERENCES ticket_states,
-    ADD COLUMN ticket_state_before bigint REFERENCES ticket_states,
-    ADD COLUMN ticket_field bigint REFERENCES ticket_fields,
+    ADD COLUMN ticket_state bigint, ADD FOREIGN KEY (ticket_state) REFERENCES ticket_states NOT VALID,
+    ADD COLUMN ticket_state_before bigint, ADD FOREIGN KEY (ticket_state_before) REFERENCES ticket_states NOT VALID,
+    ADD COLUMN ticket_field bigint, ADD FOREIGN KEY (ticket_field) REFERENCES ticket_fields NOT VALID,
     ADD COLUMN ticket_value jsonb, ADD COLUMN ticket_value_before jsonb;
 ALTER TABLE email_outbox DROP CONSTRAINT email_outbox_kind_check,
-    ADD CHECK (kind IN ('reply','handoff','state')),
-    ADD COLUMN state_part bigint REFERENCES conversation_parts ON DELETE SET NULL;
+    ADD CHECK (kind IN ('reply','handoff','state')) NOT VALID,
+    ADD COLUMN state_part bigint,
+    ADD FOREIGN KEY (state_part) REFERENCES conversation_parts ON DELETE SET NULL NOT VALID;
+CREATE INDEX email_outbox_state_part ON email_outbox(state_part) WHERE state_part IS NOT NULL;
 
 CREATE FUNCTION keep_internal() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -160,7 +167,7 @@ CREATE CONSTRAINT TRIGGER guard AFTER INSERT ON conversations DEFERRABLE INITIAL
     FOR EACH ROW WHEN (NEW.internal) EXECUTE FUNCTION guard_ticket();
 CREATE CONSTRAINT TRIGGER guard AFTER UPDATE ON ticket_types DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW WHEN (OLD.is_internal <> NEW.is_internal) EXECUTE FUNCTION guard_ticket();
-CREATE CONSTRAINT TRIGGER guard AFTER INSERT OR UPDATE OR DELETE ON tickets DEFERRABLE INITIALLY DEFERRED
+CREATE CONSTRAINT TRIGGER guard AFTER INSERT OR UPDATE OF conversation_id,type,channel OR DELETE ON tickets DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION guard_ticket();
 CREATE CONSTRAINT TRIGGER guard AFTER INSERT OR UPDATE ON ticket_links DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION guard_ticket();

@@ -1021,3 +1021,9 @@ func (s *Service) removeContact(w http.ResponseWriter, r *http.Request, u auth.U
 		return err
 	})
 }
+
+// LockContact serializes creation by normalized email before locking conversations.
+func LockContact(ctx context.Context, tx pgx.Tx, email string) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('mailbox_contact'), hashtext($1))`, email)
+	return err
+}

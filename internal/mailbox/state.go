@@ -35,7 +35,8 @@ func (j outboxJob) statePart() *int64 {
 func (j *outboxJob) pair(ctx context.Context, tx pgx.Tx, due int64) (int64, error) {
 	var n stateNotice
 	var answer *int64
-	err := tx.QueryRow(ctx, `SELECT e.id,e.part_id,e.send_at,w.languages[1],y.name,p.state_category,p.customer_name,a.id
+	var answerAt *time.Time
+	err := tx.QueryRow(ctx, `SELECT e.id,e.part_id,e.send_at,w.languages[1],y.name,p.state_category,p.customer_name,a.id,a.send_at
 		FROM email_outbox e
 		JOIN emailable_parts p ON p.id=e.part_id AND p.conversation_id=e.conversation_id
 		JOIN tickets k ON k.conversation_id=e.conversation_id
@@ -45,7 +46,7 @@ func (j *outboxJob) pair(ctx context.Context, tx pgx.Tx, due int64) (int64, erro
 		JOIN mailboxes m ON m.id=e.mailbox_id
 		CROSS JOIN widget_settings w
 		LEFT JOIN LATERAL (
-			SELECT r.id FROM email_outbox r
+			SELECT r.id,r.send_at FROM email_outbox r
 			JOIN emailable_parts b ON b.id=r.part_id AND b.conversation_id=r.conversation_id
 			WHERE r.conversation_id=e.conversation_id AND r.kind<>'state'
 				AND b.kind<>'ticket_state' AND b.author_type='admin' AND NOT b.redacted
@@ -63,7 +64,7 @@ func (j *outboxJob) pair(ctx context.Context, tx pgx.Tx, due int64) (int64, erro
 			AND NOT EXISTS(SELECT FROM customer_parts later WHERE later.conversation_id=e.conversation_id
 				AND later.kind='ticket_state' AND later.id>p.id)
 		FOR UPDATE OF e`, j.conversationID, due, j.now, j.now.Add(-maxOutboxAge)).
-		Scan(&n.id, &n.part, &n.sendAt, &n.language, &n.typeName, &n.category, &n.name, &answer)
+		Scan(&n.id, &n.part, &n.sendAt, &n.language, &n.typeName, &n.category, &n.name, &answer, &answerAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		result, err := tx.Exec(ctx, "UPDATE email_outbox SET cancelled_at=now() WHERE id=$1 AND kind='state'", due)
 		if result.RowsAffected() != 0 {
@@ -78,7 +79,12 @@ func (j *outboxJob) pair(ctx context.Context, tx pgx.Tx, due int64) (int64, erro
 	if answer == nil {
 		return due, nil
 	}
-	_, err = tx.Exec(ctx, "UPDATE email_outbox SET send_at=$2,attempts=attempts+1 WHERE id=$1", n.id, j.now.Add(outboxLease))
+	if answerAt.After(j.now) {
+		// An answer is never sent early. The notice waits to go with it.
+		_, err = tx.Exec(ctx, "UPDATE email_outbox SET send_at=$2 WHERE id=$1", n.id, answerAt)
+		return 0, err
+	}
+	_, err = tx.Exec(ctx, "UPDATE email_outbox SET send_at=$2,attempts=attempts+1 WHERE id=$1", n.id, j.lease)
 	return *answer, err
 }
 
@@ -91,7 +97,7 @@ func (j outboxJob) release(ctx context.Context, tx pgx.Tx, retryAt time.Time) er
 		retryAt = j.notice.sendAt
 	}
 	_, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$2,attempts=attempts-1
-		WHERE id=$1 AND sent_at IS NULL AND cancelled_at IS NULL AND send_at=$3`, j.notice.id, retryAt, j.now.Add(outboxLease))
+		WHERE id=$1 AND sent_at IS NULL AND cancelled_at IS NULL AND send_at=$3`, j.notice.id, retryAt, j.lease)
 	return err
 }
 
