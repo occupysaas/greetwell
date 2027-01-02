@@ -473,6 +473,46 @@ func TestStateEmailLease(t *testing.T) {
 	m.send(1)
 	m.check("count(*)=1 FROM email_messages WHERE direction='outbound'")
 }
+
+// The answer is removed while a worker stalls, and another one sends its notice.
+func TestStateEmailStalled(t *testing.T) {
+	m := newStateMail(t)
+	m.notice()
+	id := m.answer()
+	other := m.worker
+	stalled := false
+	m.worker.AfterClaim = func() {
+		if stalled {
+			return
+		}
+		stalled = true
+		m.ada.want(200, "POST", "/conversations/redact", fmt.Sprintf(`{"type":"conversation_part","conversation_id":%q,"conversation_part_id":"%d"}`, m.id, id))
+		m.now = m.now.Add(3 * time.Minute)
+		if err := other.SendDue(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data := m.send(1)
+	equal(t, "answer", strings.Contains(data, "Answer"), false)
+	equal(t, "notice", strings.Contains(data, "Waiting on you"), true)
+}
+
+// A retry of the answer doesn't bring the notice forward.
+func TestStateEmailRetryKeepsDeadline(t *testing.T) {
+	m := newStateMail(t)
+	m.notice()
+	id := m.answer()
+	m.exec("UPDATE email_outbox SET send_at=$1 WHERE kind='state'", m.now.Add(time.Hour))
+	m.smtp.Answer("DATA", "451 retry")
+	m.send(0)
+	m.smtp.Answer("DATA", "ok")
+	m.ada.want(200, "POST", "/conversations/redact", fmt.Sprintf(`{"type":"conversation_part","conversation_id":%q,"conversation_part_id":"%d"}`, m.id, id))
+	m.now = m.now.Add(10 * time.Minute)
+	m.send(0)
+	m.now = m.now.Add(time.Hour)
+	equal(t, "notice", strings.Contains(m.send(1), "Waiting on you"), true)
+}
+
 func TestStateEmailLaterAnswer(t *testing.T) {
 	for _, removed := range []bool{false, true} {
 		m := newStateMail(t)
@@ -494,7 +534,9 @@ func TestStateEmailMaximumDelay(t *testing.T) {
 	m.exec("UPDATE mailboxes SET handoff_delay_seconds=86400")
 	m.notice()
 	m.answer()
-	m.now = m.now.Add(24 * time.Hour)
+	// The answer came just before the notice was due, and the first attempt is late.
+	m.exec("UPDATE email_outbox SET created_at=created_at-interval '24 hours',send_at=send_at-interval '24 hours' WHERE kind='state'")
+	m.now = m.now.Add(26 * time.Hour)
 	data := m.send(1)
 	equal(t, "both", strings.Contains(data, "Waiting on you") && strings.Contains(data, "Answer"), true)
 }

@@ -26,8 +26,8 @@ import (
 const (
 	maxOutboxAttempts = 8
 	outboxLease       = 2 * time.Minute
-	// A day after the longest handoff delay, so that retries still fit.
-	maxOutboxAge  = (maxHandoffSec + 24*60*60) * time.Second
+	// A notice can wait its own handoff delay and then that of an answer. Retries get a day more.
+	maxOutboxAge  = (2*maxHandoffSec + 24*60*60) * time.Second
 	maxReferences = 20
 )
 
@@ -331,28 +331,44 @@ func (w Worker) clock(ctx context.Context, tx pgx.Tx) (now time.Time, err error)
 	if w.Now != nil {
 		return w.Now(), nil
 	}
-	err = tx.QueryRow(ctx, `SELECT now()`).Scan(&now)
+	// Not now(), which is from before any wait for a lock.
+	err = tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now)
 	return now, err
 }
 
-// renew reports whether this worker may still send. Another one takes over after the lease.
+var errLeaseLost = errors.New("the lease has ended")
+
+// renew reports whether this worker may still send. After the lease the row is claimed
+// again, because an answer may have been removed and its notice sent alone.
 func (w Worker) renew(ctx context.Context, job *outboxJob) (held bool, err error) {
 	err = w.finish(ctx, *job, func(tx pgx.Tx) error {
 		now, err := w.clock(ctx, tx)
 		if err != nil {
 			return err
 		}
+		if now.After(job.lease) {
+			return errLeaseLost
+		}
+		rows := int64(1)
+		if job.statePart() != nil {
+			rows = 2
+		}
 		lease := now.Add(outboxLease)
 		result, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$3
-			WHERE (id=$1 OR part_id=$2) AND send_at=$4 AND sent_at IS NULL
-				AND EXISTS (SELECT FROM email_outbox WHERE id=$1 AND send_at=$4 AND sent_at IS NULL)`, job.id, job.statePart(), lease, job.lease)
+			WHERE (id=$1 OR part_id=$2) AND send_at=$4 AND sent_at IS NULL`, job.id, job.statePart(), lease, job.lease)
 		if err != nil {
 			return err
 		}
-		held, job.lease = result.RowsAffected() > 0, lease
+		if result.RowsAffected() != rows {
+			return errLeaseLost
+		}
+		job.lease = lease
 		return nil
 	})
-	return held, err
+	if errors.Is(err, errLeaseLost) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 type outboundAttachment struct {

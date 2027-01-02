@@ -92,8 +92,9 @@ func (j outboxJob) release(ctx context.Context, tx pgx.Tx, retryAt time.Time) er
 	if j.statePart() == nil {
 		return nil
 	}
-	// Keep the notice with a retry. Otherwise restore its original deadline.
-	if retryAt.IsZero() {
+	// Keep the notice with a retry, but never before its own deadline: the answer can
+	// still be removed, and takes the notice along whenever it goes.
+	if retryAt.Before(j.notice.sendAt) {
 		retryAt = j.notice.sendAt
 	}
 	_, err := tx.Exec(ctx, `UPDATE email_outbox SET send_at=$2,attempts=attempts-1

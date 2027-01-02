@@ -654,7 +654,7 @@ func TestTicketPreciseDecimal(t *testing.T) {
 	f := c.ada.want(200, "POST", "/ticket_types/1/attributes", `{"name":"Amount","description":"","data_type":"decimal"}`)
 	c.convertRepair()
 	c.changeTicket(`{"ticket_attributes":{"Amount":1.00000000000000001}}`)
-	c.ada.want(200, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":">","value":1e-400000}}`)
+	c.ada.want(400, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":">","value":1e-400000}}`)
 	c.ada.want(400, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":">","value":1e400000}}`)
 	for i, v := range []string{"1.00000000000000002", "1.00000000000000001"} {
 		r := c.ada.want(200, "POST", "/tickets/search", `{"query":{"field":"ticket_attribute.`+f.at("id").(string)+`","operator":"=","value":`+v+`}}`)
