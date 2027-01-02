@@ -24,6 +24,10 @@ After upgrading, an administrator can add the first type under **Team → Ticket
 Until then the inbox stays as it was. If you delete old conversations automatically,
 a later change to a ticket starts its [retention period](docs/privacy.md#old-conversations) again.
 
+Administrators can [check a mailbox](docs/email.md#check-a-mailbox) under **Email**.
+Greetwell reads public DNS records and sends a test email to verify delivery and the signature.
+A warning never stops answers from going out.
+
 ## 0.1.0-rc.1
 
 A first preview, to try out. It isn't ready for real customers yet: there is no website widget, no answering by email and
